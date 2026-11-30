@@ -176,6 +176,25 @@
 - Independent review: `GO`; evidence: independent final read-only commit review, exact non-ledger fingerprint and full paired gate verified.
 - Action conclusion: `GO`; blockers: none.
 
+#### RA-20261130-136
+
+- Repository: `root` (`zhishi817/MZ-property-system_V3`)
+- Selected CRLs: `CRL-20261130-002`
+- Selected CRL identities: `root/CRL-20261130-002`
+- Intended action: `push`
+- Branch: `codex/mz-134-maintenance-invoice`
+- Base: `origin/Dev@5f3417d95a6f8016ec733c89268773faf50c15a9`; fetched at `2026-11-30T10:55:45Z`
+- Candidate patch SHA-256: `ad779938ac5677b441e535695e65a4e4acd21beda9e2a1ed774d2be37ba92567`
+- Commit SHA: `5808a330e9f3b28cad6a0c3d6f2b086f32833491`; audit head is emitted by the report command
+- Dependencies: none
+- Required validation: `PASS`; evidence: verified same content fingerprint as full paired check on Node 22.16.0; 386 web and 1017 mobile tests, build, lint, isolated PostgreSQL and browser passed.
+- Shared-hunk review: `PASS`; evidence: invoice-only maintenance list hunks; unrelated repair performer changes excluded.
+- Generated-file review: `not applicable`; evidence: no generated files, dependency changes, binaries or cache in the committed range.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; evidence: owner confirmed the named repository, exact content SHA, temporary branch and opening a Dev PR; no merge or deployment.
+- Independent review: `GO`; evidence: independent read-only push review for approved content plus only this ledger receipt, conditional on exact range audit and preflight.
+- Action conclusion: `GO`; blockers: none once exact range audit and remote preflight pass.
+
 ### Risks / Release Notes
 
 - Missing/ambiguous landlord or default issuer must be resolved before issuance. Unsupported free-form content falls back to a generic service description, reviewable in the original editor.
