@@ -2,6 +2,52 @@
 
 本文件只保存当前有效的业务不变量、责任范围、测试映射和最近一次完整验证索引。
 
+## FR-053：房东支付维修单正式已付发票（MZ-134）
+
+- **维护责任范围：** backend / web
+- **最后审查日期：** 2026-11-30
+- **状态：** active
+
+### 业务保护规则
+
+- 只有已审核关闭、登记为「房东支付」的维修单可由具备维修及发票权限的人员开票。租金扣除不触发开票；不会自动发送、收款或再次扣租。
+- 同工单的重复请求或并发请求复用同一张已付发票；唯一且匹配的历史草稿可转正，不覆盖已开发票或手改描述。初次生成读取维修单英文，金额/GST 延续已确认的维修费用。
+- 维修存档发票保持原编号、PAID 和零余额；可更正描述和收票资料，不允许改金额/GST 或恢复待付款。普通发票原规则不变。
+- 从维修入口编辑，保存成功回同一张预览，失败保留编辑内容；维修列表回到原页码及筛选。继续支持原模板 PDF 下载，维修报告独立导出。
+
+### 跨层适用范围
+
+- **后端：** 三项开票权限、维修状态及支付类别、来源锁、草稿/历史发票、金额税额与付款记录。
+- **客户端：** 维修列表入口、同源预览、原编辑器、PDF 和返回位置；发票中心原入口与普通发票不变。
+- **一致性：** 同一发票的编号、描述和余额由后端返回，预览和 PDF 不另造发票。
+
+### 测试映射
+
+| 保护点 | 测试文件 | 测试场景 | 覆盖状态 | 执行命令 |
+|---|---|---|---|---|
+| 英文、维修金额、GST | `backend/scripts/tests/test_maintenance_invoice_draft.ts` | 金额、配件、GST、英文与墨尔本开票日期 | sufficient | `npm run test:maintenance-invoice-draft --prefix backend` |
+| 付款状态、权限与锁 | `backend/scripts/tests/test_invoice_payment_state.ts` | 已付维修发票禁止恢复、普通发票保持原行为；源码核对路由权限、工单锁和复用位置，不代替数据库并发测试 | partial | `npm run test:invoice-payment-state --prefix backend` |
+| 维修列表位置 | `frontend/src/lib/maintenanceInvoiceNavigation.test.ts` | 同页签分页和筛选存取、参数区分以及清理 | sufficient | `npm run test --prefix frontend -- --run src/lib/maintenanceInvoiceNavigation.test.ts --coverage.enabled=false` |
+| 真实接口和浏览器 | `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` | 隔离 PG 并发请求、历史草稿、角色拒绝、金额锁；Chromium 保存失败和重试、预览、PDF 实际下载、返回原页及发票中心 | not-wired | `cd backend && ./node_modules/.bin/ts-node --transpile-only scripts/tests/test_maintenance_paid_invoice_pg.ts`（仅限该测试校验通过的临时隔离库；浏览器另需本地前端） |
+
+### 验证策略
+
+- Fast/full 使用无数据库的固定检查；隔离 PostgreSQL 验证事务和权限，真实 Chrome 验证编辑、返回和 PDF。不要调用生产写入或用生产工单做开票测试。
+
+### 最后验证
+
+- **CRL：** root/CRL-20261130-002
+- **Commit：** not committed
+- **日期：** 2026-11-30；隔离数据库及浏览器专项见 CRL。
+
+### 相关 CRL
+
+- root/CRL-20261130-002；FR-010 约束原维修流程，FR-051 约束独立维修报告。
+
+### 非保护范围
+
+- 不涵盖历史无来源关联的手工开票去重、租金结算、移动端和维修照片合并导出；不代表生产已验收。
+
 ## FR-052：任务安排房源待办的同源详情与按需照片
 
 - **维护责任范围：** backend / web

@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiUpdate, getJSON, API_BASE, authHeaders } from '../../../lib/api'
 import { hasPerm } from '../../../lib/auth'
+import { readMaintenanceListPosition, saveMaintenanceListPosition } from '../../../lib/maintenanceInvoiceNavigation'
 import { downloadNamedBlob } from '../../../lib/download'
 import { sortProperties } from '../../../lib/properties'
 import TableRowActions from '../../../components/TableRowActions'
@@ -160,6 +161,27 @@ export default function MaintenanceRecordsUnified() {
   const [dateRange, setDateRange] = useState<[any, any] | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [listPositionReady, setListPositionReady] = useState(false)
+  useEffect(() => {
+    try {
+      const position = readMaintenanceListPosition(window.location.search, window.sessionStorage)
+      if (position) {
+        setPage(position.page)
+        setPageSize(position.pageSize)
+        setFilterCode(position.filterCode)
+        setFilterPropertyId(position.filterPropertyId)
+        setFilterWorkNo(position.filterWorkNo)
+        setFilterSubmitter(position.filterSubmitter)
+        setFilterPayMethod(position.filterPayMethod)
+        setFilterStatus(position.filterStatus)
+        if (position.dates) {
+          const date1 = dayjs(position.dates[0]), date2 = dayjs(position.dates[1])
+          if (date1.isValid() && date2.isValid()) setDateRange([date1, date2])
+        }
+      }
+    } catch {}
+    setListPositionReady(true)
+  }, [])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
@@ -398,6 +420,7 @@ export default function MaintenanceRecordsUnified() {
     }
   }
   useEffect(() => {
+    if (!listPositionReady) return
     if (typeof window !== 'undefined') {
       try {
         const raw = sessionStorage.getItem('mz_cache_maintenance_records_v1')
@@ -414,19 +437,21 @@ export default function MaintenanceRecordsUnified() {
         }
       } catch {}
     }
-    loadMaintenance(true, { silent: true, page: 1 })
+    loadMaintenance(true, { silent: true, page })
     const t = setTimeout(() => { ensurePropsLoaded().catch(()=>{}) }, 1200)
     return () => { clearTimeout(t); try { maintenanceAbortRef.current?.abort() } catch {} }
-  }, [])
+  }, [listPositionReady])
   useEffect(() => {
+    if (!listPositionReady) return
     if (skipInitialFilterEffectRef.current) { skipInitialFilterEffectRef.current = false; return }
     const t = setTimeout(() => { setPage(1); loadMaintenance(true, { page: 1 }) }, 250)
     return () => clearTimeout(t)
-  }, [filterCode, filterPropertyId, filterWorkNo, filterSubmitter, filterPayMethod, filterStatus, dateRange, pageSize])
+  }, [listPositionReady, filterCode, filterPropertyId, filterWorkNo, filterSubmitter, filterPayMethod, filterStatus, dateRange, pageSize])
   useEffect(() => {
+    if (!listPositionReady) return
     if (skipInitialPageEffectRef.current) { skipInitialPageEffectRef.current = false; return }
     loadMaintenance(page === 1, { page })
-  }, [page])
+  }, [listPositionReady, page])
 
   const rows = useMemo(() => {
     const byId: Record<string, any> = Object.fromEntries(props.map(p => [String(p.id), p]))
@@ -1177,12 +1202,41 @@ function issueAreaLabel(r?: any): string {
       },
     })
   }
+  const [invoicePendingId, setInvoicePendingId] = useState<string | null>(null)
+  const invoiceActionLock = useRef(false)
+  async function openMaintenanceInvoice(record: RepairOrder) {
+    if (invoiceActionLock.current) return
+    invoiceActionLock.current = true
+    setInvoicePendingId(record.id)
+    try {
+      const resp = await fetch(`${API_BASE}/invoices/work-order/${encodeURIComponent(record.id)}/archive-invoice`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: '{}',
+      })
+      const json = await resp.json().catch(() => ({}))
+      if (!resp.ok || !json.invoice_id) throw new Error(json.message || '发票预览打开失败')
+      const query = new URLSearchParams({ from: 'maintenance' })
+      try {
+        const token = window.crypto.randomUUID()
+        saveMaintenanceListPosition(window.sessionStorage, token, {
+          page, pageSize, filterCode, filterPropertyId, filterWorkNo, filterSubmitter, filterPayMethod, filterStatus,
+          dates: dateRange?.[0] && dateRange?.[1]
+            ? [dayjs(dateRange[0]).format('YYYY-MM-DD'), dayjs(dateRange[1]).format('YYYY-MM-DD')] : undefined,
+        })
+        query.set('list', token)
+      } catch {}
+      window.location.assign(`/finance/invoices/${encodeURIComponent(json.invoice_id)}/preview?${query}`)
+    } catch (e: any) { message.error(String(e?.message || '发票预览打开失败')) }
+    finally { invoiceActionLock.current = false; setInvoicePendingId(null) }
+  }
   function maintenanceRowActions(record: RepairOrder) {
     return [
       { key: 'detail', label: '详情', onClick: () => openView(record) },
       { key: 'share', label: '分享', onClick: () => shareLink(record) },
       { key: 'export', label: '导出PDF', onClick: () => openExportPdf(record), loading: downloadingId === String(record.id), hidden: !canDownload },
       { key: 'edit', label: '编辑', onClick: () => openEdit(record), hidden: !hasPerm('property_maintenance.write') },
+      { key: 'invoice', label: '生成发票', onClick: () => openMaintenanceInvoice(record), loading: invoicePendingId === record.id,
+        hidden: (record as any).pay_method !== 'landlord_pay' || normalizedMaintenanceWorkflowStatus(record.status) !== 'closed'
+          || !hasPerm('property_maintenance.view') || !hasPerm('invoice.view') || !hasPerm('invoice.issue') },
       {
         key: 'delete',
         label: '删除',
@@ -1197,7 +1251,7 @@ function issueAreaLabel(r?: any): string {
     return (
       <Space direction="vertical" size={8}>
         <TableRowActions actions={actions.filter((action) => ['detail', 'share', 'export'].includes(action.key))} />
-        <TableRowActions actions={actions.filter((action) => ['edit', 'delete'].includes(action.key))} />
+        <TableRowActions actions={actions.filter((action) => ['edit', 'delete', 'invoice'].includes(action.key))} />
       </Space>
     )
   }

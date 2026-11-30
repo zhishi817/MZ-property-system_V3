@@ -482,7 +482,9 @@ export default function InvoicesCenterClient() {
   const detailStatus = String(previewInvoice?.status || '')
   const canChangePaymentStatus = hasPerm('invoice.payment.record') || hasPerm('invoice.draft.create') || hasPerm('invoice.issue')
   const canMarkPaid = canChangePaymentStatus && !!previewInvoice && ['issued', 'sent'].includes(detailStatus)
-  const canRestorePending = canChangePaymentStatus && detailStatus === 'paid' && String(previewInvoice?.invoice_type || 'invoice') !== 'receipt'
+  const paidMaintenanceArchive = previewInvoice?.invoice_type === 'invoice' && previewInvoice?.primary_source_type === 'work_order' &&
+    previewInvoice?.payment_method === 'maintenance_owner_archive'
+  const canRestorePending = canChangePaymentStatus && !paidMaintenanceArchive && detailStatus === 'paid' && String(previewInvoice?.invoice_type || 'invoice') !== 'receipt'
 
   return (
     <div style={{ background: '#F5F7FA', padding: 16, minHeight: 'calc(100vh - 64px)' }}>

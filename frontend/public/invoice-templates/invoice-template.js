@@ -117,7 +117,13 @@
     return 'UNPAID'
   }
 
+  function isPaidMaintenanceArchive(inv) {
+    return inv && inv.status === 'paid' && inv.invoice_type === 'invoice' &&
+      inv.primary_source_type === 'work_order' && inv.payment_method === 'maintenance_owner_archive'
+  }
+
   function payMethodText(inv) {
+    if (isPaidMaintenanceArchive(inv)) return 'No further payment is required.'
     var m = String(inv && inv.payment_method || '').trim()
     var note = String(inv && inv.payment_method_note || '').trim()
     if (!m && !note) return ''
@@ -144,6 +150,7 @@
     var d = normalizeData(data)
     var inv = d.inv, company = d.company, items = d.items, totals = d.totals
     var invType = String(inv && inv.invoice_type || 'invoice')
+    var archive = isPaidMaintenanceArchive(inv)
     var titleText = invType === 'quote' ? 'QUOTE' : (invType === 'receipt' ? 'RECEIPT' : 'INVOICE')
     var noLabel = invType === 'quote' ? 'QUOTE #' : (invType === 'receipt' ? 'RECEIPT #' : 'INVOICE #')
     var dateLabel = invType === 'receipt' ? 'Paid date' : 'Date'
@@ -239,7 +246,7 @@
       '<table class="inv-meta-table" cellspacing="0" cellpadding="0">' +
       '<tr><td class="k">' + escapeHtml(noLabel) + '</td><td class="v">' + escapeHtml(inv.invoice_no || '-') + '</td></tr>' +
       '<tr><td class="k">' + escapeHtml(dateLabel) + '</td><td class="v">' + escapeHtml((inv.issue_date || '').slice(0, 10) || '-') + '</td></tr>' +
-      (invType === 'receipt' ? '' : ('<tr><td class="k">' + escapeHtml(thirdLabel) + '</td><td class="v">' + escapeHtml(thirdValue) + '</td></tr>')) +
+      (invType === 'receipt' || archive ? '' : ('<tr><td class="k">' + escapeHtml(thirdLabel) + '</td><td class="v">' + escapeHtml(thirdValue) + '</td></tr>')) +
       '</table>' +
       '</td>' +
       '</tr></table>' +
@@ -276,7 +283,7 @@
       '</div>' +
       '</td>' +
       '</tr></table>' +
-      (invType !== 'receipt'
+      (invType !== 'receipt' && !archive
         ? ('<div class="inv-card inv-payment-bottom"><h3>Payment&nbsp;Instructions</h3><div class="text inv-lines" style="font-size:12px; color:rgba(17,24,39,0.75); white-space:normal; word-wrap:break-word;">' + renderLinesHtml(payInst || '-') + '</div></div>')
         : '') +
       '</div>' +
@@ -289,6 +296,7 @@
     var d = normalizeData(data)
     var inv = d.inv, company = d.company, items = d.items, totals = d.totals
     var invType = String(inv && inv.invoice_type || 'invoice')
+    var archive = isPaidMaintenanceArchive(inv)
     var titleText = invType === 'quote' ? 'QUOTE' : (invType === 'receipt' ? 'RECEIPT' : 'TAX INVOICE')
     var noLabel = invType === 'quote' ? 'Quote # ' : (invType === 'receipt' ? 'Receipt # ' : 'Invoice # ')
     var dateLabel = invType === 'receipt' ? 'Paid date ' : 'Date '
@@ -330,7 +338,7 @@
       '<div class="company">' +
       escapeHtml(noLabel) + escapeHtml(inv.invoice_no || '-') + '\n' +
       escapeHtml(dateLabel) + escapeHtml((inv.issue_date || '').slice(0, 10) || '-') +
-      (invType === 'receipt' ? '' : ('\n' + escapeHtml(thirdLabel) + escapeHtml(thirdValue))) +
+      (invType === 'receipt' || archive ? '' : ('\n' + escapeHtml(thirdLabel) + escapeHtml(thirdValue))) +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -374,7 +382,7 @@
       '</div>' +
       '</div>' +
       '</div>' +
-      (invType !== 'receipt'
+      (invType !== 'receipt' && !archive
         ? ('<div class="inv-card inv-payment-bottom"><h3>Payment&nbsp;Instructions</h3><div class="text inv-lines" style="font-size:12px; color:rgba(17,24,39,0.75); white-space:normal; word-wrap:break-word;">' + renderLinesHtml(payInst || '-') + '</div></div>')
         : '') +
       '</div></div></div>'
