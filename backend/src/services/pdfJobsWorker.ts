@@ -16,6 +16,9 @@ import {
   removeDuePdfJobsRetryDueAts,
 } from './pdfJobsRuntime'
 import { pdfRenderServiceClaims } from './pdfRenderServiceAuth'
+import { MAINTENANCE_PDF_ARTIFACT_FORMAT, MAINTENANCE_PDF_ARTIFACT_TYPE, sealMaintenancePdfArtifact } from '../lib/maintenanceRecordPdfArtifact'
+import { userHasAnyPerm } from '../auth'
+import { LEGACY_MAINTENANCE_PDF_KIND, MAINTENANCE_PDF_ALLOWED_PERMISSIONS, MAINTENANCE_PDF_JOB_DUE_SQL, PRIVATE_MAINTENANCE_PDF_KIND } from '../lib/maintenanceRecordPdfQueue'
 
 export type PdfJobFile = {
   kind: string
@@ -26,6 +29,7 @@ export type PdfJobFile = {
   page_count: number
   part_no?: number
   source_count?: number
+  storage_format?: string
 }
 
 export type PdfJobsWorkerResult = { processed: number; ok: number; failed: number; reclaimed: number }
@@ -38,7 +42,7 @@ type PdfJobHandler = (job: any, ctx: { workerId: string }) => Promise<void>
 
 const handlers: Record<string, PdfJobHandler> = {
   merge_monthly_pack: async (job, ctx) => runMergeMonthlyPack(job, ctx.workerId),
-  maintenance_record_pdf: async (job, ctx) => runWorkRecordPdfJob(job, ctx.workerId, 'maintenance'),
+  [PRIVATE_MAINTENANCE_PDF_KIND]: async (job, ctx) => runWorkRecordPdfJob(job, ctx.workerId, 'maintenance'),
   deep_cleaning_record_pdf: async (job, ctx) => runWorkRecordPdfJob(job, ctx.workerId, 'deep_cleaning'),
   statement_photo_pack: async (job, ctx) => runStatementPhotoPack(job, ctx.workerId),
 }
@@ -69,6 +73,7 @@ function classifyError(e: any): { retriable: boolean; code: string; message: str
     '42P01',
     '42703',
     'NO_PHOTOS_TO_RENDER',
+    'MAINTENANCE_PDF_STORAGE_NOT_CONFIGURED',
     'PHOTO_ASSETS_UNREACHABLE',
     'PHOTO_PACK_RENDER_EMPTY',
     'PHOTO_PREFLIGHT_FAILED',
@@ -99,7 +104,8 @@ async function reclaimExpiredLeases(maintenanceRecordPdfReady: boolean): Promise
      WHERE status='running'
        AND lease_expires_at IS NOT NULL
        AND lease_expires_at < now()
-       AND ($1::boolean OR kind <> 'maintenance_record_pdf')`,
+       AND kind <> '${LEGACY_MAINTENANCE_PDF_KIND}'
+       AND ($1::boolean OR kind <> '${PRIVATE_MAINTENANCE_PDF_KIND}')`,
     [maintenanceRecordPdfReady],
   )
   return Number(r?.rowCount || 0)
@@ -117,15 +123,19 @@ async function claimJobs(limit: number, workerId: string, maintenanceRecordPdfRe
       `WITH picked AS (
          SELECT id
          FROM pdf_jobs
-         WHERE status='queued' AND next_retry_at <= now()
-           AND ($4::boolean OR kind <> 'maintenance_record_pdf')
+         WHERE status='queued'
+           AND kind <> '${LEGACY_MAINTENANCE_PDF_KIND}'
+           AND (
+             (kind <> '${PRIVATE_MAINTENANCE_PDF_KIND}' AND next_retry_at <= now())
+             OR (kind = '${PRIVATE_MAINTENANCE_PDF_KIND}' AND $4::boolean AND ${MAINTENANCE_PDF_JOB_DUE_SQL} <= now())
+           )
          ORDER BY
            CASE kind
              WHEN 'statement_photo_pack' THEN 0
              WHEN 'merge_monthly_pack' THEN 1
              ELSE 2
            END ASC,
-           next_retry_at ASC,
+           ${MAINTENANCE_PDF_JOB_DUE_SQL} ASC,
            created_at ASC
          FOR UPDATE SKIP LOCKED
          LIMIT $1
@@ -531,6 +541,22 @@ function workRecordPhotosMode(job: any): WorkRecordPdfPhotosMode {
   return 'compressed'
 }
 
+async function currentMaintenancePdfViewer(job: any) {
+  const id = String(job?.params?.requested_by || '').trim()
+  if (!id || !pgPool) throw Object.assign(new Error('维修 PDF 请求缺少授权账号。'), { code: 'JOB_INVALID' })
+  const result = await pgPool.query(
+    `SELECT u.role, COALESCE(ARRAY_AGG(ur.role_name) FILTER (WHERE ur.role_name IS NOT NULL), ARRAY[]::text[]) AS roles
+       FROM users u LEFT JOIN user_roles ur ON ur.user_id::text=u.id::text
+      WHERE u.id::text=$1 GROUP BY u.id, u.role`, [id],
+  )
+  const row = result?.rows?.[0]
+  const viewer = { sub: id, role: row?.role, roles: row?.roles }
+  if (!row || !await userHasAnyPerm(viewer, MAINTENANCE_PDF_ALLOWED_PERMISSIONS)) {
+    throw Object.assign(new Error('当前账号没有维修 PDF 导出权限。'), { code: 'JOB_INVALID' })
+  }
+  return viewer
+}
+
 async function runWorkRecordPdfJob(job: any, workerId: string, kind: WorkRecordPdfKind) {
   if (!hasPg || !pgPool) throw new Error('no database configured')
   if (!hasR2) throw new Error('R2 not configured')
@@ -544,6 +570,7 @@ async function runWorkRecordPdfJob(job: any, workerId: string, kind: WorkRecordP
   }
   await assertWorkRecordPdfSchemaReady(kind)
   await updateJob(id, { progress: 8, stage: 'collect_images', detail: '正在收集图片...', locked_by: workerId })
+  const mediaViewer = kind === 'maintenance' ? await currentMaintenancePdfViewer(job) : undefined
   const initialMode = workRecordPhotosMode(job)
   let mode = initialMode
   let built = await generateWorkRecordPdf({
@@ -552,8 +579,11 @@ async function runWorkRecordPdfJob(job: any, workerId: string, kind: WorkRecordP
     showChinese,
     apiBase: String(process.env.API_BASE || process.env.NEXT_PUBLIC_API_BASE_URL || '').trim(),
     photosMode: mode,
+    autoThumbnail: kind === 'maintenance',
+    mediaViewer,
   })
-  if (built.imageCount > 6 && mode !== 'thumbnail') {
+  if (kind === 'maintenance') mode = built.photosMode
+  if (kind === 'deep_cleaning' && built.imageCount > 6 && mode !== 'thumbnail') {
     mode = 'thumbnail'
     await updateJob(id, { progress: 18, stage: 'compress_images', detail: '图片较多，正在切换为缩略图模式...', locked_by: workerId })
     built = await generateWorkRecordPdf({
@@ -565,13 +595,17 @@ async function runWorkRecordPdfJob(job: any, workerId: string, kind: WorkRecordP
     })
   }
   await updateJob(id, { progress: 72, stage: 'uploading', detail: 'PDF 已生成，正在上传文件...', locked_by: workerId })
-  const key = `pdf-jobs/work-records/${kind}/${id}.pdf`
-  const url = await r2Upload(key, 'application/pdf', built.pdf)
+  // The bucket can also have a public origin. Do not place a clear PDF
+  // containing private photos there or return a direct R2 URL.
+  const privateArtifact = kind === 'maintenance' ? sealMaintenancePdfArtifact(built.pdf, id) : null
+  const key = `pdf-jobs/work-records/${kind}/${id}.${privateArtifact ? 'bin' : 'pdf'}`
+  const uploadedUrl = await r2Upload(key, privateArtifact ? MAINTENANCE_PDF_ARTIFACT_TYPE : 'application/pdf', privateArtifact || built.pdf)
   const file: PdfJobFile = {
+    ...(privateArtifact ? { storage_format: MAINTENANCE_PDF_ARTIFACT_FORMAT } : {}),
     kind: 'work_record_pdf',
     name: built.filename,
     path: key,
-    url,
+    url: privateArtifact ? `/maintenance/pdf-jobs/${encodeURIComponent(id)}/download` : uploadedUrl,
     size_bytes: built.pdf.byteLength,
     page_count: 0,
     source_count: built.imageCount,
@@ -946,7 +980,10 @@ async function markFailedOrRetry(job: any, info: { retriable: boolean; code: str
        SET status='queued',
            progress=0,
            stage='queued',
-           next_retry_at=now() + ($2 || ':minutes')::interval,
+           next_retry_at=CASE WHEN kind = '${PRIVATE_MAINTENANCE_PDF_KIND}' THEN 'infinity'::timestamptz ELSE now() + ($2 || ':minutes')::interval END,
+           params=CASE WHEN kind = '${PRIVATE_MAINTENANCE_PDF_KIND}'
+             THEN jsonb_set(COALESCE(params, '{}'::jsonb), '{maintenance_due_at}', to_jsonb(now() + ($2 || ':minutes')::interval))
+             ELSE params END,
            locked_by=NULL,
            lease_expires_at=NULL,
            last_error_code=$3,

@@ -45,6 +45,14 @@ async function main() {
     false,
     'missing optional layout tables degrade to empty read projections without DDL or failing the day GET',
   )
+  assert.doesNotMatch(propertyProjectionSql, /followup_preview_fields/, 'assignment-only viewers keep the original source projection')
+  const startWithDetail = statements.length
+  await buildTaskCenterDay('2026-10-12', false, true, false, true, false, true, new Set(['property_deep_cleaning']))
+  const scopedSql = statements.slice(startWithDetail).find(sql => sql.includes('WITH active AS')) || ''
+  assert.ok(scopedSql)
+  assert.equal((scopedSql.match(/jsonb_build_object\(/g) || []).length, 1, 'only the permitted source kind supplies added details and photo references to the server projection')
+  assert.equal((scopedSql.match(/NULL::jsonb AS followup_preview_fields/g) || []).length, 2)
+  assert.match(scopedSql, /'project_desc', d\.project_desc, 'details', d\.details/)
   await dbAdapter.pgPool?.end()
 }
 

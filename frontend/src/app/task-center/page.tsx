@@ -1,14 +1,14 @@
 "use client"
 
-import { Alert, Button, DatePicker, Empty, Image, Input, Modal, Select, Skeleton, Space, Switch, message } from 'antd'
-import { DeleteOutlined, EnvironmentOutlined, EyeOutlined, FileTextOutlined, HolderOutlined, LeftOutlined, PictureOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SaveOutlined, ToolOutlined } from '@ant-design/icons'
+import { Alert, Button, DatePicker, Empty, Input, Modal, Select, Skeleton, Space, Switch, message } from 'antd'
+import { DeleteOutlined, EyeOutlined, FileTextOutlined, HolderOutlined, LeftOutlined, PictureOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SaveOutlined } from '@ant-design/icons'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { getJSON, postJSON } from '../../lib/api'
 import { upsertAdminNotification } from '../../lib/adminNotifications'
 import { getRole } from '../../lib/auth'
-import MaintenanceFeedbackImage from '../../components/MaintenanceFeedbackImage'
-import { authenticatedMaintenancePhotoReferences, maintenanceAfterPhotoReferences, maintenanceFeedbackMediaProxyUrl } from '../../lib/maintenanceFeedbackMedia'
+import PropertyFollowupEvidence from './PropertyFollowupEvidence'
+import { followupDetailModel, followupSource, type FollowupPreview, type FollowupRecord } from './propertyFollowupDetail'
 import {
   type TaskSemanticTone,
   inspectionScopeLabel,
@@ -37,7 +37,6 @@ import {
   guestReadyNotificationPresentation,
   hasTaskCenterRequiredExecutor,
   isDeferredInspectionDisplayTask,
-  maintenanceDetailContentText,
   resolveTaskCenterColumns,
   taskCenterBoardInspectionDueDate,
   taskCenterDailyGroupCounts,
@@ -175,6 +174,7 @@ type TaskCenterTask = {
   title: string
   detail: string
   summary?: string | null
+  followup_preview?: FollowupPreview
   task_date: string
   assignee_id: string | null
   cleaner_id: string | null
@@ -259,20 +259,6 @@ type TaskCenterTask = {
   guest_ready_notification?: GuestReadyNotification | null
   guest_ready_outside_key?: GuestReadyOutsideKey | null
   available_actions?: GuestReadyAction[] | null
-}
-
-type PropertyMaintenanceDetail = {
-  id: string
-  work_no?: string | null
-  property_code?: string | null
-  details?: string | null
-  area?: string | null
-  category?: string | null
-  category_detail?: string | null
-  repair_notes?: string | null
-  photo_urls?: unknown
-  completion_photo_urls?: unknown
-  repair_photo_urls?: unknown
 }
 
 type TaskCenterSubrow = {
@@ -953,9 +939,11 @@ export default function TaskCenterPage() {
   const [dragOverKey, setDragOverKey] = useState<string | null>(null)
   const [detailTask, setDetailTask] = useState<TaskCenterTask | null>(null)
   const [detailDraft, setDetailDraft] = useState<TaskDetailDraft | null>(null)
-  const [maintenanceDetailTask, setMaintenanceDetailTask] = useState<TaskCenterTask | null>(null)
-  const [maintenanceDetail, setMaintenanceDetail] = useState<PropertyMaintenanceDetail | null>(null)
-  const [maintenanceDetailLoading, setMaintenanceDetailLoading] = useState(false)
+  const [followupDetailTask, setFollowupDetailTask] = useState<TaskCenterTask | null>(null)
+  const [followupRecord, setFollowupRecord] = useState<FollowupRecord | null>(null)
+  const [followupDetailLoading, setFollowupDetailLoading] = useState(false)
+  const [followupDetailError, setFollowupDetailError] = useState('')
+  const followupRequestSequence = useRef(0)
   const [viewerRole, setViewerRole] = useState<string | null>(null)
   const [boardDirty, setBoardDirty] = useState(false)
   const [boardSaving, setBoardSaving] = useState(false)
@@ -1001,25 +989,38 @@ export default function TaskCenterPage() {
     cleaningNotificationGroupsRef.current.clear()
   }, [])
 
-  const openMaintenanceDetail = useCallback(async (task: TaskCenterTask) => {
-    if (task.source_type !== 'property_maintenance' || !task.source_id) return
-    setMaintenanceDetailTask(task)
-    setMaintenanceDetail(null)
-    setMaintenanceDetailLoading(true)
+  const openFollowupDetail = useCallback(async (task: TaskCenterTask) => {
+    const source = followupSource(task.source_type)
+    if (!source || !task.source_id) return
+    const request = ++followupRequestSequence.current
+    setFollowupDetailTask(task)
+    setFollowupRecord(null)
+    setFollowupDetailError('')
+    setFollowupDetailLoading(true)
     try {
-      const record = await getJSON<PropertyMaintenanceDetail>(`/crud/property_maintenance/${encodeURIComponent(task.source_id)}`)
-      setMaintenanceDetail(record)
-    } catch {
-      message.error('无法读取维修详情，请稍后重试')
+      const record = await getJSON<FollowupRecord>(`/crud/${source}/${encodeURIComponent(task.source_id)}`, { timeoutMs: 12000 })
+      if (request !== followupRequestSequence.current) return
+      if (!record || String(record.id) !== String(task.source_id) || record.deleted_at) {
+        setFollowupDetailError('这条待办已不存在，请刷新列表。')
+      } else {
+        setFollowupRecord(record)
+      }
+    } catch (e) {
+      if (request !== followupRequestSequence.current) return
+      const status = (e as { status?: number })?.status
+      setFollowupDetailError(status === 403 ? '当前账号没有查看这条记录的权限。'
+        : status === 404 ? '这条待办已不存在，请刷新列表。' : '暂时无法读取详情，请稍后重试。')
     } finally {
-      setMaintenanceDetailLoading(false)
+      if (request === followupRequestSequence.current) setFollowupDetailLoading(false)
     }
   }, [])
 
-  const closeMaintenanceDetail = useCallback(() => {
-    setMaintenanceDetailTask(null)
-    setMaintenanceDetail(null)
-    setMaintenanceDetailLoading(false)
+  const closeFollowupDetail = useCallback(() => {
+    followupRequestSequence.current += 1
+    setFollowupDetailTask(null)
+    setFollowupRecord(null)
+    setFollowupDetailLoading(false)
+    setFollowupDetailError('')
   }, [])
 
   const markCleaningTaskDirty = useCallback((task: TaskCenterTask) => {
@@ -2831,6 +2832,8 @@ export default function TaskCenterPage() {
               <div className={styles.propertyFollowupGrid}>
                 {filteredPropertyFollowups.map((task) => {
                   const meta = propertyFollowupMeta(task)
+                  const preview = task.followup_preview
+                  const summaryText = preview ? [preview.area, preview.summary || '未填写具体说明'].filter(Boolean).join(' · ') : (task.detail || task.summary || '暂无详情')
                   const statusMeta = displayStatusMetaForTask(task)
                   const executorGate = managementGateForTask(task, 'assign_executor')
                   const executorDisabledReason = disabledReasonText(executorGate.disabledReason)
@@ -2839,22 +2842,22 @@ export default function TaskCenterPage() {
                       <div className={styles.propertyFollowupCardTop}>
                         <span className={`${styles.inlineSemanticPill} ${semanticToneClass(meta.tone)}`}>{meta.label}</span>
                         <div className={styles.propertyFollowupCardActions}>
-                          {task.source_type === 'property_maintenance' && task.source_id ? (
-                            <Button
-                              type="text"
-                              size="small"
-                              icon={<EyeOutlined />}
+                          {followupSource(task.source_type) && task.source_id ? (
+                            <button type="button"
                               className={styles.propertyFollowupDetailAction}
-                              onClick={() => { void openMaintenanceDetail(task) }}
+                              aria-label={`${task.title} ${summaryText} 详情`}
+                              onClick={() => { void openFollowupDetail(task) }}
                             >
-                              详情
-                            </Button>
+                              <EyeOutlined aria-hidden="true" />
+                              <span>详情</span>
+                            </button>
                           ) : null}
                           <span className={`${styles.statusChip} ${semanticToneClass(statusMeta.tone)}`}>{statusMeta.label}</span>
                         </div>
                       </div>
                       <div className={styles.propertyFollowupProperty}>{task.title}</div>
-                      <div className={styles.propertyFollowupDetail}>{task.detail || task.summary || '暂无详情'}</div>
+                      <div className={styles.propertyFollowupDetail} title={summaryText}>{summaryText}</div>
+                      {preview && <div className={styles.propertyFollowupPhotoHint}><PictureOutlined /> {preview.photo_count ? `${preview.photo_count} 张照片` : '暂无照片'}</div>}
 	                      <Select
 	                        allowClear={task.source_type !== 'property_maintenance'}
 	                        showSearch
@@ -2879,104 +2882,53 @@ export default function TaskCenterPage() {
       </div>
 
       <Modal
-        open={!!maintenanceDetailTask}
-        title={maintenanceDetailTask ? (
-          <div className={styles.maintenanceDetailModalTitle}>
-            <span>维修详情</span>
-            <span>{maintenanceDetailTask.title}</span>
-          </div>
-        ) : '维修详情'}
-        width={720}
-        footer={<Button onClick={closeMaintenanceDetail}>关闭</Button>}
-        onCancel={closeMaintenanceDetail}
+        open={!!followupDetailTask}
+        title={followupDetailTask ? `${propertyFollowupMeta(followupDetailTask).label}详情` : '房源待办详情'}
+        width={680}
+        footer={<Button onClick={closeFollowupDetail}>关闭</Button>}
+        onCancel={closeFollowupDetail}
         destroyOnClose
         className={styles.maintenanceDetailModal}
       >
-        {maintenanceDetailLoading ? (
-          <Skeleton active paragraph={{ rows: 6 }} />
-        ) : maintenanceDetail ? (() => {
-          const beforePhotos = authenticatedMaintenancePhotoReferences(maintenanceDetail.photo_urls)
-          const afterPhotos = maintenanceAfterPhotoReferences(maintenanceDetail)
-            .filter((reference) => Boolean(maintenanceFeedbackMediaProxyUrl(reference)))
-          const reportText = maintenanceDetailContentText(maintenanceDetail.details) || '暂无报修说明'
-          const categoryText = [maintenanceDetail.category, maintenanceDetail.category_detail].filter(Boolean).join(' / ') || '未填写'
+        {followupDetailLoading ? (
+          <Skeleton active paragraph={{ rows: 4 }} />
+        ) : followupDetailError ? (
+          <Alert type="warning" showIcon message={followupDetailError} />
+        ) : followupDetailTask && followupRecord ? (() => {
+          const source = followupSource(followupDetailTask.source_type)
+          if (!source) return null
+          const items = followupDetailModel(source, followupRecord)
+          const meta = propertyFollowupMeta(followupDetailTask)
+          const status = displayStatusMetaForTask(followupDetailTask)
+          const topic = followupDetailTask.followup_preview?.summary || (source === 'property_daily_necessities' ? items.original : '') || meta.label
+          const location = items.area || followupDetailTask.followup_preview?.area
           return (
             <div className={styles.maintenanceDetailContent}>
-              <section className={styles.maintenanceDetailHero}>
-                <span className={styles.maintenanceDetailHeroIcon}><ToolOutlined /></span>
-                <div>
-                  <div className={styles.maintenanceDetailEyebrow}>报修事项</div>
-                  <div className={styles.maintenanceDetailSummary}>{reportText}</div>
+              <section className={styles.followupDetailHero}>
+                <div className={styles.followupHeroTags}>
+                  <span className={`${styles.inlineSemanticPill} ${semanticToneClass(meta.tone)}`}>{meta.label}</span>
+                  <span className={`${styles.statusChip} ${semanticToneClass(status.tone)}`}>{status.label}</span>
                 </div>
+                <div className={styles.maintenanceDetailSummary}>{topic}</div>
+                <div className={styles.followupDetailLocation}>{[followupDetailTask.title, location].filter(Boolean).join(' · ')}</div>
               </section>
-
-              <div className={styles.maintenanceDetailInfoGrid}>
-                <section className={styles.maintenanceDetailInfoCard}>
-                  <div className={styles.maintenanceDetailSectionTitle}><EnvironmentOutlined /> 位置与类别</div>
-                  <div className={styles.maintenanceDetailFieldList}>
-                    <div>
-                      <span>位置</span>
-                      <strong>{maintenanceDetail.area || '未填写'}</strong>
-                    </div>
-                    <div>
-                      <span>类别</span>
-                      <strong>{categoryText}</strong>
-                    </div>
+              <section className={styles.maintenanceDetailInfoCard}>
+                <div className={styles.maintenanceDetailSectionTitle}><FileTextOutlined /> 原始说明</div>
+                {items.original && <p className={styles.maintenanceDetailBodyText}>{items.original}</p>}
+                {!items.original && !items.projectNotes.length && <p className={styles.maintenanceDetailBodyText}>未填写具体说明。</p>}
+                {items.projectNotes.map((project, index) => (
+                  <div key={index} className={styles.followupProjectNote}>
+                    {project.title && <strong>{project.title}</strong>}
+                    {project.detail && project.detail !== items.original && <div>{project.detail}</div>}
+                    {project.note && <div><strong>备注：</strong>{project.note}</div>}
                   </div>
-                </section>
-                <section className={styles.maintenanceDetailInfoCard}>
-                  <div className={styles.maintenanceDetailSectionTitle}><FileTextOutlined /> 报修内容</div>
-                  <p className={styles.maintenanceDetailBodyText}>{reportText}</p>
-                </section>
-              </div>
-
-              {maintenanceDetail.repair_notes ? (
-                <section className={styles.maintenanceDetailNoteCard}>
-                  <div className={styles.maintenanceDetailSectionTitle}><ToolOutlined /> 维修说明</div>
-                  <p className={styles.maintenanceDetailBodyText}>{maintenanceDetail.repair_notes}</p>
-                </section>
-              ) : null}
-
-              <div className={styles.maintenanceDetailPhotoSections}>
-                <section className={styles.maintenanceDetailPhotoCard}>
-                  <div className={styles.maintenanceDetailPhotoTitle}>
-                    <span><PictureOutlined /> 报修照片</span>
-                    <em>{beforePhotos.length} 张</em>
-                  </div>
-                  {beforePhotos.length ? (
-                    <Image.PreviewGroup>
-                      <div className={styles.maintenanceDetailPhotoGrid}>
-                        {beforePhotos.map((reference, index) => (
-                          <div key={`before:${index}:${reference}`} className={styles.maintenanceDetailPhotoItem}>
-                            <MaintenanceFeedbackImage reference={reference} width="100%" height={148} style={{ objectFit: 'cover' }} />
-                          </div>
-                        ))}
-                      </div>
-                    </Image.PreviewGroup>
-                  ) : <div className={styles.maintenanceDetailPhotoEmpty}>暂无报修照片</div>}
-                </section>
-
-                <section className={styles.maintenanceDetailPhotoCard}>
-                  <div className={styles.maintenanceDetailPhotoTitle}>
-                    <span><PictureOutlined /> 维修后照片</span>
-                    <em>{afterPhotos.length} 张</em>
-                  </div>
-                  {afterPhotos.length ? (
-                    <Image.PreviewGroup>
-                      <div className={styles.maintenanceDetailPhotoGrid}>
-                        {afterPhotos.map((reference, index) => (
-                          <div key={`after:${index}:${reference}`} className={styles.maintenanceDetailPhotoItem}>
-                            <MaintenanceFeedbackImage reference={reference} width="100%" height={148} style={{ objectFit: 'cover' }} />
-                          </div>
-                        ))}
-                      </div>
-                    </Image.PreviewGroup>
-                  ) : <div className={styles.maintenanceDetailPhotoEmpty}>暂无维修后照片</div>}
-                </section>
-              </div>
+                ))}
+                {items.note && <p className={styles.maintenanceDetailBodyText}><strong>备注：</strong>{items.note}</p>}
+              </section>
+              <PropertyFollowupEvidence source={source} record={followupRecord} before={items.before} after={items.after} otherPhotos={items.otherPhotos} photoCount={items.photoCount} />
             </div>
           )
-        })() : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无维修详情" />}
+        })() : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无任务详情" />}
       </Modal>
 
       <Modal

@@ -85,11 +85,11 @@ function areaDisplay(raw: string, showChinese: boolean): string {
   return `${s} ${en}`
 }
 
-function pickItems(urlsAny: any) {
-  const urls = asUrlStrings(urlsAny).filter(u => /^https?:\/\//i.test(u))
+function pickItems(urlsAny: any, allowEmbeddedPhoto: boolean) {
+  const urls = asUrlStrings(urlsAny).filter(u => /^https?:\/\//i.test(u) || (allowEmbeddedPhoto && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(u)))
   return urls.map((u) => {
     const fallback = u
-    const src = deriveThumbUrl(u)
+    const src = u.startsWith('data:') ? u : deriveThumbUrl(u)
     return { src, fallback }
   })
 }
@@ -160,8 +160,8 @@ function buildWorkRecordParts(input: WorkRecordPdfTemplateInput): { title: strin
   const completionText = String(input.completionText || '').trim()
   const areaTextRaw = String(input.areaText || '').trim()
   const areaText = areaDisplay(areaTextRaw, showChinese)
-  const beforeItems = pickItems(input.beforeUrls)
-  const afterItems = pickItems(input.afterUrls)
+  const beforeItems = pickItems(input.beforeUrls, input.kind === 'maintenance')
+  const afterItems = pickItems(input.afterUrls, input.kind === 'maintenance')
   const imageCount = beforeItems.length + afterItems.length
 
   const labelJob = showChinese ? '工单编号  JOB NUMBER' : 'JOB NUMBER'
@@ -208,7 +208,9 @@ function buildWorkRecordParts(input: WorkRecordPdfTemplateInput): { title: strin
               const onerr = `try{var fb=this.getAttribute('data-fallback')||'';if(fb&&this.src!==fb){this.onerror=null;this.src=fb}}catch(e){}`
               return `
                 <div class="img-cell">
-                  <img crossorigin="anonymous" referrerpolicy="no-referrer" src="${escapeHtml(it.src)}" data-fallback="${escapeHtml(it.fallback)}" alt="" onerror="${escapeHtml(onerr)}" />
+                  ${it.src.startsWith('data:')
+                    ? `<img src="${escapeHtml(it.src)}" alt="" />`
+                    : `<img crossorigin="anonymous" referrerpolicy="no-referrer" src="${escapeHtml(it.src)}" data-fallback="${escapeHtml(it.fallback)}" alt="" onerror="${escapeHtml(onerr)}" />`}
                 </div>
               `
             }).join('')}

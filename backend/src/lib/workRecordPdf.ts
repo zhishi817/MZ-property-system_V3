@@ -3,6 +3,7 @@ import { getChromiumBrowser, resetChromiumBrowser } from './playwright'
 import { waitForImages } from './waitForImages'
 import { renderWorkRecordPdfHtml } from './workRecordPdfTemplate'
 import { normalizePhotoUrlForPdf } from './normalizePhotoUrlForPdf'
+import { maintenanceRecordPdfPhotoError, prepareMaintenanceRecordPdfPhotos } from './maintenanceRecordPdfPhotos'
 import { assertMaintenanceRuntimeSchemaReady, MaintenanceRuntimeSchemaNotReady } from './maintenanceRuntimeSchema'
 
 export type WorkRecordPdfKind = 'maintenance' | 'deep_cleaning'
@@ -14,6 +15,8 @@ type GenerateWorkRecordPdfOptions = {
   showChinese?: boolean
   apiBase?: string
   photosMode?: WorkRecordPdfPhotosMode
+  autoThumbnail?: boolean
+  mediaViewer?: { sub: string; role?: string; roles?: string[] }
 }
 
 export type GenerateWorkRecordPdfResult = {
@@ -22,6 +25,7 @@ export type GenerateWorkRecordPdfResult = {
   imageCount: number
   failedUrls: string[]
   notLoaded: number
+  photosMode: WorkRecordPdfPhotosMode
 }
 
 function isPlaywrightClosedError(e: any) {
@@ -85,9 +89,9 @@ export async function assertWorkRecordPdfSchemaReady(kind: WorkRecordPdfKind) {
   try {
     await pgPool.query(
       `SELECT id, property_id, occurred_at, worker_name, details, created_by, created_at,
-              photo_urls, repair_photo_urls, repair_notes, property_code, work_no,
+              photo_urls, completion_photo_urls, repair_photo_urls, repair_notes, property_code, work_no,
               category, category_detail, invoice_description_en, area, started_at,
-              completed_at, updated_at
+              completed_at, updated_at, deleted_at
          FROM property_maintenance
         LIMIT 0`,
     )
@@ -150,7 +154,7 @@ async function loadRow(kind: WorkRecordPdfKind, recordId: string) {
       `SELECT m.*, COALESCE(m.property_code, p.code) AS property_code
        FROM property_maintenance m
        LEFT JOIN properties p ON p.id = m.property_id
-       WHERE m.id=$1
+       WHERE m.id=$1 AND m.deleted_at IS NULL
        LIMIT 1`,
       [recordId]
     )
@@ -218,13 +222,20 @@ export async function generateWorkRecordPdf(opts: GenerateWorkRecordPdfOptions):
   const apiBase = String(opts.apiBase || '').trim()
   const normalizePhotoUrl = (u: string) => normalizePhotoUrlForPdf(u, {
     apiBase,
-    allowR2KeyPrefixes: kind === 'maintenance' ? ['maintenance/'] : ['deep-cleaning/', 'deep-cleaning-upload/'],
+    allowR2KeyPrefixes: ['deep-cleaning/', 'deep-cleaning-upload/'],
     photosMode,
     compress: photoCompressOptions(photosMode),
   })
 
-  const beforeUrls = parseUrlList(row?.photo_urls).map(normalizePhotoUrl).filter(u => /^https?:\/\//i.test(u))
-  const afterUrls = parseUrlList(row?.repair_photo_urls).map(normalizePhotoUrl).filter(u => /^https?:\/\//i.test(u))
+  const maintenancePhotos = kind === 'maintenance'
+    ? await prepareMaintenanceRecordPdfPhotos(row, photosMode, !!opts.autoThumbnail, async (selected, key) => {
+      if (!pgPool || !opts.mediaViewer?.sub) return false
+      const { authorizeMaintenanceRecordPhoto } = await import('./propertyFeedbackMediaAssociations')
+      return authorizeMaintenanceRecordPhoto(pgPool, selected, key, opts.mediaViewer)
+    })
+    : null
+  const beforeUrls = maintenancePhotos?.beforeUrls ?? parseUrlList(row?.photo_urls).map(normalizePhotoUrl).filter(u => /^https?:\/\//i.test(u))
+  const afterUrls = maintenancePhotos?.afterUrls ?? parseUrlList(row?.repair_photo_urls).map(normalizePhotoUrl).filter(u => /^https?:\/\//i.test(u))
 
   const tpl = renderWorkRecordPdfHtml({
     kind,
@@ -235,6 +246,9 @@ export async function generateWorkRecordPdf(opts: GenerateWorkRecordPdfOptions):
     beforeUrls,
     afterUrls,
   })
+  if (maintenancePhotos && tpl.imageCount !== maintenancePhotos.expectedCount) {
+    throw maintenanceRecordPdfPhotoError('PHOTO_LOAD_INCOMPLETE', '维修 PDF 照片数量不完整，未导出。')
+  }
   if (Number(tpl?.imageCount || 0) <= 0) throw new Error('no photos to render')
 
   const filename = `${kind === 'maintenance' ? 'maintenance' : 'deep-cleaning'}-${String(row?.work_no || row?.id || recordId).replace(/[^a-zA-Z0-9._-]+/g, '-')}.pdf`
@@ -258,9 +272,21 @@ export async function generateWorkRecordPdf(opts: GenerateWorkRecordPdfOptions):
       page.setDefaultNavigationTimeout(navTimeoutMs)
       await page.setContent(tpl.html, { waitUntil: 'domcontentloaded', timeout: navTimeoutMs } as any)
       await page.evaluate(() => (document as any).fonts?.ready).catch(() => {})
-      const imgState = await waitForImages(page, { timeoutMs: 20000, scroll: true, tryFallbackAttr: 'data-fallback', maxFailedUrls: 8 }).catch(() => ({ total: 0, notLoaded: 0, failedUrls: [] as string[] }))
-      await page.waitForTimeout(200)
-      await page.emulateMedia({ media: 'print' } as any)
+      if (maintenancePhotos) await page.emulateMedia({ media: 'print' })
+      const loadState = waitForImages(page, maintenancePhotos
+        ? { timeoutMs: 5000, scroll: false, maxFailedUrls: 0 }
+        : { timeoutMs: 20000, scroll: true, tryFallbackAttr: 'data-fallback', maxFailedUrls: 8 })
+      const imgState = maintenancePhotos ? await loadState
+        : await loadState.catch(() => ({ total: 0, notLoaded: 0, failedUrls: [] as string[] }))
+      if (maintenancePhotos) {
+        if (imgState.total !== maintenancePhotos.expectedCount || imgState.notLoaded > 0) {
+          throw maintenanceRecordPdfPhotoError('PHOTO_LOAD_INCOMPLETE',
+            `维修 PDF 未生成：打印时有照片未加载（应有 ${maintenancePhotos.expectedCount} 张）。`)
+        }
+      } else {
+        await page.waitForTimeout(200)
+        await page.emulateMedia({ media: 'print' } as any)
+      }
       const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })
       try { await page.close() } catch {}
       return { pdf: Buffer.from(pdf), imgState }
@@ -281,6 +307,7 @@ export async function generateWorkRecordPdf(opts: GenerateWorkRecordPdfOptions):
   return {
     pdf: result.pdf,
     filename,
+    photosMode: maintenancePhotos?.mode || photosMode,
     imageCount: Number(tpl?.imageCount || 0),
     failedUrls: Array.isArray(result.imgState?.failedUrls) ? result.imgState.failedUrls : [],
     notLoaded: Number(result.imgState?.notLoaded || 0),

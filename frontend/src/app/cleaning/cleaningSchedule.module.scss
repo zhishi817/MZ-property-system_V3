@@ -1,12 +1,5 @@
-.page {
-  --clean-schedule-bg: #f5f7fb;
-  --clean-schedule-card-bg: #ffffff;
-  --clean-schedule-border: #e6effa;
-  --clean-schedule-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-  --clean-schedule-radius: 18px;
-  --daily-task-radius: 12px;
-  --daily-task-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
-  --daily-task-accent: 4px;
+.page,
+.followupDetailHero {
   --semantic-normal-bg: #eff6ff;
   --semantic-normal-bd: #bfdbfe;
   --semantic-normal-fg: #1d4ed8;
@@ -28,6 +21,17 @@
   --semantic-neutral-bg: #f3f4f6;
   --semantic-neutral-bd: #d1d5db;
   --semantic-neutral-fg: #6b7280;
+}
+
+.page {
+  --clean-schedule-bg: #f5f7fb;
+  --clean-schedule-card-bg: #ffffff;
+  --clean-schedule-border: #e6effa;
+  --clean-schedule-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --clean-schedule-radius: 18px;
+  --daily-task-radius: 12px;
+  --daily-task-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+  --daily-task-accent: 4px;
   --daily-status-pending-bg: var(--semantic-pending-bg);
   --daily-status-pending-bd: var(--semantic-pending-bd);
   --daily-status-pending-fg: var(--semantic-pending-fg);
@@ -1757,6 +1761,8 @@
 }
 
 .propertyFollowupCardActions {
+  --followup-action-height: 22px;
+  --followup-action-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1764,22 +1770,44 @@
   min-width: 0;
 }
 
-.propertyFollowupDetailAction {
-  height: 26px;
-  padding-inline: 8px;
-  border: 1px solid #dbeafe;
-  border-radius: 999px;
-  color: #2563eb;
-  background: #f8fbff;
-  font-size: 11px;
-  font-weight: 800;
+.propertyFollowupCardActions .statusChip {
+  height: var(--followup-action-height);
+  border-radius: var(--followup-action-radius);
 }
 
-.propertyFollowupDetailAction:hover,
+.propertyFollowupDetailAction {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--followup-action-height);
+  box-sizing: border-box;
+  padding: 0 7px;
+  border: 1px solid #cbdfff;
+  border-radius: var(--followup-action-radius);
+  color: #1d54ad;
+  background: #eff6ff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.propertyFollowupDetailAction :global(.anticon) { font-size: 11px; }
+
+.propertyFollowupDetailAction:hover {
+  border-color: #9fc2fc;
+  background: #e1edff;
+}
+
+.propertyFollowupDetailAction:active { background: #d5e6ff; }
+
 .propertyFollowupDetailAction:focus-visible {
-  color: #1d4ed8 !important;
-  border-color: #93c5fd !important;
-  background: #eff6ff !important;
+  outline: 2px solid #3b75d3;
+  outline-offset: 2px;
 }
 
 .propertyFollowupProperty {
@@ -3114,4 +3142,66 @@
     flex-basis: 260px;
     min-width: 260px;
   }
+}
+
+.propertyFollowupPhotoHint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.followupDetailHero {
+  display: grid;
+  gap: 6px;
+  padding: 13px 14px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f4f8ff;
+}
+
+.followupHeroTags {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.followupDetailLocation,
+.followupEvidenceLabel {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.followupProjectNote {
+  margin-top: 8px;
+  border-left: 2px solid #dbeafe;
+  padding-left: 9px;
+  color: #475569;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.followupEvidenceGroup { margin-top: 10px; }
+.followupEvidenceLabel { margin-bottom: 5px; }
+
+.followupPhotoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.followupPhotoFrame {
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.followupImagePlaceholder {
+  display: grid;
+  height: 110px;
+  place-items: center;
+  color: #64748b;
+  font-size: 12px;
 }
