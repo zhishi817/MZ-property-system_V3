@@ -125,6 +125,27 @@
 - Independent review: `GO`; evidence: independent read-only reviewer verified exact fingerprint and scope of 37 files; no P0/P1. Existing P2 metadata caveat is recorded below; sealed images are not exposed.
 - Action conclusion: `GO`; blockers: none for this local commit, no deployment authorization.
 
+#### RA-20261130-MZ132-133-ROOT-PUSH
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261129-003`, `CRL-20261130-001`
+- Selected CRL identities: `root/CRL-20261129-003`, `root/CRL-20261130-001`
+- Intended action: `push`
+- Branch: `codex/mz132-133-repair-followup`
+- Base: `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; fetched at `2026-11-30T01:50:20Z`.
+- Candidate patch SHA-256: `1b2f28ad18254e0ce99386566fbd0c4bf1d862842c6d7dea27ecf1d4af47b51e`
+- Commit SHA: `6e47171b9b63494f0e3f4e91224dcfac42de9ec1`
+- Dependencies: none
+- In-scope dependency: the Task Center maintenance-photo view uses the strict media context included in the paired backend change.
+- Required validation: `PASS`; full root CI, actual Chromium for both web flows, PDF output inspection, cross-record denial before object reads, and isolated native PostgreSQL old and new worker claim and retry checks. Hosted Dev acceptance is not run.
+- Shared-hunk review: `PASS`; 161 scoped non-ledger hunks, 37 selected paths including ledger, unchanged by this receipt.
+- Generated-file review: `PASS`; no generated files, credentials, or dependency version changes.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner explicitly approved this repository, exact content commit and temporary branch, a PR targeting Dev, and its automatic Vercel preview. No merge, production deployment, OTA, or production database write.
+- Independent review: `GO`; independent read-only exact-range push review verified the content and ledger-only receipt. Existing finance metadata P2 is a rollout acceptance item; no new P0/P1 for the approved branch and PR.
+- Action conclusion: `GO`; blockers: none. Subject to final exact-range gate and remote preflight; only the authorized branch and PR. No hosted backend rollout, production re-export, or settings change.
+- Hosted acceptance: verify effective Dev PDF retry recovery across a process restart without enabling periodic polling; verify API/worker shared secret and storage compatibility without exposing credentials. Production write and host rollout require separate authorization.
+
 ### Risks / Release Notes
 
 - Hosted verification not run. Before actual release, confirm the API/worker agree on the existing strong secret and namespace without exposing them; validate 3102 under approved scope. Legacy queued jobs are not reused, migrated, or picked by v6 workers. Old APIs cannot select v6 jobs, and old workers cannot claim them even after retry; rollback leaves those rows inert. Completed legacy outputs remain readable through the upgraded maintenance API.
@@ -306,6 +327,27 @@
 - User authorization: `selected-for-commit`; evidence: user explicitly requested fix MZ-132 first, then commit MZ-132 and MZ-133 together. Does not authorize push of an exact SHA.
 - Independent review: `GO`; evidence: independent read-only reviewer verified exact fingerprint and scope of 37 files; no P0/P1. Existing P2 metadata caveat is recorded below; sealed images are not exposed.
 - Action conclusion: `GO`; blockers: none for this local commit, no deployment authorization.
+
+#### RA-20261130-MZ132-133-ROOT-PUSH
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261129-003`, `CRL-20261130-001`
+- Selected CRL identities: `root/CRL-20261129-003`, `root/CRL-20261130-001`
+- Intended action: `push`
+- Branch: `codex/mz132-133-repair-followup`
+- Base: `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; fetched at `2026-11-30T01:50:20Z`.
+- Candidate patch SHA-256: `1b2f28ad18254e0ce99386566fbd0c4bf1d862842c6d7dea27ecf1d4af47b51e`
+- Commit SHA: `6e47171b9b63494f0e3f4e91224dcfac42de9ec1`
+- Dependencies: none
+- In-scope dependency: the Task Center maintenance-photo view uses the strict media context included in the paired backend change.
+- Required validation: `PASS`; full root CI, actual Chromium for both web flows, PDF output inspection, cross-record denial before object reads, and isolated native PostgreSQL old and new worker claim and retry checks. Hosted Dev acceptance is not run.
+- Shared-hunk review: `PASS`; 161 scoped non-ledger hunks, 37 selected paths including ledger, unchanged by this receipt.
+- Generated-file review: `PASS`; no generated files, credentials, or dependency version changes.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner explicitly approved this repository, exact content commit and temporary branch, a PR targeting Dev, and its automatic Vercel preview. No merge, production deployment, OTA, or production database write.
+- Independent review: `GO`; independent read-only exact-range push review verified the content and ledger-only receipt. Existing finance metadata P2 is a rollout acceptance item; no new P0/P1 for the approved branch and PR.
+- Action conclusion: `GO`; blockers: none. Subject to final exact-range gate and remote preflight; only the authorized branch and PR. No hosted backend rollout, production re-export, or settings change.
+- Hosted acceptance: verify effective Dev PDF retry recovery across a process restart without enabling periodic polling; verify API/worker shared secret and storage compatibility without exposing credentials. Production write and host rollout require separate authorization.
 
 ### Risks / Release Notes
 
