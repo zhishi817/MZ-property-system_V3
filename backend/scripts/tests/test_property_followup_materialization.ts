@@ -82,6 +82,7 @@ async function main() {
     'user-1',
   )
   assert.equal(activeClient.inserts, 1)
+  assert.ok(activeClient.statements.every(sql => !sql.includes('followup_preview_fields')), 'presentation fields stay out of assignment materialization')
   const lockIndex = activeClient.statements.findIndex((sql) => sql.includes('FOR UPDATE'))
   const insertIndex = activeClient.statements.findIndex((sql) => /^\s*INSERT INTO work_tasks/i.test(sql))
   assert.ok(lockIndex >= 0 && insertIndex > lockIndex, 'source row is locked before materialization')

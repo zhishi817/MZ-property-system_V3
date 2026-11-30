@@ -14,6 +14,9 @@ import { buildCleaningTaskVisibilityHints, emitWorkTaskEvent } from '../services
 import { effectiveInspectionMode, isCleaningTaskInspectionSubmitParticipant, isInspectionFinishedStatus, projectCleaningKeyHandover } from '../lib/cleaningInspection'
 import { CLEANING_IMAGE_FORMAT_ERROR, encodeCleaningImageToJpeg, isImageUploadCandidate, normalizeCleaningImageUpload } from '../lib/cleaningMediaImage'
 import { isCleaningMediaKey } from '../lib/cleaningMediaReference'
+import { authorizeMaintenanceRecordPhoto, currentFeedbackR2Key, feedbackMediaRowReferencesKey, findOfflineWorkTaskPhotoRows, findPropertyFeedbackMediaRows } from '../lib/propertyFeedbackMediaAssociations'
+export { feedbackMediaUrlArray, feedbackMediaRowReferencesKey, findPropertyFeedbackMediaRows } from '../lib/propertyFeedbackMediaAssociations'
+
 import { completionPhotoLimitViolation } from '../lib/cleaningCompletionPhotoLimits'
 import { cleaningMediaCaptureOwnerMatches, cleaningPhotoWatermarkLines, recordedCaptureTime } from '../lib/cleaningMediaWatermark'
 import { currentOfflineTaskPhotoKeyFromReference, currentMzappTaskPhotoKeyFromReference, isLegacyMzappTaskPhotoPublicUrl, offlineTaskPhotoReferenceVariants, normalizeMzappTaskPhotoKey } from '../lib/mzappTaskPhotoReference'
@@ -3284,50 +3287,6 @@ export function canViewRecordedDayEndMedia(user: any, mediaRow: any, userId: str
 
 export default router
 
-export function feedbackMediaUrlArray(raw: any): string[] {
-  if (Array.isArray(raw)) return raw.map((value) => String(value || '').trim()).filter(Boolean)
-  const text = String(raw || '').trim()
-  if (!text) return []
-  try {
-    const parsed = JSON.parse(text)
-    return Array.isArray(parsed) ? parsed.map((value) => String(value || '').trim()).filter(Boolean) : []
-  } catch {
-    return [text]
-  }
-}
-
-// Canonical mzapp references are usable only in the currently configured namespace.
-// Do not decode escaped path segments or silently fall back to a different bucket.
-function currentFeedbackR2Key(value: string): string | null {
-  if (!/^r2:\/\//i.test(value) || /[%\s]/.test(value)) return null
-  return currentMzappTaskPhotoKeyFromReference(value)
-}
-
-export function feedbackMediaRowReferencesKey(row: any, key: string): boolean {
-  const projectItems = (() => {
-    const raw = row?.project_items
-    if (Array.isArray(raw)) return raw
-    try { return JSON.parse(String(raw || '')) } catch { return [] }
-  })()
-  const references = [
-    ...feedbackMediaUrlArray(row?.photo_urls),
-    ...feedbackMediaUrlArray(row?.before_photo_urls),
-    ...feedbackMediaUrlArray(row?.after_photo_urls),
-    ...feedbackMediaUrlArray(row?.repair_photo_urls),
-    ...feedbackMediaUrlArray(row?.completion_photo_urls),
-    ...feedbackMediaUrlArray(row?.attachment_urls),
-    ...(Array.isArray(projectItems) ? projectItems.flatMap((item: any) => [
-      ...feedbackMediaUrlArray(item?.before_photos),
-      ...feedbackMediaUrlArray(item?.after_photos),
-    ]) : []),
-  ]
-  return references.some((reference) => {
-    const normalized = String(reference || '').trim()
-    return /^r2:\/\//i.test(normalized)
-      ? currentFeedbackR2Key(normalized) === key
-      : normalized === key || r2KeyFromUrl(normalized) === key
-  })
-}
 
 /** Property-history access is opt-in and only covers exact report photo references. */
 export async function canViewPropertyHistoryFeedbackMedia(
@@ -3420,163 +3379,6 @@ export async function canViewExternalMaintenanceCompletionMedia(
   }, key))
 }
 
-export async function findPropertyFeedbackMediaRows(pool: any, key: string, requestedWorkTaskId: string = '') {
-  const result = await pool.query(
-    `SELECT 'property_maintenance'::text AS feedback_source_type,
-            m.id::text AS feedback_source_id,
-            m.property_id,
-            m.source_task_id::text AS source_task_id,
-            m.created_by_user_id::text AS created_by_user_id,
-            to_jsonb(m.photo_urls) AS photo_urls,
-            to_jsonb(NULL::text) AS before_photo_urls,
-            to_jsonb(NULL::text) AS after_photo_urls,
-            to_jsonb(m.repair_photo_urls) AS repair_photo_urls,
-            to_jsonb(m.completion_photo_urls) AS completion_photo_urls,
-            to_jsonb(NULL::text) AS attachment_urls,
-            to_jsonb(m.project_items) AS project_items,
-            NULL::text AS assignee_id,
-            NULL::text AS work_task_id,
-            false AS historical_work_record_media,
-            NULL::text AS work_record_actor_user_id
-       FROM property_maintenance m
-       JOIN properties p ON p.id::text = m.property_id::text
-      WHERE m.deleted_at IS NULL
-        AND (
-          COALESCE(m.photo_urls::text, '') LIKE $1
-          OR COALESCE(m.repair_photo_urls::text, '') LIKE $1
-          OR COALESCE(m.completion_photo_urls::text, '') LIKE $1
-          OR COALESCE(m.project_items::text, '') LIKE $1
-        )
-     UNION ALL
-     SELECT 'property_deep_cleaning'::text AS feedback_source_type,
-            d.id::text AS feedback_source_id,
-            d.property_id,
-            d.source_task_id::text AS source_task_id,
-            d.created_by_user_id::text AS created_by_user_id,
-            to_jsonb(d.photo_urls) AS photo_urls,
-            to_jsonb(NULL::text) AS before_photo_urls,
-            to_jsonb(NULL::text) AS after_photo_urls,
-            to_jsonb(d.repair_photo_urls) AS repair_photo_urls,
-            to_jsonb(NULL::text) AS completion_photo_urls,
-            to_jsonb(d.attachment_urls) AS attachment_urls,
-            to_jsonb(d.project_items) AS project_items,
-            NULL::text AS assignee_id,
-            NULL::text AS work_task_id,
-            false AS historical_work_record_media,
-            NULL::text AS work_record_actor_user_id
-       FROM property_deep_cleaning d
-       JOIN properties p ON p.id::text = d.property_id::text
-      WHERE d.deleted_at IS NULL
-        AND (
-          COALESCE(d.photo_urls::text, '') LIKE $1
-          OR COALESCE(d.repair_photo_urls::text, '') LIKE $1
-          OR COALESCE(d.attachment_urls::text, '') LIKE $1
-          OR COALESCE(d.project_items::text, '') LIKE $1
-        )
-     UNION ALL
-     SELECT 'property_daily_necessities'::text AS feedback_source_type,
-            n.id::text AS feedback_source_id,
-            n.property_id,
-            n.source_task_id::text AS source_task_id,
-            n.created_by_user_id::text AS created_by_user_id,
-            to_jsonb(n.photo_urls) AS photo_urls,
-            to_jsonb(n.before_photo_urls) AS before_photo_urls,
-            to_jsonb(n.after_photo_urls) AS after_photo_urls,
-            to_jsonb(NULL::text) AS repair_photo_urls,
-            to_jsonb(NULL::text) AS completion_photo_urls,
-            to_jsonb(NULL::text) AS attachment_urls,
-            to_jsonb(NULL::text) AS project_items,
-            NULL::text AS assignee_id,
-            NULL::text AS work_task_id,
-            false AS historical_work_record_media,
-            NULL::text AS work_record_actor_user_id
-       FROM property_daily_necessities n
-      JOIN properties p ON p.id::text = n.property_id::text
-      WHERE n.deleted_at IS NULL
-        AND (
-          COALESCE(n.photo_urls::text, '') LIKE $1
-          OR COALESCE(n.before_photo_urls::text, '') LIKE $1
-          OR COALESCE(n.after_photo_urls::text, '') LIKE $1
-        )
-     UNION ALL
-     SELECT 'external_maintenance_orders'::text AS feedback_source_type,
-            e.id::text AS feedback_source_id,
-            NULL::text AS property_id,
-            NULL::text AS source_task_id,
-            NULL::text AS created_by_user_id,
-            to_jsonb(NULL::text) AS photo_urls,
-            to_jsonb(NULL::text) AS before_photo_urls,
-            to_jsonb(NULL::text) AS after_photo_urls,
-            to_jsonb(NULL::text) AS repair_photo_urls,
-            to_jsonb(e.completion_photo_urls) AS completion_photo_urls,
-            to_jsonb(NULL::text) AS attachment_urls,
-            to_jsonb(NULL::text) AS project_items,
-            w.assignee_id::text AS assignee_id,
-            w.id::text AS work_task_id,
-            false AS historical_work_record_media,
-            NULL::text AS work_record_actor_user_id
-       FROM external_maintenance_orders e
-       JOIN work_tasks w
-         ON w.source_type = 'external_maintenance_orders'
-        AND w.source_id::text = e.id::text
-      WHERE COALESCE(e.completion_photo_urls::text, '') LIKE $1
-     UNION ALL
-     SELECT w.source_type::text AS feedback_source_type,
-            w.source_id::text AS feedback_source_id,
-            w.property_id::text AS property_id,
-            NULL::text AS source_task_id,
-            NULL::text AS created_by_user_id,
-            COALESCE(event.payload#>'{patch,photo_urls}', '[]'::jsonb) AS photo_urls,
-            COALESCE(event.payload#>'{patch,before_photo_urls}', '[]'::jsonb) AS before_photo_urls,
-            COALESCE(event.payload#>'{patch,after_photo_urls}', '[]'::jsonb) AS after_photo_urls,
-            COALESCE(event.payload#>'{patch,repair_photo_urls}', '[]'::jsonb) AS repair_photo_urls,
-            COALESCE(
-              event.payload#>'{patch,completion_photo_urls}',
-              event.payload#>'{work_record_transition,completion_photo_urls}',
-              '[]'::jsonb
-            ) AS completion_photo_urls,
-            COALESCE(event.payload#>'{patch,attachment_urls}', '[]'::jsonb) AS attachment_urls,
-            COALESCE(event.payload#>'{patch,project_items}', '[]'::jsonb) AS project_items,
-            w.assignee_id::text AS assignee_id,
-            w.id::text AS work_task_id,
-            true AS historical_work_record_media,
-            CASE
-              WHEN event.payload->>'maintenance_action' IN ('executor_complete', 'submit')
-                THEN event.caused_by_user_id::text
-              WHEN event.payload#>>'{execution_evidence,is_execution}' = 'true'
-                AND event.payload#>>'{execution_evidence,actor_user_id}' = event.caused_by_user_id::text
-                THEN event.caused_by_user_id::text
-              ELSE NULL::text
-            END AS work_record_actor_user_id
-       FROM work_task_events event
-       JOIN work_tasks w ON event.task_id = ('work_task:' || w.id::text)
-      WHERE $2::text <> ''
-        AND w.id::text = $2::text
-        AND w.source_type IN ('property_maintenance', 'property_deep_cleaning', 'property_daily_necessities', 'external_maintenance_orders')
-        AND event.event_type = 'TASK_COMPLETED'
-        AND COALESCE(event.payload::text, '') LIKE $1`,
-    [`%${key}%`, String(requestedWorkTaskId || '').trim()],
-  )
-  const uniqueRows = new Map<string, any>()
-  for (const row of (result?.rows || []).filter((candidate: any) => feedbackMediaRowReferencesKey(candidate, key))) {
-    const identity = `${String(row?.feedback_source_type || '').trim()}:${String(row?.feedback_source_id || '').trim()}`
-    const existing = uniqueRows.get(identity)
-    uniqueRows.set(identity, existing
-      ? {
-          ...row,
-          ...existing,
-          work_task_id: existing.work_task_id || row.work_task_id || null,
-          assignee_id: existing.assignee_id || row.assignee_id || null,
-          property_id: existing.property_id || row.property_id || null,
-          source_task_id: existing.source_task_id || row.source_task_id || null,
-          created_by_user_id: existing.created_by_user_id || row.created_by_user_id || null,
-          historical_work_record_media: existing.historical_work_record_media === true || row.historical_work_record_media === true,
-          work_record_actor_user_id: existing.work_record_actor_user_id || row.work_record_actor_user_id || null,
-        }
-      : row)
-  }
-  return Array.from(uniqueRows.values())
-}
 
 function safeDayEndMediaUserId(value: unknown) {
   const id = String(value || '').trim()
@@ -3663,73 +3465,6 @@ function offlineTaskMediaError(code: string, message: string) {
   return error
 }
 
-async function findOfflineWorkTaskPhotoRows(pool: any, references: string[]) {
-  const keys = Array.from(new Set(references
-    .map((reference) => normalizeMzappTaskPhotoKey(reference))
-    .filter((key): key is string => Boolean(key))))
-  const result = await pool.query(
-    `SELECT w.id,
-            w.assignee_id,
-            w.photo_urls,
-            w.completion_photo_urls,
-            record_media.actor_user_ids AS work_record_actor_user_ids,
-            record_media.photo_references AS work_record_photo_references
-       FROM work_tasks w
-       LEFT JOIN LATERAL (
-         SELECT
-           array_agg(DISTINCT COALESCE(
-             NULLIF(event.payload#>>'{work_record_transition,assignee_id}', ''),
-             event.caused_by_user_id
-           )) FILTER (WHERE COALESCE(
-             NULLIF(event.payload#>>'{work_record_transition,assignee_id}', ''),
-             event.caused_by_user_id
-           ) IS NOT NULL) AS actor_user_ids,
-           jsonb_agg(DISTINCT stored.value) AS photo_references
-         FROM work_task_events event
-         CROSS JOIN LATERAL jsonb_array_elements_text(
-           COALESCE(event.payload#>'{work_record_transition,completion_photo_urls}', '[]'::jsonb)
-           || COALESCE(event.payload#>'{patch,photo_urls}', '[]'::jsonb)
-           || COALESCE(event.payload#>'{patch,completion_photo_urls}', '[]'::jsonb)
-         ) AS stored(value)
-         WHERE event.task_id = ('work_task:' || w.id::text)
-           AND (
-             stored.value = ANY($1::text[])
-             OR (
-               CASE
-                 WHEN stored.value ~* '^r2://[a-z0-9][a-z0-9._-]{0,119}/mzapp/[^?#]+$'
-                   THEN regexp_replace(stored.value, '^r2://[^/]+/', '')
-                 WHEN stored.value ~* '^https://[^/?#@:]+\\.r2\\.dev/mzapp/[^?#]+$'
-                   THEN regexp_replace(stored.value, '^https://[^/]+/', '')
-                 ELSE ''
-               END
-             ) = ANY($2::text[])
-           )
-       ) record_media ON TRUE
-      WHERE w.source_type = 'cleaning_offline_tasks'
-        AND (
-          record_media.photo_references IS NOT NULL
-          OR EXISTS (
-            SELECT 1
-              FROM jsonb_array_elements_text(
-                COALESCE(w.photo_urls, '[]'::jsonb) || COALESCE(w.completion_photo_urls, '[]'::jsonb)
-              ) AS stored(value)
-             WHERE stored.value = ANY($1::text[])
-                OR (
-                  CASE
-                    WHEN stored.value ~* '^r2://[a-z0-9][a-z0-9._-]{0,119}/mzapp/[^?#]+$'
-                      THEN regexp_replace(stored.value, '^r2://[^/]+/', '')
-                    WHEN stored.value ~* '^https://[^/?#@:]+\\.r2\\.dev/mzapp/[^?#]+$'
-                      THEN regexp_replace(stored.value, '^https://[^/]+/', '')
-                    ELSE ''
-                  END
-                ) = ANY($2::text[])
-          )
-        )
-      LIMIT 2`,
-    [references, keys],
-  )
-  return result?.rows || []
-}
 
 async function loadLegacyOfflineTaskPhoto(reference: string) {
   if (!isLegacyMzappTaskPhotoPublicUrl(reference)) throw offlineTaskMediaError('OFFLINE_MEDIA_INVALID_REFERENCE', 'invalid_media_reference')
@@ -3841,6 +3576,33 @@ router.get(
       }
       if ([requestedKey, sourceUrl].some(reference => /^r2:/i.test(reference) && !currentFeedbackR2Key(reference))) {
         return res.status(403).json({ code: 'forbidden_media', message: 'forbidden_media' })
+      }
+
+      const maintenanceRecordId = String((req.query as any)?.maintenance_record_id || '').trim()
+      if (maintenanceRecordId) {
+        if (!/^[A-Za-z0-9:_-]{1,180}$/.test(maintenanceRecordId) || sourceUrl || !requestedKey
+          || requestedWorkTaskIdRaw || deepRecordId || guestLuggageId
+          || hasDayEndContext || hasScopedMediaContext || sourceTaskId || propertyHistoryRequested || variant === 'source') {
+          return res.status(403).json({ message: 'forbidden_media' })
+        }
+        const { pgPool } = require('../dbAdapter')
+        if (!hasPg || !pgPool || !hasR2) return res.status(503).json({ message: 'media_storage_unavailable' })
+        const key = currentFeedbackR2Key(requestedKey) || requestedKey
+        const record = (await pgPool.query(
+          'SELECT id, property_id, source_task_id FROM property_maintenance WHERE id::text=$1 AND deleted_at IS NULL LIMIT 1',
+          [maintenanceRecordId],
+        )).rows[0]
+        if (!record || !await authorizeMaintenanceRecordPhoto(pgPool, record, key, (req as any).user)) {
+          res.setHeader('Cache-Control', 'private, no-store')
+          return res.status(403).json({ message: 'forbidden_media' })
+        }
+        const obj = await r2GetObjectByKey(key)
+        if (!obj?.body?.length) return res.status(404).json({ message: 'not_found' })
+        const body = await encodeCleaningImageToJpeg(obj.body, variant === 'original' ? undefined
+          : { maxEdge: variant === 'thumbnail' ? 480 : 1600, quality: variant === 'thumbnail' ? 68 : 82 })
+        res.setHeader('Content-Type', 'image/jpeg')
+        res.setHeader('Cache-Control', 'private, no-store')
+        return res.status(200).send(body)
       }
       const requestedKeyCurrentKey = currentMzappTaskPhotoKeyFromReference(requestedKey)
       const sourceUrlCurrentKey = currentMzappTaskPhotoKeyFromReference(sourceUrl)

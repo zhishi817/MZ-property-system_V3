@@ -210,8 +210,8 @@ const pdfWorkerDispatch = pdfJobsWorker.slice(
   pdfJobsWorker.indexOf('export async function processPdfJobsDrain'),
 )
 assert.match(pdfWorkerDispatch, /assertWorkRecordPdfSchemaReady\('maintenance'\)[\s\S]*reclaimExpiredLeases\(maintenanceRecordPdfReady\)[\s\S]*claimJobs\([^\n]+maintenanceRecordPdfReady\)/)
-assert.match(pdfJobsWorker, /\$1::boolean OR kind <> 'maintenance_record_pdf'/)
-assert.match(pdfJobsWorker, /\$4::boolean OR kind <> 'maintenance_record_pdf'/)
+assert.match(pdfJobsWorker, /\$1::boolean OR kind <> '\$\{PRIVATE_MAINTENANCE_PDF_KIND\}'/)
+assert.match(pdfJobsWorker, /kind = '\$\{PRIVATE_MAINTENANCE_PDF_KIND\}' AND \$4::boolean/)
 
 const maintenanceAccess = publicRouter.slice(
   publicRouter.indexOf('async function getOrInitMaintenanceShareAccess()'),

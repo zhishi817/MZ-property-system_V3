@@ -201,7 +201,7 @@ function computePublicBase(): string {
   return cleaned || `${endpoint.replace(/\/$/, '')}/${bucket}`
 }
 
-export function r2KeyFromUrl(url: string): string | null {
+export function r2KeyFromUrl(url: string, options?: { currentBucketOnly?: boolean }): string | null {
   try {
     if (!hasR2) return null
     const clean = String(url || '').trim().replace(/\?[^#]*$/, '')
@@ -209,7 +209,7 @@ export function r2KeyFromUrl(url: string): string | null {
     try {
       const u = new URL(clean)
       const host = String(u.hostname || '').toLowerCase()
-      if (host.endsWith('.r2.dev')) {
+      if (!options?.currentBucketOnly && host.endsWith('.r2.dev')) {
         const key = String(u.pathname || '').replace(/^\//, '')
         return key || null
       }
@@ -257,10 +257,10 @@ export function classifyR2ObjectReadError(error: any): 'not_found' | 'unavailabl
   return 'unavailable'
 }
 
-export async function r2GetObjectByKeyDetailed(key: string): Promise<R2ObjectReadResult> {
+export async function r2GetObjectByKeyDetailed(key: string, signal?: AbortSignal): Promise<R2ObjectReadResult> {
   if (!hasR2 || !r2) return { status: 'unavailable' }
   try {
-    const resp: any = await r2.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
+    const resp: any = await r2.send(new GetObjectCommand({ Bucket: bucket, Key: key }), signal ? { abortSignal: signal } : undefined)
     const body = await streamToBuffer(resp?.Body)
     const contentType = String(resp?.ContentType || 'application/octet-stream')
     const cacheControl = resp?.CacheControl ? String(resp.CacheControl) : undefined
