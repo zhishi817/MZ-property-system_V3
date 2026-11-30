@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { App, Button, Card, Col, Grid, Row, Space } from 'antd'
+import { Alert, App, Button, Card, Col, Grid, Row, Space } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useRouter } from 'next/navigation'
 import { API_BASE, authHeaders, getJSON } from '../../../../../lib/api'
+import { hasPerm } from '../../../../../lib/auth'
+import { maintenanceInvoiceQuery } from '../../../../../lib/maintenanceInvoiceNavigation'
 import { buildInvoiceTemplateHtml, normalizeAssetUrl } from '../../../../../lib/invoiceTemplateHtml'
 
 export default function InvoicePreviewPage({ params }: { params: { id: string } }) {
@@ -17,6 +19,9 @@ export default function InvoicePreviewPage({ params }: { params: { id: string } 
   const id = String(params?.id || '')
   const [invoice, setInvoice] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [maintenanceQuery, setMaintenanceQuery] = useState('')
+  const fromMaintenance = !!maintenanceQuery
+  useEffect(() => { setMaintenanceQuery(maintenanceInvoiceQuery(location.search)) }, [])
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
 
   function isR2Url(u: string) {
@@ -139,7 +144,7 @@ export default function InvoicePreviewPage({ params }: { params: { id: string } 
     }
   }
 
-  async function exportPdf() {
+  async function exportPdf(invoiceNumber = invoice?.invoice_no) {
     const key = 'invoice-export-pdf'
     message.loading({ content: '正在生成 PDF…', key, duration: 0 })
     try {
@@ -154,7 +159,7 @@ export default function InvoicePreviewPage({ params }: { params: { id: string } 
         throw new Error(msg)
       }
       const blob = await resp.blob()
-      const name = `invoice_${invoice?.invoice_no || id}_${dayjs().format('YYYYMMDD_HHmm')}.pdf`.replace(/[^\w\-\.]+/g, '_')
+      const name = `invoice_${invoiceNumber || id}_${dayjs().format('YYYYMMDD_HHmm')}.pdf`.replace(/[^\w\-\.]+/g, '_')
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -169,6 +174,8 @@ export default function InvoicePreviewPage({ params }: { params: { id: string } 
     }
   }
 
+  const needsDescriptionReview = fromMaintenance && invoice?.payment_method === 'maintenance_owner_archive' &&
+    invoice?.line_items?.some((line: any) => /^Maintenance service(?: \(.*\))?$/i.test(String(line?.description || '').trim()))
   return (
     <div style={{ background: '#F5F7FA', padding: 16, minHeight: 'calc(100vh - 64px)' }}>
       <Card
@@ -176,13 +183,16 @@ export default function InvoicePreviewPage({ params }: { params: { id: string } 
         title="发票预览"
         extra={(
           <Space wrap style={{ justifyContent: isMobile ? 'flex-start' : 'flex-end' }}>
-            <Button icon={<ArrowLeftOutlined />} onClick={() => { try { router.push('/finance/invoices') } catch {} }}>返回开票记录</Button>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => { try { router.push(fromMaintenance ? `/maintenance/records${maintenanceQuery}` : '/finance/invoices') } catch {} }}>{fromMaintenance ? '返回维修记录' : '返回开票记录'}</Button>
             <Button onClick={doPrint} disabled={!srcDoc}>打印</Button>
-            <Button onClick={exportPdf} disabled={!srcDoc}>导出 PDF</Button>
-            <Button type="primary" onClick={() => router.back()}>返回编辑</Button>
+            <Button type={fromMaintenance ? 'primary' : 'default'} onClick={() => exportPdf()} disabled={!srcDoc}>{fromMaintenance ? '下载 PDF' : '导出 PDF'}</Button>
+            {fromMaintenance
+              ? (invoice && (hasPerm('invoice.draft.create') || hasPerm('invoice.issue')) && <Button onClick={() => router.push(`/finance/invoices/${encodeURIComponent(id)}${maintenanceQuery}`)}>编辑发票</Button>)
+              : <Button type="primary" onClick={() => router.back()}>返回编辑</Button>}
           </Space>
         )}
       >
+        {needsDescriptionReview && <Alert type="warning" showIcon message="这张发票仍使用通用项目描述。若维修单已有英文开票描述，可在「编辑发票」中更新后再下载。" style={{ marginBottom: 12 }} />}
         <Row gutter={16}>
           <Col span={24}>
             <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>

@@ -28,6 +28,7 @@
     "test:mz091-password-chain:pg": "node -r ts-node/register/transpile-only scripts/tests/test_mz091_password_chain_pg_integration.ts",
     "test:mz091-password-authority:indexes": "node -r ts-node/register/transpile-only scripts/tests/test_mz091_password_authority_index_plan.ts",
     "test:deferred-inspection-checkin-replacement": "ts-node-dev --transpile-only scripts/tests/test_deferred_inspection_checkin_conflict.ts",
+    "test:maintenance-invoice-draft": "ts-node --transpile-only scripts/tests/test_maintenance_invoice_draft.ts",
     "test:invoice-payment-state": "ts-node-dev --transpile-only scripts/tests/test_invoice_payment_state.ts",
     "test:cleaning-media-image": "ts-node-dev --transpile-only scripts/tests/test_cleaning_media_image.ts",
     "test:cleaning-media-reference": "ts-node-dev --transpile-only scripts/tests/test_cleaning_media_reference.ts",

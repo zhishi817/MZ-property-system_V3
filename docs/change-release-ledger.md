@@ -1,5 +1,205 @@
 # Change Release Ledger
 
+## CRL-20261130-002 — 房东支付维修单从原版发票预览开票
+
+- **Repository:** `root`
+- **Status:** local candidate; not committed, not pushed
+- **Updated:** 2026-11-30 UTC
+- **Board:** MZ-134
+- **Request:** 只为已确认的「房东支付」维修单直接生成已付正式发票；「租金扣除」不开票。第一排按钮不变，有误沿用原版编辑器。
+- **Outcome:** 合资格维修单只在操作第二排出现「生成发票」；沿用发票中心模板、编号和下载入口，显示 PAID、余额 $0，不提示转账。
+
+### Implementation
+
+- 按工单加锁，在一个事务内编号、开票、记录已付。只复用唯一已付发票或转正匹配的单工单旧草稿，其他历史正式发票不改。只允许具有开票权限的人员为已审核关闭的「房东支付」记录开票。
+- 使用墨尔本日期、现有发票号序列、已登记的维修金额/GST、当前房东和默认开票主体；优先直接使用英文开票描述。无具体描述且不能可靠映射时，预览提示可补录。
+- 原模板和同一 PDF 渲染器均对本快捷入口产生的已付发票隐藏付款说明和到期日。原编辑器允许更正英文项目和收票资料，保留正式发票号、已付状态、余额及税额；涉及金额或税额的更正沿用原流程。返回列表恢复分页和筛选。
+- 发票中心对已付维修存档发票隐藏「恢复待付款」，后端在发票锁内拒绝该操作，普通收款发票的设置不变。
+- 没有发送、收款执行、财务报告或租金扣除操作；无需迁移、生产写入或依赖安装。
+
+### Files / Areas
+
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — 金额、配件、GST 与描述构建。
+- `backend/src/modules/invoices.ts` — 路由权限、来源复用、已付正式发票的事务化写入、保留已付信息。
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — 纯输入回归。
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — 独立本机 PG 上运行真实接口并可接真实 Next 前端验收。
+- `frontend/public/invoice-templates/invoice-template.js` — 同步控制预览和 PDF 的转账、到期信息。
+- `frontend/src/app/maintenance/records/page.tsx` — 行动作第二排。
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — 原版预览中的两条路径及下载。
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — 保存原版预览返回来源。
+- `docs/change-release-ledger.md` — 本记录。
+
+- `frontend/src/lib/maintenanceInvoiceNavigation.ts` — restore same-tab filter and numbered list position without URL disclosure.
+- `frontend/src/lib/maintenanceInvoiceNavigation.test.ts` — return position and distinct navigation snapshots.
+
+- `frontend/src/app/finance/invoices/InvoicesCenterClient.tsx` — 仅本快捷入口产生的维修存档发票不显示「恢复待付款」。
+
+- `docs/feature-regression-registry.md` — FR-053 记录金额、权限、幂等、已付保护和原入口边界。
+- `package.json`, `backend/package.json`, `backend/scripts/tests/test_invoice_payment_state.ts` — 无数据库开票及付款状态保护接入 fast/backend/full 质量门。
+
+### Impact / Dependencies
+
+- No migration, dependency change, mobile change, production database write, rent settlement change, or invoice auto-send.
+- Existing invoice sources, invoice defaults, issue and PDF routes; use restricted dev fixture for browser rehearsal.
+- An existing manually created invoice without a source link is not guaranteed to be discoverable. Duplicate linked records stop rather than selecting an arbitrary invoice.
+
+### Validation
+
+- PASS: 后端 TypeScript no-emit、金额/GST/英文描述及墨尔本日期脚本、22 项 Vitest（分页、原维修工作流、发票编辑载荷）。
+- PASS: 真实 Express 接口和独立本机 PostgreSQL，以合成工单验证权限、租金扣除和待审核拒绝、两个相同工单与不同工单并发、草稿一次转正、编辑保留编号和已付零余额、不产生重复已付事件。未写入 Neon 或生产。
+- PASS: 真实 Next 维修列表、发票预览和 PDF 打印页，经本机隔离数据端到端验证；预览有正式编号、PAID、余额 $0、无转账提示，有原编辑入口；下载实际 PDF 成功，返回维修第 2 页。客户预览仅启用已校验的 Neon Dev/R2 Dev。
+
+- 4504 follow-up: verified read-only in Neon Dev that the work order has its saved English text and its already issued invoice still has the generic line from the old draft. For a matched old draft, replace only a single untouched generic fallback with the saved English text before issuing. Preserve manually edited lines and already issued invoices. Preview warning now describes the invoice, not an alleged missing source field. PASS: isolated PostgreSQL asserts generic draft refresh, manual line preservation, and no rewrite after issuance. No Dev business row or production row changed by this follow-up.
+
+- Additional browser acceptance: opened the original editor from an issued repair invoice, edited the Item, saved, reloaded, reopened preview and downloaded a real PDF. The corrected description persisted, the original number and paid amount stayed unchanged, the balance stayed $0, bank instructions remained hidden, and the payment-event counts and work-order payment method were unchanged. The same isolated integration run rejects a monetary edit and keeps the saved item on rollback. Only synthetic PostgreSQL data was changed.
+
+- Invoice center verification: the existing restore-pending API returned 409 for a new paid maintenance archive without altering its paid status, balance or payment event counts. The ordinary collection invoice fixture restored to issued with its full balance. Chromium verified the action is absent on the archive details and remains visible on ordinary paid invoice details. Only synthetic local data was used.
+
+- Maintenance return follow-up: the original invoice editor preserves the maintenance source on Back/Cancel and returns to the same invoice preview only after a successful explicit save. Failed saves stay in the editor with changes available to retry. Finance Center entry is unchanged. Chromium with isolated PostgreSQL verified all paths, immediate updated preview, PDF, same invoice number, and return to maintenance page 2. No Dev or production business records were mutated by this validation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/package.json` — SHA-256: `23d6212cd22c8b632b6d783efc875436d1f40c3fbdf69cf4e303b46ef99ceb12`
+- `backend/scripts/tests/test_invoice_payment_state.ts` — SHA-256: `22e9bd457cdd9f71540b08839c92720cad35ff2c7369c92f345a6deb9cd22902`
+- `backend/scripts/tests/test_invoice_payment_state.ts` — SHA-256: `a2107e00818558a97d0f3eacb56626c99baea4a5443e5b75f47bdaddc16bb78b`
+- `backend/scripts/tests/test_invoice_payment_state.ts` — SHA-256: `d4b0646b48041e459b35d24724eef925ac69aea93acad58393e9287e24babfcc`
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — SHA-256: `ee825a2a75a14f52fe3b6274450ce5c93bcacfe9ff498d5758e8301a95568281`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `e2625a539650d2f649bdc31dbc0fa8f57fb26a2f7c53dec11afc9e4eb7ae6fbe`
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — SHA-256: `c6e9840b7a414bb06a755e07018e13f386162b1e8b1a7f34c612b7d6f6646b27`
+- `backend/src/modules/invoices.ts` — SHA-256: `010f6554181bfd53841d1071349a65ff6068b438cf81897de59ce243ebffb49f`
+- `backend/src/modules/invoices.ts` — SHA-256: `3309b0ca3e47f8af62755b1028038f4a3ceca76cb53df0f66d7251a04fbe4e35`
+- `backend/src/modules/invoices.ts` — SHA-256: `369eff343033dccfe4d6e049afdea8b8ba096761f264eb920064101fe9c8dfe5`
+- `backend/src/modules/invoices.ts` — SHA-256: `40f89fa903d03181bdba7a04aad51eebc3b69985c33f558d01755145b107c42b`
+- `backend/src/modules/invoices.ts` — SHA-256: `454b7caf21b97535fa7c049233275e1d297eb6af5ad82e366023d6c94760d9ef`
+- `backend/src/modules/invoices.ts` — SHA-256: `4a87ddd60769ae6932b8dd849a8dddfcf49aed44c375465db57c781ae21d97b7`
+- `backend/src/modules/invoices.ts` — SHA-256: `5321e28ecf2183ce267582dcea8d99ab24d63fd1d1dd309aa2599a0660ed3fb0`
+- `backend/src/modules/invoices.ts` — SHA-256: `6d73b123fd16e894ce5942c9883058c8c06b105b3a38afa285ceb917a0a52f67`
+- `backend/src/modules/invoices.ts` — SHA-256: `7830d0722f8b9d7f1e989010ca66b7b50debfe53bf03c85276e322242b8c84bd`
+- `backend/src/modules/invoices.ts` — SHA-256: `ac87d9315be871edc7899532adab2de878cd380bdc51144dc086b825e2081ac4`
+- `backend/src/modules/invoices.ts` — SHA-256: `acb97c87962e16492c64edcaed2c9b743ca298fd2a49b319f23ed9d14c15cb52`
+- `backend/src/modules/invoices.ts` — SHA-256: `c3c82066e608738a687ac64eeb5c810a46089df8217c4a5f8bffb46f72143cb1`
+- `backend/src/modules/invoices.ts` — SHA-256: `dd8edafc63eefcc61f9684b4aa58d204591c4db26430eb75e77f0e18c2e5be37`
+- `backend/src/modules/invoices.ts` — SHA-256: `e89dc449104bf20e44c0f682eaedae8655c1ed2c88357e7ffed3a97e362246b1`
+- `docs/feature-regression-registry.md` — SHA-256: `05de8d35534b7f2e2fcdfd15968473410a70df0690a84e2269d008c819a3eea7`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `5a2f99882c9a91054d80248d6bad68a7f96880e6c88e9559864fc9c167c07ac9`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `694b960a70f21a1356f0366837436ab9309e883d444bc4ead61d6edbe8887ca4`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `8efde20036eb09273ba7f36ff2f191396d94f1f0a71b1b10457bd708df3d53c6`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `9417266b79a5a2c5a5c928e4980ed30da5bab7b6c5752a0d2439428a0da8d5cd`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `a43071f841c8102422b7124e599e4fa0c8e39755e3394bcc0752bac73967a90c`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `d667bc451a938d679c5ab37754604d3d194f96db1ead22e1b0fb62692fb28a2f`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `d9b453ef971f7cb2961d4bd580b9b885c21b5d7f3e548680f33334173d878309`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `dec031ef717fbdc726c5d279d119037f8d74f32953db45ad3a3c3d15e1ebf1fd`
+- `frontend/src/app/finance/invoices/InvoicesCenterClient.tsx` — SHA-256: `0252ff290bfc00976c75fe6a941c8ba4cdff6c867bd19cd70a2b541eac1bb3ef`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `0fae87bd7592be533c1de41c45a47759fd0c1adae2f833f0f1e061c708cc67b1`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `1ff70009444a762ba91232fb1e662dbabe98ec19f803e041ea19e84b55ff1313`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `29915686bff1b06620fc6e651dd5076cac8d3895c0459bd4ca0a56ca50fa8fdc`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `4931f34830a2660dca43e5343ccae64b89298c313f8d22cc6c4f6956aaf0512c`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `4b664a30bf36f9820749557652d1aad84a96929833aa7e3d766a4d4cd4501f01`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `8efb6efea71c464349671e789779188446573b73fb440ecafa6b2dc1b8cd2647`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `c378aac1ab4a43a50aead577bc0b5e4fdce0516b0b445ccfcbc63013c9acca1f`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `c9d1567645c417f5fe85a6562166c2ac2f10b85d5c3c41a1ee4a227cea8975c9`
+- `frontend/src/app/finance/invoices/[id]/preview/page.tsx` — SHA-256: `d9d279cfd6312647f797e46a62e95c1376fea623e59df7fc0e5719f13f4f1d2c`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `0e154b06dba8a78cd6bb09b5b16db058e2c5dd87ef812a8c59a926bb9d72c703`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `142cdcf7f9107a91bc9051f29eed6d5c766889b9c8244d8c4dc356c8661a3ce0`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `1d87edd51645c5215a655976492016495a48db250e914cb69f4ba32e2b75c636`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `21f0f9a49e7de5ba59e844741600c6d199f148abc1eafe360b0f1a4e340cec23`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `41e59972a6a2cbae26bf632ef22d08211d8a3d72bc9a04e64420d9f1e3136d00`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `4aaeb229218d18ae408ce7c0808cada91e27134dc8046cbd52af23b608a520c2`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `50119e59c2fa8437dcb8f8ebc8a52e5de86a21d3ab5e7ec2515d271937fd5df3`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `6c4daad9d7b4275d2516dbab2fd3f047ea704bb63513bf5cb52d84e8bea68629`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `7696bd95cd999226d0ab5ba27c7f89f02e72ee1bab808d20b0e52dc0bcc93daf`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `7c80fca52e5a37122d726594fec7355b62fd2794299b8b636de7ce9da9dc4305`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `85bf7cb165c7aec770399f9a0b507dafb7f2d7bfcc18de67b6e03058b3177041`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `8e4e5288da775c69406a3616efae88c3327feb19f28b3937bc691839964cf24f`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `9b6aeb750d1bce988fa046e951990c1c9a3706bea8b99a6b50e7737abfbdf711`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `9e25590eb3e3d4eb3ed878c2273a7fcedb43b641333178d57d1c34d81851e65f`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `a1a5c1a1e143a6491262767b6c0fe09ae8f07a55319d6ef6564e859fbe0e4ce0`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `c0fc18404362b613a9061cf276e2c5ce3f24cbd96fe707f093561c770de5e195`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `df2d4c96a8405738469d4ceaaf6f696feeec93235c60687628d3e02ccb3d6655`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `3ffd0da39b12e4142ca87aebccc4fc62406e68454cc3dc4252597dc85731e4ca`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `69329dac3a04d9e4de6bb94fd3a0f68d4a6297665ec2a84e4de09d3b74379826`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `6b9f2e4897e5d3d65a358f67f19e2a1967411ce7ebd6c2f7274545a4268cc08f`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `728f9cedf24e384f60687b9bf63afa5a8eb01fd71db8887a47c781a91a95ae88`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `790afa63c32c98a454d945a0bae075b44507d6fdc8387acd91549731e4e1ea48`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `7ba2559a9c14aaafcebd5cced9dc7d8e66b1f1dbc17be16447bff67791237452`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `92fe0c4df1fffcc99f5ef7c7d74a302aa1f04d7c61cf5774ec666d8171e81884`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `c4b9253b051dcbcfdd414893c0f4316b52a293779a5e8815a731bede790f4827`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `cf0184bc4f302e69ee33153e04de55775474ddd05c2b240cc7878faad8b8a86b`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `dfdebfd1ae089e6c0d81ff088b6d12abfb35b4eaaa43309002a791851fc3f75d`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `e2329458a8f33f6f5255ee8aae95aed2d959395532019d00d275a9467f118398`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `ecf917a577c7e6f65db916786d6321c45d45a5b127f3270d25cb8a58aacd25cd`
+- `frontend/src/lib/maintenanceInvoiceNavigation.test.ts` — SHA-256: `19b1fc85ee430e7907de37c86530aca8c3393dffed646cde4534a4ed938a92f1`
+- `frontend/src/lib/maintenanceInvoiceNavigation.ts` — SHA-256: `6dcbbe9c881bbc857e688fcbca68e0d0dd6c5e6e6bd159a7511a6c2d6666a37d`
+- `package.json` — SHA-256: `96b141b4168aea0e207f7875962fc4772e32a440d540afc137ff1d1d9d4120d2`
+- `package.json` — SHA-256: `b2417e3712181eadd626051d9073ed6e5e079beb586d1baead9ce7ccc1779a81`
+
+### Release Attempts
+
+#### RA-20261130-134
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261130-002`
+- Selected CRL identities: `root/CRL-20261130-002`
+- Intended action: `commit`
+- Branch: `codex/mz-134-maintenance-invoice`
+- Base: `origin/Dev@5f3417d95a6f8016ec733c89268773faf50c15a9`; fetched at `2026-11-30T10:28:29Z`
+- Candidate patch SHA-256: `ca66ee0a0b6d1fb2c641f5be035ecb2d6ea7c5860f0507035b782d10cc292009`
+- Commit SHA: `not committed`; audit head is emitted by the report command
+- Dependencies: none
+- Required validation: `PASS`; evidence: browser and isolated PostgreSQL exercised the work-order invoice flow, retry, original invoice-center return, and PDF; targeted Vitest and diff checks passed.
+- Shared-hunk review: `PASS`; evidence: selected eight invoice hunks from the maintenance list; actual-repairer changes and their library/tests excluded.
+- Generated-file review: `not applicable`; evidence: source and tests only, no dependency/binary/cache changes.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: owner asked to submit MZ-134 (Nov 30).
+- Independent review: `NO-GO`; evidence: read-only review identified missing FR/automatic tests and full release check.
+- Action conclusion: `BLOCKED`; blockers: original candidate superseded by revised candidate.
+
+#### RA-20261130-135
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261130-002`
+- Selected CRL identities: `root/CRL-20261130-002`
+- Intended action: `commit`
+- Branch: `codex/mz-134-maintenance-invoice`
+- Base: `origin/Dev@5f3417d95a6f8016ec733c89268773faf50c15a9`; fetched at `2026-11-30T10:28:29Z`
+- Candidate patch SHA-256: `ad779938ac5677b441e535695e65a4e4acd21beda9e2a1ed774d2be37ba92567`
+- Commit SHA: `not committed`; audit head is emitted by the report command
+- Dependencies: none
+- Required validation: `PASS`; evidence: exact candidate check:full exit 0 on Node 22.16.0, including 386 web tests, 1017 paired Mobile Dev tests, build and lint; isolated PostgreSQL and browser evidence passed.
+- Shared-hunk review: `PASS`; evidence: selected invoice-only hunks and put Edit before Generate invoice; actual-repairer changes and their library/tests excluded.
+- Generated-file review: `not applicable`; evidence: source and tests only, no dependency/binary/cache changes.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: owner asked to submit MZ-134 (Nov 30).
+- Independent review: `GO`; evidence: independent final read-only commit review, exact non-ledger fingerprint and full paired gate verified.
+- Action conclusion: `GO`; blockers: none.
+
+#### RA-20261130-136
+
+- Repository: `root` (`zhishi817/MZ-property-system_V3`)
+- Selected CRLs: `CRL-20261130-002`
+- Selected CRL identities: `root/CRL-20261130-002`
+- Intended action: `push`
+- Branch: `codex/mz-134-maintenance-invoice`
+- Base: `origin/Dev@5f3417d95a6f8016ec733c89268773faf50c15a9`; fetched at `2026-11-30T10:55:45Z`
+- Candidate patch SHA-256: `ad779938ac5677b441e535695e65a4e4acd21beda9e2a1ed774d2be37ba92567`
+- Commit SHA: `5808a330e9f3b28cad6a0c3d6f2b086f32833491`; audit head is emitted by the report command
+- Dependencies: none
+- Required validation: `PASS`; evidence: verified same content fingerprint as full paired check on Node 22.16.0; 386 web and 1017 mobile tests, build, lint, isolated PostgreSQL and browser passed.
+- Shared-hunk review: `PASS`; evidence: invoice-only maintenance list hunks; unrelated repair performer changes excluded.
+- Generated-file review: `not applicable`; evidence: no generated files, dependency changes, binaries or cache in the committed range.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; evidence: owner confirmed the named repository, exact content SHA, temporary branch and opening a Dev PR; no merge or deployment.
+- Independent review: `GO`; evidence: independent read-only push review for approved content plus only this ledger receipt, conditional on exact range audit and preflight.
+- Action conclusion: `GO`; blockers: none once exact range audit and remote preflight pass.
+
+### Risks / Release Notes
+
+- Missing/ambiguous landlord or default issuer must be resolved before issuance. Unsupported free-form content falls back to a generic service description, reviewable in the original editor.
+- No commit, push, PR, deployment, OTA or production verification.
+
 ## CRL-20261130-001 — Show source descriptions and photos on Task Center property follow-ups
 
 - **Repository:** `root`

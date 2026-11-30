@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import { PlusOutlined, EditOutlined, DeleteOutlined, ArrowLeftOutlined, SettingOutlined, InfoCircleOutlined, PictureOutlined } from '@ant-design/icons'
 import { API_BASE, authHeaders, deleteJSON, getJSON, patchJSON, postJSON } from '../../../../lib/api'
 import { hasPerm } from '../../../../lib/auth'
+import { maintenanceInvoiceQuery } from '../../../../lib/maintenanceInvoiceNavigation'
 import { buildInvoicePayload } from '../../../../lib/invoicePayload'
 import { invoicePaymentMethodOptions } from '../../../../lib/invoicePaymentMethods'
 import { canBackendAutosaveDraft, computeLine, computeTotals, extractDiscount, normalizeLineItemsForSave, stableHash, type GstType } from '../../../../lib/invoiceEditorModel'
@@ -54,6 +55,7 @@ type InvoiceDetail = {
   bill_to_phone?: string
   bill_to_abn?: string
   bill_to_address?: string
+  primary_source_type?: string
   payment_method?: string
   payment_method_note?: string
   paid_at?: string
@@ -169,6 +171,15 @@ function formatInvoiceConflictMessage(err: any) {
   return ''
 }
 
+function currentMaintenanceInvoiceQuery() {
+  return typeof window === 'undefined' ? '' : maintenanceInvoiceQuery(window.location.search)
+}
+
+function invoicePreviewPath(id: string) {
+  const query = currentMaintenanceInvoiceQuery()
+  return `/finance/invoices/${encodeURIComponent(id)}/preview${query}`
+}
+
 export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string }) {
   const { mode } = props
   const router = useRouter()
@@ -183,6 +194,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   const [invoiceId, setInvoiceId] = useState<string | null>(props.invoiceId || null)
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null)
   const status = String(invoice?.status || 'draft')
+  const maintenanceArchive = status === 'paid' && invoice?.primary_source_type === 'work_order' && invoice?.payment_method === 'maintenance_owner_archive'
   const lineItemsLocked = false
   const [discountAmount, setDiscountAmount] = useState<number>(0)
   const [savedCustomers, setSavedCustomers] = useState<Array<{ id: string; name?: string; email?: string; phone?: string; abn?: string; address?: string }>>([])
@@ -515,7 +527,11 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
     }
   }
 
-  async function saveDraft(params?: { silent?: boolean; fromAutosave?: boolean }): Promise<string | null> {
+  function maintenancePreviewForEditor() {
+    return invoiceId && currentMaintenanceInvoiceQuery() ? invoicePreviewPath(invoiceId) : null
+  }
+
+  async function saveDraft(params?: { silent?: boolean; fromAutosave?: boolean; returnToPreview?: string }): Promise<string | null> {
     await saveCustomerIfNeeded(params)
     const values = form.getFieldsValue(true)
     const status = String(invoice?.status || 'draft')
@@ -561,6 +577,10 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
       const updated = await patchJSON<any>(`/invoices/${invoiceId}`, payload)
       lastSavedHashRef.current = hash
       if (!params?.silent) message.success(status === 'draft' ? '草稿已保存' : '已保存')
+      if (params?.returnToPreview) {
+        router.replace(params.returnToPreview)
+        return invoiceId
+      }
       if (invoiceId) {
         await loadInvoice(invoiceId)
         await loadAudits(invoiceId)
@@ -611,7 +631,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
       await loadInvoice(id)
       await loadAudits(id)
       message.success('已提交')
-      try { router.push(`/finance/invoices/${id}/preview`) } catch {}
+      try { router.push(invoicePreviewPath(id)) } catch {}
     } catch (e: any) {
       const msg = formatInvoiceConflictMessage(e)
       if (msg) message.error(msg)
@@ -915,7 +935,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   const header = (
     <div className={styles.headerRow}>
       <div style={{ display:'flex', alignItems:'center', gap: 10 }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => router.push('/finance/invoices')} />
+        <Button type="text" icon={<ArrowLeftOutlined />} aria-label="返回" onClick={() => router.push(maintenancePreviewForEditor() || '/finance/invoices')} />
         <span className={styles.headerTitle}>{mode === 'new' ? '新建发票' : '编辑发票'}</span>
         {invoice ? statusTag(String(invoice.status || 'draft')) : null}
         {autosaving ? <span className={styles.muted}>自动保存中…</span> : null}
@@ -936,7 +956,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                 <Row gutter={16}>
                   <Col xs={24} md={10}>
                     <Form.Item name="company_id" label="开票主体" rules={[{ required: true, message: '请选择开票主体' }]}>
-                      <Select placeholder="选择开票主体" options={companyOptions} showSearch optionFilterProp="label" />
+                      <Select placeholder="选择开票主体" options={companyOptions} showSearch optionFilterProp="label" disabled={maintenanceArchive} />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={6}>
@@ -947,13 +967,13 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                           { value: 'invoice', label: '发票（Invoice）' },
                           { value: 'receipt', label: '收据（Receipt）' },
                         ]}
-                        disabled={!canSwitchInvoiceType}
+                        disabled={maintenanceArchive || !canSwitchInvoiceType}
                       />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={4}>
                     <Form.Item name="currency" label="币种" initialValue="AUD" rules={[{ required: true }]}>
-                      <Select options={[{ value: 'AUD', label: 'AUD' }]} />
+                      <Select options={[{ value: 'AUD', label: 'AUD' }]} disabled={maintenanceArchive} />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={4}>
@@ -965,11 +985,11 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                 <Row gutter={16}>
                   <Col xs={24} md={12}>
                     <Form.Item name="issue_date" label={invoiceType === 'quote' ? '报价日期' : (invoiceType === 'receipt' ? '收款日期' : '开票日期')} rules={[{ required: true, message: '请选择日期' }]}>
-                      <DatePicker style={{ width: '100%' }} />
+                      <DatePicker style={{ width: '100%' }} disabled={maintenanceArchive} />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={12}>
-                    {invoiceType === 'invoice' ? (
+                    {maintenanceArchive ? null : invoiceType === 'invoice' ? (
                       <Form.Item name="due_date" label="到期日期" rules={[{ required: true, message: '请选择到期日期' }]}>
                         <DatePicker style={{ width: '100%' }} />
                       </Form.Item>
@@ -1460,7 +1480,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                 <div className={styles.summaryTotal}><span>总计</span><span style={{ color: '#0052D9' }}>{fmtMoney(derived.totals.total)} {String(form.getFieldValue('currency') || 'AUD')}</span></div>
                 <div className={styles.summaryRow}><span>状态</span><Tag color={payStatusLabel === 'PAID' ? 'blue' : (payStatusLabel === 'UNPAID' ? 'default' : 'red')}>{payStatusLabel}</Tag></div>
                 <Divider style={{ margin: '10px 0' }} />
-                {invoiceType !== 'receipt' ? (
+                {maintenanceArchive ? <div className={styles.muted}>已付维修发票，可更正描述和收票资料，无需再收款。</div> : invoiceType !== 'receipt' ? (
                   <>
                     <Form.Item name="payment_method" label="付款方式" style={{ marginBottom: 8 }}>
                       <Select
@@ -1488,7 +1508,9 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
               <Button
                 onClick={() => {
                   try {
-                    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
+                    const maintenancePreview = maintenancePreviewForEditor()
+                    if (maintenancePreview) router.push(maintenancePreview)
+                    else if (typeof window !== 'undefined' && window.history.length > 1) router.back()
                     else router.push('/finance/invoices')
                   } catch {
                     try { router.push('/finance/invoices') } catch {}
@@ -1502,7 +1524,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
               ) : null}
               <Button onClick={() => {
                 if (!invoiceId) { message.warning('请先保存草稿'); return }
-                try { router.push(`/finance/invoices/${invoiceId}/preview`) } catch {}
+                try { router.push(invoicePreviewPath(invoiceId)) } catch {}
               }} disabled={!invoiceId}>预览/打印</Button>
               <Button
                 type="primary"
@@ -1511,7 +1533,15 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                     submitPrimary().catch(() => {})
                     return
                   }
-                  saveDraft({}).catch(() => {})
+                  const maintenancePreview = maintenancePreviewForEditor()
+                  if (!maintenancePreview) {
+                    saveDraft({}).catch(() => {})
+                    return
+                  }
+                  setSaving(true)
+                  saveDraft({ returnToPreview: maintenancePreview })
+                    .catch(() => {})
+                    .finally(() => setSaving(false))
                 }}
                 loading={saving}
                 disabled={!hasPerm('invoice.draft.create') && !hasPerm('invoice.issue')}
