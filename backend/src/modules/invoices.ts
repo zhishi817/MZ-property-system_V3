@@ -13,6 +13,7 @@ import { v4 as uuid } from 'uuid'
 import { getChromiumBrowser, resetChromiumBrowser } from '../lib/playwright'
 import { pdfTaskLimiter } from '../lib/pdfTaskLimiter'
 import { resizeUploadImage } from '../lib/uploadImageResize'
+import { maintenanceInvoiceLine, maintenanceInvoiceIssueDate, MAINTENANCE_ARCHIVE_METHOD, MAINTENANCE_ARCHIVE_NOTE } from '../lib/maintenanceInvoiceDraft'
  
 export const router = Router()
  
@@ -42,6 +43,9 @@ function isPlaywrightClosedError(e: any) {
  
 let invoiceSchemaReady: Promise<void> | null = null
 async function ensureInvoiceTables() {
+  // The enrolled local preview expects an already migrated Dev schema.
+  // Never execute request-time schema DDL when that mode disables it.
+  if (process.env.MZ_DEV_PREVIEW === '1' && process.env.MZ_DEV_PREVIEW_DISABLE_RUNTIME_DDL === '1') return
   if (!hasPg || !pgPool) return
   if (invoiceSchemaReady) return invoiceSchemaReady
   invoiceSchemaReady = (async () => {
@@ -414,7 +418,9 @@ function computeTotals(lines: Array<{ line_subtotal: number; tax_amount: number;
   return { subtotal, tax_total: taxTotal, total, amount_paid: paid, amount_due: due }
 }
 
-export function pendingStatusForPaidInvoice(invoice: { status?: any; invoice_type?: any; sent_at?: any }) {
+export function pendingStatusForPaidInvoice(invoice: { status?: any; invoice_type?: any; sent_at?: any; primary_source_type?: unknown; payment_method?: unknown }) {
+  if (invoice?.invoice_type === 'invoice' && invoice.primary_source_type === 'work_order' &&
+      invoice.payment_method === MAINTENANCE_ARCHIVE_METHOD) throw new Error('maintenance_archive_has_no_collection')
   if (String(invoice?.status || '') !== 'paid') throw new Error('only_paid_can_restore_pending')
   if (normalizeInvoiceType(invoice?.invoice_type) === 'receipt') throw new Error('cannot_restore_pending_receipt')
   return invoice?.sent_at ? 'sent' : 'issued'
@@ -458,12 +464,13 @@ async function nextInvoiceNoByType(companyId: string, invoiceType: InvoiceType, 
   let seq = row?.rows?.[0]
   if (!seq) {
     const ins = await client.query(
-      'INSERT INTO invoice_number_sequences (id, company_id, ymd, invoice_type, next_value, updated_at) VALUES ($1,$2,$3,$4,$5, now()) RETURNING *',
+      'INSERT INTO invoice_number_sequences (id, company_id, ymd, invoice_type, next_value, updated_at) VALUES ($1,$2,$3,$4,$5, now()) ON CONFLICT (company_id, ymd, invoice_type) DO NOTHING RETURNING *',
       [uuid(), companyId, year, invoiceType, 1]
     )
-    seq = ins?.rows?.[0]
+    seq = ins?.rows?.[0] || (await client.query('SELECT * FROM invoice_number_sequences WHERE company_id=$1 AND ymd=$2 AND invoice_type=$3 FOR UPDATE', [companyId, year, invoiceType]))?.rows?.[0]
   }
-  const nextValue = Number(seq?.next_value || 1)
+  if (!seq) throw new Error('invoice_sequence_unavailable')
+  const nextValue = Number(seq.next_value)
   const num = String(nextValue).padStart(4, '0')
   const invoiceNo = `${companyCode}${prefix}${year}${num}`
   await client.query('UPDATE invoice_number_sequences SET next_value=$1, updated_at=now() WHERE company_id=$2 AND ymd=$3 AND invoice_type=$4', [nextValue + 1, companyId, year, invoiceType])
@@ -1037,7 +1044,8 @@ router.patch('/:id', requireAnyPerm(['invoice.draft.create','invoice.issue']), a
 
       const canSwitchType = await roleHasPermAsync(roleName, 'invoice.type.switch')
       const beforeType = normalizeInvoiceType(before.invoice_type)
-      const nextType = (canSwitchType && v.invoice_type !== undefined) ? normalizeInvoiceType(v.invoice_type) : beforeType
+      const maintenanceArchive = before.primary_source_type === 'work_order' && before.payment_method === MAINTENANCE_ARCHIVE_METHOD && before.status === 'paid'
+      const nextType = (!maintenanceArchive && canSwitchType && v.invoice_type !== undefined) ? normalizeInvoiceType(v.invoice_type) : beforeType
 
       const nextCompanyId = v.company_id !== undefined ? String(v.company_id || '').trim() : String(before.company_id || '').trim()
       const nextCurrency = v.currency !== undefined ? String(v.currency || 'AUD').trim() : String(before.currency || 'AUD').trim()
@@ -1049,9 +1057,9 @@ router.patch('/:id', requireAnyPerm(['invoice.draft.create','invoice.issue']), a
       const nextValidUntil = nextType === 'quote' ? (nextValidUntilInput || addDays(baseDate, 30)) : nextValidUntilInput
 
       const nextPaidAtDateOnly = v.paid_at !== undefined ? toDateOnly(v.paid_at) : toDateOnly(before.paid_at)
-      const nextPaidAt = nextPaidAtDateOnly ? `${nextPaidAtDateOnly}T00:00:00Z` : null
+      const nextPaidAt = maintenanceArchive ? before.paid_at : nextPaidAtDateOnly ? `${nextPaidAtDateOnly}T00:00:00Z` : null
 
-      const nextAmountPaid = v.amount_paid !== undefined ? round2(Number(v.amount_paid || 0)) : round2(Number(before.amount_paid || 0))
+      const nextAmountPaid = !maintenanceArchive && v.amount_paid !== undefined ? round2(Number(v.amount_paid || 0)) : round2(Number(before.amount_paid || 0))
 
       const toNullIfBlank = (x: any) => {
         if (x === undefined) return undefined
@@ -1108,6 +1116,11 @@ router.patch('/:id', requireAnyPerm(['invoice.draft.create','invoice.issue']), a
       }
 
       const totals = computeTotals(nextLines as any, nextAmountPaid)
+      if (maintenanceArchive && (nextCompanyId !== before.company_id || nextCurrency !== before.currency ||
+          nextIssueDate !== toDateOnly(before.issue_date) || totals.total !== round2(Number(before.total)) ||
+          totals.tax_total !== round2(Number(before.tax_total)))) {
+        throw new Error('已付维修发票可更正描述和收票资料；如果金额、税额或开票信息有误，请先核对维修记录，再按原开票流程更正。')
+      }
       const bizKey = computeBizUniqueKey({
         company_id: nextCompanyId,
         invoice_type: nextType,
@@ -1136,10 +1149,10 @@ router.patch('/:id', requireAnyPerm(['invoice.draft.create','invoice.issue']), a
         bill_to_address: v.bill_to_address !== undefined ? toNullIfBlank(v.bill_to_address) : before.bill_to_address,
         notes: v.notes !== undefined ? toNullIfBlank(v.notes) : before.notes,
         terms: v.terms !== undefined ? toNullIfBlank(v.terms) : before.terms,
-        payment_method: v.payment_method !== undefined ? toNullIfBlank(v.payment_method) : before.payment_method,
-        payment_method_note: v.payment_method_note !== undefined ? toNullIfBlank(v.payment_method_note) : before.payment_method_note,
+        payment_method: !maintenanceArchive && v.payment_method !== undefined ? toNullIfBlank(v.payment_method) : before.payment_method,
+        payment_method_note: !maintenanceArchive && v.payment_method_note !== undefined ? toNullIfBlank(v.payment_method_note) : before.payment_method_note,
         issue_date: nextIssueDate,
-        due_date: nextDueDate,
+        due_date: maintenanceArchive ? null : nextDueDate,
         valid_until: nextValidUntil,
         paid_at: nextPaidAt,
         amount_paid: nextAmountPaid,
@@ -1427,6 +1440,7 @@ router.post('/:id/restore-pending', requireAnyPerm(['invoice.payment.record','in
   } catch (e: any) {
     const msg = String(e?.message || '')
     if (msg === 'not_found') return res.status(404).json({ message: 'not_found' })
+    if (msg === 'maintenance_archive_has_no_collection') return res.status(409).json({ message: '维修存档发票已付清，无需恢复待付款' })
     if (msg === 'only_paid_can_restore_pending') return res.status(400).json({ message: 'only_paid_can_restore_pending' })
     if (msg === 'cannot_restore_pending_receipt') return res.status(400).json({ message: 'cannot_restore_pending_receipt' })
     return res.status(400).json({ message: e?.message || 'restore_pending_failed' })
@@ -1575,6 +1589,128 @@ async function buildDraftForSource(source_type: string, source_id: string) {
     ],
   }
 }
+
+// A work order owns one active invoice in this entry point. Lock the work order
+// before checking existing links so repeated clicks and concurrent requests reuse it.
+router.post('/work-order/:id/archive-invoice', requirePerm('property_maintenance.view'), requirePerm('invoice.view'), requirePerm('invoice.issue'), async (req, res) => {
+  const id = String(req.params.id || '').trim()
+  if (!id || id.length > 80) return res.status(400).json({ message: '无效的工单' })
+  const user = (req as any).user || {}
+  const actor = user.sub || user.username || null
+  try {
+    await ensureInvoiceTables()
+    const result = await pgRunInTransaction(async (client) => {
+      const { rows: [work] } = await client.query('SELECT * FROM property_maintenance WHERE id=$1 FOR UPDATE', [id])
+      if (!work || work.deleted_at) return { error: '找不到维修工单', status: 404 }
+      if (work.pay_method !== 'landlord_pay' || work.status !== 'closed') {
+        return { error: '仅可为费用已确认的房东支付工单开票', status: 409 }
+      }
+      const { rows: linked } = await client.query(
+        `SELECT i.* FROM invoices i WHERE i.invoice_type='invoice' AND i.status <> 'void'
+          AND ((i.primary_source_type='work_order' AND i.primary_source_id=$1)
+            OR EXISTS (SELECT 1 FROM invoice_sources s WHERE s.invoice_id=i.id AND s.source_type='work_order' AND s.source_id=$1))
+          ORDER BY i.id LIMIT 2 FOR UPDATE OF i`, [id])
+      if (linked.length > 1) return { error: '这张工单已有多张发票，请先在发票中心核对', status: 409 }
+      const existing = linked[0]
+      if (existing?.status === 'paid' && existing.invoice_no && existing.issue_date && Number(existing.amount_due) === 0) {
+        return { invoice_id: existing.id, status: 200 }
+      }
+      const issueDate = maintenanceInvoiceIssueDate()
+      async function recordPaid(invoiceId: string) {
+        await client.query(`INSERT INTO invoice_payment_events (id, invoice_id, status, payment_method, payment_method_note, created_by, created_at)
+          VALUES ($1,$2,'paid',$3,$4,$5,now())`,
+        [uuid(), invoiceId, MAINTENANCE_ARCHIVE_METHOD, MAINTENANCE_ARCHIVE_NOTE, actor])
+      }
+      const { rows: [property] } = await client.query(
+        'SELECT id, code, landlord_id FROM properties WHERE id::text=$1', [work.property_id])
+      if (!property) return { error: '找不到工单对应房源，请先核对工单', status: 409 }
+      const { rows: owners } = await client.query(
+        `SELECT name, company_name, email, emails, abn, phone FROM landlords
+           WHERE COALESCE(archived,false)=false AND
+              (id::text=$1 OR ($1='' AND $2=ANY(property_ids))) LIMIT 2`,
+        [String(property.landlord_id || ''), String(property.id)])
+      const owner = owners.length === 1 ? owners[0] : null
+      const name = String(owner?.company_name || owner?.name || '').trim()
+      if (!name) return { error: '无法确定收票房东，请先核对房源的房东资料', status: 409 }
+      const { rows: companies } = await client.query(
+        `SELECT id, is_default FROM invoice_companies WHERE COALESCE(status, 'active')='active'
+          ORDER BY is_default DESC NULLS LAST, id LIMIT 2`)
+      const preferred = companies[0]
+      const company = companies.length === 1 || (preferred?.is_default === true && companies[1]?.is_default !== true) ? preferred : null
+      if (!company) return { error: '请在发票设置指定默认开票公司', status: 409 }
+      if (existing) {
+        // A pre-existing issued/unpaid, refunded, or multi-source invoice is not an
+        // authorization to change historical payment records.
+        if (existing.status !== 'draft' || existing.invoice_no || existing.paid_at || Number(existing.amount_paid) !== 0 ||
+            existing.primary_source_type !== 'work_order' || existing.primary_source_id !== id) {
+          return { error: '工单已关联其他发票，请先在发票中心核对，不会重复开票', status: 409 }
+        }
+        const { rows: [otherSource] } = await client.query(
+          `SELECT 1 FROM invoice_sources WHERE invoice_id=$1 AND NOT (source_type='work_order' AND source_id=$2) LIMIT 1`,
+          [existing.id, id])
+        const { rows: lines } = await client.query(
+          'SELECT * FROM invoice_line_items WHERE invoice_id=$1 ORDER BY sort_order ASC', [existing.id])
+        const workLine = maintenanceInvoiceLine(work, '')
+        const expected = computeLine(workLine)
+        const totals = computeTotals(lines, Number(expected.line_total))
+        if (otherSource || String(existing.bill_to_name || '').trim() !== name || existing.company_id !== company.id || existing.currency !== 'AUD' ||
+            totals.total !== expected.line_total || totals.tax_total !== expected.tax_amount) {
+          return { error: '原草稿与这张维修单的费用或资料不一致，请先在发票中心核对', status: 409 }
+        }
+        // Refresh only the system fallback from earlier preview drafts. Preserve
+        // descriptions already customized in the invoice editor.
+        const currentDescription = String(work.invoice_description_en || '').trim()
+        const draftDescription = String(lines[0]?.description || '').trim()
+        if (currentDescription && lines.length === 1 &&
+            (draftDescription === 'Maintenance service' || draftDescription === `Maintenance service (${property.code})`)) {
+          await client.query('UPDATE invoice_line_items SET description=$1 WHERE id=$2 AND invoice_id=$3',
+            [currentDescription, lines[0].id, existing.id])
+          lines[0].description = currentDescription
+        }
+        const invoiceNo = await nextInvoiceNoByType(existing.company_id, 'invoice', issueDate, client)
+        await pgUpdate('invoices', existing.id, {
+          ...totals, invoice_no: invoiceNo, issue_date: issueDate, due_date: null, status: 'paid',
+          issued_at: nowIso(), paid_at: nowIso(), payment_method: MAINTENANCE_ARCHIVE_METHOD,
+          payment_method_note: MAINTENANCE_ARCHIVE_NOTE, updated_by: actor, updated_at: nowIso(),
+          biz_unique_key: computeBizUniqueKey({ ...existing, ...totals, issue_date: issueDate, line_items: lines }),
+        }, client)
+        await recordPaid(existing.id)
+        return { invoice_id: existing.id, status: 200, recorded: true }
+      }
+      const item = maintenanceInvoiceLine(work, String(property.code || ''))
+      const invoiceId = uuid()
+      const computed = computeLine(item)
+      const line = { id: uuid(), invoice_id: invoiceId, ...item, sort_order: 0,
+        tax_amount: computed.tax_amount, line_subtotal: computed.line_subtotal, line_total: computed.line_total }
+      const invoiceNo = await nextInvoiceNoByType(company.id, 'invoice', issueDate, client)
+      const invoice = {
+        id: invoiceId, company_id: company.id, invoice_type: 'invoice', currency: 'AUD', status: 'paid',
+        invoice_no: invoiceNo, issue_date: issueDate, issued_at: nowIso(), paid_at: nowIso(),
+        payment_method: MAINTENANCE_ARCHIVE_METHOD, payment_method_note: MAINTENANCE_ARCHIVE_NOTE,
+        bill_to_name: name, bill_to_email: owner.email || (Array.isArray(owner.emails) && owner.emails.length === 1 ? owner.emails[0] : null),
+        bill_to_phone: owner.phone || null, bill_to_abn: owner.abn || null,
+        primary_source_type: 'work_order', primary_source_id: id,
+        created_by: actor, updated_by: actor, created_at: nowIso(), updated_at: nowIso(),
+        ...computeTotals([line], Number(line.line_total)),
+      }
+      const bizKey = computeBizUniqueKey({ ...invoice, line_items: [line] })
+      await pgInsert('invoices', { ...invoice, biz_unique_key: bizKey }, client)
+      await pgInsert('invoice_line_items', line, client)
+      await client.query('INSERT INTO invoice_sources (invoice_id, source_type, source_id, label) VALUES ($1,$2,$3,$4)', [invoiceId, 'work_order', id, String(work.work_no || '').slice(0, 200)])
+      await recordPaid(invoiceId)
+      return { invoice_id: invoiceId, status: 201, recorded: true }
+    })
+    if (!result) return res.status(503).json({ message: '发票服务暂不可用' })
+    if ('error' in result) return res.status(result.status).json({ message: result.error })
+    if ('recorded' in result && result.recorded) addAudit('Invoice', result.invoice_id, 'create_paid_maintenance_archive', null, { work_order_id: id, status: 'paid', amount_due: 0 }, actor, { ip: req.ip, user_agent: req.headers['user-agent'] })
+    return res.status(result.status).json({ invoice_id: result.invoice_id })
+  } catch (e: any) {
+    if (isPgUniqueViolation(e)) return res.status(409).json({ message: '已有发票或其他人正在开票，请重新点开' })
+    const reason = String(e?.message || '')
+    const invalid = reason === '维修金额必须大于零' || reason === '维修金额不正确，请先核对工单'
+    return res.status(invalid ? 422 : 500).json({ message: invalid ? reason : '发票生成失败，请稍后重试' })
+  }
+})
 
 router.post('/draft-from-sources', requireAnyPerm(['invoice.draft.create','invoice.issue']), async (req, res) => {
   try {
