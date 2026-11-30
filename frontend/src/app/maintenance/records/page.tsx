@@ -11,7 +11,7 @@ import { downloadNamedBlob } from '../../../lib/download'
 import { sortProperties } from '../../../lib/properties'
 import TableRowActions from '../../../components/TableRowActions'
 import MaintenanceFeedbackImage from '../../../components/MaintenanceFeedbackImage'
-import { loadMaintenanceFeedbackMedia, maintenanceAfterPhotoReferences } from '../../../lib/maintenanceFeedbackMedia'
+import { loadMaintenanceFeedbackMedia, maintenanceAfterPhotoReferences, maintenancePhotoReferences } from '../../../lib/maintenanceFeedbackMedia'
 import { approveInternalMaintenance, assignInternalMaintenance, correctInternalMaintenanceCompletion, createInternalMaintenanceFeedback, deleteInternalMaintenanceFeedback, internalMaintenanceAssignmentChanged, internalMaintenanceCompletionCorrectionOrdinaryChanges, internalMaintenanceHasNewCompletionPhoto, manageInternalMaintenanceWorkflow, shouldAutoApproveInternalMaintenanceSettlement, shouldUpdateInternalMaintenanceRecordViaCrud } from '../../../lib/maintenanceWorkflowActions'
 import { runWorkRecordPdfJob } from '../../../lib/workRecordPdfJobs'
 import styles from './records.module.scss'
@@ -219,10 +219,10 @@ export default function MaintenanceRecordsUnified() {
     } as UploadFile))
   }
 
-  async function hydrateStoredPhotoFiles(urls: string[], prefix: string, version: number, setFileList: (next: UploadFile[]) => void) {
+  async function hydrateStoredPhotoFiles(urls: string[], prefix: string, version: number, maintenanceRecordId: string, setFileList: (next: UploadFile[]) => void) {
     const resolved = await Promise.all(urls.map(async (originalUrl, index) => {
       try {
-        const media = await loadMaintenanceFeedbackMedia(originalUrl)
+        const media = await loadMaintenanceFeedbackMedia(originalUrl, undefined, maintenanceRecordId)
         if (media.revoke) {
           if (storedPhotoPreviewVersionRef.current !== version) URL.revokeObjectURL(media.src)
           else storedPhotoObjectUrlsRef.current.add(media.src)
@@ -472,11 +472,11 @@ export default function MaintenanceRecordsUnified() {
     const urls = maintenanceAfterPhotoReferences(row)
     setRepairPhotos(urls)
     setFiles(storedPhotoFiles(urls, 'photo'))
-    const preUrls: string[] = Array.isArray((row as any)?.photo_urls) ? (row as any)?.photo_urls! : []
+    const preUrls = maintenancePhotoReferences(row.photo_urls)
     setPrePhotos(preUrls)
     setPreFiles(storedPhotoFiles(preUrls, 'pre'))
-    void hydrateStoredPhotoFiles(urls, 'photo', previewVersion, setFiles)
-    void hydrateStoredPhotoFiles(preUrls, 'pre', previewVersion, setPreFiles)
+    void hydrateStoredPhotoFiles(urls, 'photo', previewVersion, row.id, setFiles)
+    void hydrateStoredPhotoFiles(preUrls, 'pre', previewVersion, row.id, setPreFiles)
     setOpen(true)
   }
 
@@ -1522,13 +1522,13 @@ function issueAreaLabel(r?: any): string {
             <Descriptions bordered column={1} labelStyle={{ width: '120px' }}>
               <Descriptions.Item label="照片">
                 {(() => {
-                  const arr = Array.isArray((viewRow as any)?.photo_urls) ? (viewRow as any).photo_urls : []
+                  const arr = maintenancePhotoReferences(viewRow?.photo_urls)
                   if (!arr.length) return '-'
                   return (
                     <Image.PreviewGroup>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
                         {arr.map((u: string, i: number) => (
-                          <MaintenanceFeedbackImage key={i} reference={u} width="100%" height={140} style={{ objectFit: 'cover', borderRadius: 8 }} />
+                          <MaintenanceFeedbackImage key={i} maintenanceRecordId={viewRow?.id} reference={u} width="100%" height={140} style={{ objectFit: 'cover', borderRadius: 8 }} />
                         ))}
                       </div>
                     </Image.PreviewGroup>
@@ -1547,7 +1547,7 @@ function issueAreaLabel(r?: any): string {
                     <Image.PreviewGroup>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
                         {arr.map((u: string, i: number) => (
-                          <MaintenanceFeedbackImage key={i} reference={u} width="100%" height={140} style={{ objectFit: 'cover', borderRadius: 8 }} />
+                          <MaintenanceFeedbackImage key={i} maintenanceRecordId={viewRow?.id} reference={u} width="100%" height={140} style={{ objectFit: 'cover', borderRadius: 8 }} />
                         ))}
                       </div>
                     </Image.PreviewGroup>

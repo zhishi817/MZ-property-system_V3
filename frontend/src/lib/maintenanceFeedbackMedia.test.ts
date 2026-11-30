@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { authenticatedMaintenancePhotoReferences, maintenanceAfterPhotoReferences, maintenanceFeedbackMediaProxyUrl } from './maintenanceFeedbackMedia'
+import { describe, expect, it, vi } from 'vitest'
+import { authenticatedMaintenancePhotoReferences, loadMaintenanceFeedbackMedia, maintenanceAfterPhotoReferences, maintenanceFeedbackMediaProxyUrl, maintenancePhotoReferences } from './maintenanceFeedbackMedia'
 
 describe('maintenanceFeedbackMediaProxyUrl', () => {
   it('uses the authenticated proxy for a recorded cleaning object key', () => {
@@ -50,5 +50,45 @@ describe('maintenanceFeedbackMediaProxyUrl', () => {
       completion_photo_urls: [],
       repair_photo_urls: ['maintenance/historical-after.jpg'],
     })).toEqual(['maintenance/historical-after.jpg'])
+  })
+})
+
+describe('stored maintenance photo reads', () => {
+  it('retains the entire private namespace reference for the authorized backend, never using it as an image URL', async () => {
+    const canonical = 'r2://fixture-storage/mzapp/repair-after.jpg'
+    const recorded = maintenanceAfterPhotoReferences({
+      completion_photo_urls: JSON.stringify([canonical]),
+      repair_photo_urls: ['cleaning/legacy-after.jpg'],
+    })
+    expect(recorded).toEqual([canonical, 'cleaning/legacy-after.jpg'])
+    expect(maintenancePhotoReferences('[{"url":"cleaning/media/before.jpg"}]')).toEqual(['cleaning/media/before.jpg'])
+    const fetchMock = vi.fn(async () => new Response(new Blob(['synthetic-photo'], { type: 'image/jpeg' })))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('localStorage', { getItem: () => 'fixture-token' })
+    try {
+      const photo = await loadMaintenanceFeedbackMedia(recorded[0], undefined, 'fixture-repair')
+      expect(photo.src).toMatch(/^blob:/)
+      expect(photo.revoke).toBe(true)
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/cleaning-app/media/image?key=r2%3A%2F%2Ffixture-storage%2Fmzapp%2Frepair-after.jpg&maintenance_record_id=fixture-repair'),
+        expect.objectContaining({ headers: { Authorization: 'Bearer fixture-token' } }),
+      )
+      URL.revokeObjectURL(photo.src)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('does not fall back when the server rejects a foreign namespace or when a private reference is malformed', async () => {
+    const fetchMock = vi.fn(async () => new Response('', { status: 403 }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await expect(loadMaintenanceFeedbackMedia('r2://unknown-storage/mzapp/sample.jpg', undefined, 'fixture-repair')).rejects.toThrow('maintenance_feedback_media_403')
+      await expect(loadMaintenanceFeedbackMedia('r2://fixture-storage/mzapp/sample.jpg?bad=1', undefined, 'fixture-repair')).rejects.toThrow('invalid_reference')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -2,6 +2,102 @@
 
 本文件只保存当前有效的业务不变量、责任范围、测试映射和最近一次完整验证索引。
 
+## FR-052：任务安排房源待办的同源详情与按需照片
+
+- **维护责任范围：** backend / web
+- **最后审查日期：** 2026-11-30
+- **状态：** active
+
+### 业务保护规则
+
+- 退房日待办三类卡片保持现有可分派范围、日期、状态、执行人和保存逻辑。已有资源查看权限的人员可看到「位置 · 具体事项」及照片数量。深清优先识别项目具体内容，不用「厨房」「浴室」替代问题意思；日用品保留品名和数量。
+- 点击详情只走既有按资源授权的读取接口，绑定卡片的 source type 与 source ID。同房源的不同任务不得串用详情或照片；关闭旧请求或切换时迟到结果不得覆盖当前详情。
+- 列表不返回新照片链接、不发取图请求。打开详情后，以原记录的历史与当前字段按处理前、处理后及深清历史照片分组；私有媒体沿用现有认证代理和记录归属，未知格式或读图被拒绝不得改走公开直链。
+- 没有上传与照片不可读需区分。该修改不触及单条维修 PDF、移动端、状态或分派写入。
+
+### 跨层适用范围
+
+- **后端：** 任务安排 GET 的来源摘要、按主角色的资源浏览权限及照片计数，不改变原分派投影。
+- **客户端：** 任务安排三类房源待办卡片、只读弹窗、照片放大及错误状态。关闭后保留原分派选择。
+- **一致性：** 图片从点击的原始资源读取，后台与客户端均不从同房号猜测记录归属。
+
+### 测试映射
+
+| 保护点 | 测试文件 | 测试场景 | 覆盖状态 | 执行命令 |
+|---|---|---|---|---|
+| 三类来源及权限 | `backend/scripts/tests/test_task_center_daily_projection.ts` | 维修/深清/日用品摘要和照片计数；分派员权限保留；老数据兼容；不暴露照片键 | sufficient | `npm run test:task-center-daily-projection --prefix backend` |
+| SQL 读取边界 | `backend/scripts/tests/test_task_center_day_read_only.ts` | PostgreSQL 路径发出的 SQL 不写入，只有授权来源才查询所需呈现字段；使用 mock adapter | partial | `npm run test:task-center-day-read-only --prefix backend` |
+| 分派保存边界 | `backend/scripts/tests/test_property_followup_materialization.ts` | 原记录锁定及有效性审查不变；不带详情扩展字段 | sufficient | `npm run test:property-followup-materialization --prefix backend` |
+| 详情及照片请求模型 | `frontend/src/app/task-center/propertyFollowupDetail.test.ts` | 项目备注、维修字段与日用品、旧附件兼容、保留私有和深清作用域，无未授权回退 | sufficient | `npm run test --prefix frontend -- --run src/app/task-center/propertyFollowupDetail.test.ts --coverage.enabled=false` |
+| 网页实点 | `frontend/scripts/task-center-followup-details-browser-qa.cjs` | 实际 Next 页面及合成 API，三类详情、照片放大、同房不同记录与迟到请求、403 和空照片，零写入 | not-wired | `npm run test:browser:task-center-followup-details --prefix frontend`（预装 Chromium，本地预览） |
+
+### 验证策略
+
+- 不写生产库或真实排班。先运行来源投影、既有分派和媒体权限回归，再用合成待办的真实 Chromium 页面核对。托管 Dev 的实际账号与媒体存储需独立验收。
+
+### 最后验证
+
+- **CRL：** root/CRL-20261130-001
+- **Commit：** not committed
+- **日期：** 2026-11-30；本地实际 Chromium 与隔离 PostgreSQL 16 的合成数据验证通过，详见 CRL。
+
+### 相关 CRL
+
+- root/CRL-20261130-001；FR-010 为既有维修鉴权与状态，FR-047/049 为深清数据与工作流；与 MZ-132 的 PDF 工作无关。
+
+### 非保护范围
+
+- 不更改手机、清洁订单同步、分派、维修 PDF、历史数据或角色权限；该 QA 使用合成媒体，不证明托管 R2 对象是否存在。
+
+## FR-051：维修详情与单条 PDF 前后照片完整性（MZ-132）
+
+- **维护责任范围：** backend / web
+- **最后审查日期：** 2026-11-29
+- **状态：** active
+
+### 业务保护规则
+
+- 维修详情的照片预览保留完整私有命名空间引用，使用原有认证媒体接口和记录归属规则，不降级成 R2 直链；旧裸键及旧读法继续兼容。
+- 单条维修导出按同一条记录读取 `photo_urls`、`completion_photo_urls`、`repair_photo_urls`。前后分组独立去重，等价的同存储对象不重复，但不合并前后两组。历史空字段不能隐藏另一字段的已有照片。
+- 以持久化引用形成应有张数，再按实际读取结果验收。常规或超过六张的自动缩略图模式都不允许少张的 PDF 成功或上传；实际缺失、无效或打印解码失败明确失败，临时存储读取错误由现有队列有限重试。
+- 页面与导出共用维修记录专用鉴权；图片存在同桶他单、其他任务或非维修私有路径时，在读取存储之前拒绝。新队列的持久物理执行时间对旧 worker 永不可到达，新 worker 用单独的逻辑到期时间判断。
+- 新导出由服务器使用维修专属版本，不能按旧客户端模板版本复用旧排队或残缺成果。含私有照片的队列文件仅以密文入存储，经既有授权下载才能恢复 PDF；密钥轮换不复用旧密文。深清单条导出和月报照片走各自现行路径。
+
+### 跨层适用范围
+
+- **后端：** 按维修记录查询、私有命名空间绑定、图片字节验证、实际打印检查、队列重试与新任务版本。
+- **客户端：** 维修记录网页详情、编辑时已有照片、缩略图和大图、网页 PDF 预览及下载。
+- **一致性：** 同一已保存照片来源；网页不自行重判权限，导出只读取所选维修记录关联对象。
+
+### 测试映射
+
+| 保护点 | 测试文件 | 测试场景 | 覆盖状态 | 执行命令 |
+|---|---|---|---|---|
+| 私有引用与历史回退 | `frontend/src/lib/maintenanceFeedbackMedia.test.ts` | 保留命名空间，附认证请求，拒绝 403 后无直链回退，前后字段兼容 | sufficient | `npm run test --prefix frontend -- --run src/lib/maintenanceFeedbackMedia.test.ts --coverage.enabled=false` |
+| 单条维修 PDF 完整性 | `backend/scripts/tests/test_maintenance_record_pdf_photos.ts` | 实际 worker 和 Chromium 生成合成五张、七张 PDF；逐张验证已画入产物，自动缩略图缺图、坏图、异命名空间和空记录不上传；暂时不可用有限重试；深清旧路径冒烟 | not-wired | `cd backend && ./node_modules/.bin/ts-node --transpile-only scripts/tests/test_maintenance_record_pdf_photos.ts`（预装 Chromium） |
+| 网页入口和下载 | `frontend/scripts/maintenance-record-photos-browser-qa.cjs` | 本地维修记录页面、五张合成照片认证请求及大图、领取实际 worker 产物并校对下载字节；使用 API 替身 | not-wired | `MZ132_WEB_QA_PDF=<synthetic-five.pdf> npm run test:browser:maintenance-record-photos --prefix frontend`（本机开发网页） |
+| 既有记录授权 | `backend/scripts/tests/test_mzapp_media_visibility.ts` | 记录归属、访问边界 | sufficient | `npm run test:mzapp-media-visibility --prefix backend` |
+| 维修 PDF schema | `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` | 维修 PDF 路径不运行 schema DDL | sufficient | `npm run test:maintenance-workflow-schema --prefix backend` |
+
+### 验证策略
+
+- 用隔离的合成记录和图片执行；浏览器与 worker 使用不同替身层。将打印结果中的图像绘制操作、大小和分组顺序与清单相对照，不能只检查 status 或输入张数。
+- 发布候选另验证同一环境的实际账号、数据库及私有对象存储读链路。生产 3102 不重跑、不补录、不写库，除非用户单独明确授权。
+
+### 最后验证
+
+- **CRL：** root/CRL-20261129-003
+- **Commit：** not committed
+- **日期：** 2026-11-30；本地合成 worker、实际网页大图和浏览器下载、后端授权下载、回滚范围见 CRL。
+
+### 相关 CRL
+
+- root/CRL-20261129-003；FR-010 继续约束维修完工投影和媒体授权，FR-044 是另外的月度照片报告。
+
+### 非保护范围
+
+- 不证明生产实物是否仍在存储、不恢复丢失原图；不改上传、权限、维修业务状态、历史记录或月报数据。
+
 ## FR-050：房源账单责任登记与代付模板历史保护
 
 - **维护责任范围：** backend / web

@@ -62,6 +62,7 @@ import {
   resolvePropertyFollowupAssignment,
   type PropertyFollowupSourceType,
 } from '../lib/propertyFollowupPolicy'
+import { propertyFollowupPreview, type PropertyFollowupPreview } from '../lib/propertyFollowupPreview'
 
 export const router = Router()
 
@@ -101,6 +102,7 @@ type BoardTask = {
   title: string
   detail: string
   summary?: string | null
+  followup_preview?: PropertyFollowupPreview
   task_date: string
   assignee_id: string | null
   cleaner_id: string | null
@@ -177,6 +179,7 @@ type BoardTask = {
 type PropertyFollowupCandidate = BoardTask & {
   __work_title: string
   __work_summary: string | null
+  __preview?: PropertyFollowupPreview
 }
 
 type BoardSubrow = {
@@ -826,7 +829,7 @@ function sendMaintenanceRuntimeSchemaNotReady(res: any, error: unknown) {
   return true
 }
 
-async function loadPropertyFollowupCandidates(date: string, executor: any = pgPool): Promise<PropertyFollowupCandidate[]> {
+async function loadPropertyFollowupCandidates(date: string, executor: any = pgPool, detailScopes: ReadonlySet<string> = new Set()): Promise<PropertyFollowupCandidate[]> {
   if (hasPg && executor) {
     await assertTaskCenterMaintenanceSchemaReady(executor)
     const tableResult = await executor.query(
@@ -837,6 +840,9 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
     )
     const available = tableResult.rows?.[0] || {}
     const activeParts: string[] = []
+    const previewColumn = (source: PropertyFollowupSourceType, sql: string) => !detailScopes.size
+      ? ''
+      : `, ${detailScopes.has(source) ? sql : 'NULL::jsonb'} AS followup_preview_fields`
     if (available.has_maintenance) {
       activeParts.push(`
       SELECT 'property_maintenance'::text AS source_type,
@@ -854,6 +860,11 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
                ELSE 'todo'
              END AS source_task_status,
              COALESCE(m.created_at, m.submitted_at, now()) AS created_at
+             ${previewColumn('property_maintenance', `jsonb_build_object(
+               'area', m.area, 'category_detail', m.category_detail, 'details', m.details,
+               'project_items', to_jsonb(m)->'project_items', 'photo_urls', m.photo_urls,
+               'completion_photo_urls', m.completion_photo_urls, 'repair_photo_urls', m.repair_photo_urls
+             )`)}
         FROM property_maintenance m
         LEFT JOIN properties p ON p.id::text = m.property_id::text OR upper(p.code::text) = upper(m.property_id::text)
        WHERE lower(COALESCE(m.status::text, 'pending')) NOT IN ('pending_review','review_pending','awaiting_review','completed','done','ready','canceled','cancelled','closed')
@@ -877,6 +888,12 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
                ELSE 'todo'
              END AS source_task_status,
              COALESCE(d.created_at, d.submitted_at, now()) AS created_at
+             ${previewColumn('property_deep_cleaning', `jsonb_build_object(
+               'category', to_jsonb(d)->'category', 'project_desc', d.project_desc, 'details', d.details,
+               'notes', to_jsonb(d)->'notes', 'attachment_urls', to_jsonb(d)->'attachment_urls',
+               'project_items', to_jsonb(d)->'project_items', 'photo_urls', to_jsonb(d)->'photo_urls',
+               'repair_photo_urls', to_jsonb(d)->'repair_photo_urls'
+             )`)}
         FROM property_deep_cleaning d
         LEFT JOIN properties p ON p.id::text = d.property_id::text OR upper(p.code::text) = upper(d.property_id::text)
        WHERE lower(COALESCE(d.status::text, 'pending')) NOT IN ('pending_review','review_pending','awaiting_review','completed','done','ready','canceled','cancelled','closed')
@@ -896,6 +913,11 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
              NULL::date AS source_scheduled_date,
              NULL::text AS source_task_status,
              COALESCE(n.created_at, n.submitted_at, now()) AS created_at
+             ${previewColumn('property_daily_necessities', `jsonb_build_object(
+               'area', to_jsonb(n)->'area', 'item_name', n.item_name, 'quantity', n.quantity,
+               'photo_urls', to_jsonb(n)->'photo_urls', 'before_photo_urls', to_jsonb(n)->'before_photo_urls',
+               'after_photo_urls', to_jsonb(n)->'after_photo_urls'
+             )`)}
         FROM property_daily_necessities n
         LEFT JOIN properties p ON p.id::text = n.property_id::text OR upper(p.code::text) = upper(n.property_id::text)
        WHERE lower(COALESCE(n.status::text, 'need_replace')) = 'need_replace'
@@ -986,6 +1008,7 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
         ...mapped,
         __work_title: String(row.title || ''),
         __work_summary: row.summary == null ? null : String(row.summary || ''),
+        ...(detailScopes.has(row.source_type) ? { __preview: propertyFollowupPreview(row.source_type, row.followup_preview_fields ?? {}) } : {}),
       }
     })
   }
@@ -1054,7 +1077,10 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
       assignee_id: assigneeId,
       sort_index: existing?.sort_index ?? null,
     }, date)
-    out.push({ ...mapped, __work_title: rawTitle, __work_summary: rawSummary || null })
+    out.push({
+      ...mapped, __work_title: rawTitle, __work_summary: rawSummary || null,
+      ...(detailScopes.has(sourceType) ? { __preview: propertyFollowupPreview(sourceType, row) } : {}),
+    })
   }
   return out
 }
@@ -2659,9 +2685,9 @@ function appendWebCapabilitiesToRows(rows: BoardRow[], canManageSchedule: boolea
   }))
 }
 
-function publicPropertyFollowupTask(task: PropertyFollowupCandidate): BoardTask {
-  const { __work_title: _workTitle, __work_summary: _workSummary, ...publicTask } = task
-  return publicTask
+function publicPropertyFollowupTask(task: PropertyFollowupCandidate, detailScopes: ReadonlySet<string>): BoardTask {
+  const { __work_title: _workTitle, __work_summary: _workSummary, __preview, ...publicTask } = task
+  return detailScopes.has(String(task.source_type)) && __preview ? { ...publicTask, followup_preview: __preview } : publicTask
 }
 
 export async function buildTaskCenterDay(
@@ -2672,11 +2698,12 @@ export async function buildTaskCenterDay(
   canManageSchedule = false,
   canManageGuestReadyNotification = false,
   canAssignTask = canManageSchedule,
+  followupDetailScopes: ReadonlySet<string> = new Set(),
 ) {
   const [cleaningTasks, workTasks, propertyFollowupCandidates, taskFlags, rowMetas, itemLayouts] = await Promise.all([
     loadCleaningTasks(date, false, false),
     loadWorkTasks(date, includeOverdue, includeUnscheduled, includeFuture),
-    loadPropertyFollowupCandidates(date),
+    loadPropertyFollowupCandidates(date, pgPool, followupDetailScopes),
     loadTaskFlags(date),
     loadBoardRows(date, 'board'),
     loadBoardItems(date, 'board'),
@@ -2812,7 +2839,7 @@ export async function buildTaskCenterDay(
   const regularWorkTasksWithCapabilities = regularWorkTasks.map((task) => appendWebCapabilitiesToBoardTask(task, canManageSchedule))
   const propertyFollowupsWithCapabilities = canAssignTask
     ? propertyFollowups.map((task) => appendWebCapabilitiesToBoardTask(
-        publicPropertyFollowupTask(task),
+        publicPropertyFollowupTask(task, followupDetailScopes),
         canAssignTask,
       ))
     : []
@@ -2989,6 +3016,15 @@ router.get('/day', requireAnyPerm(['cleaning.view', 'cleaning.schedule.manage', 
       userHasAnyPerm(user, ['cleaning.schedule.manage']),
       userHasAnyPerm(user, [GUEST_READY_NOTIFICATION_PERMISSION]),
     ])
+    // Use the primary role and the same resource view codes as the existing
+    // CRUD reads. Assignment permission alone cannot expose new descriptions or counts.
+    const followupDetailScopes = new Set<string>()
+    if (canAssignTask) {
+      // Sequential lookups share the existing per-role permission snapshot.
+      for (const resource of PROPERTY_FOLLOWUP_SOURCE_TYPES) {
+        if (await userHasAnyPerm({ role: user.role }, [`${resource}.view`])) followupDetailScopes.add(resource)
+      }
+    }
     const canManageSchedule = canAssignTask || canManageLayout
     const canManageGuestReadyNotification = isGuestReadyNotificationCustomerServiceRole(user?.role)
       && hasGuestReadyNotificationPermission
@@ -3000,6 +3036,7 @@ router.get('/day', requireAnyPerm(['cleaning.view', 'cleaning.schedule.manage', 
       canManageSchedule,
       canManageGuestReadyNotification,
       canAssignTask,
+      followupDetailScopes,
     )
     return res.json(payload)
   } catch (e: any) {

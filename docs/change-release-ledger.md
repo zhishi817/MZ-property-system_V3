@@ -1,5 +1,360 @@
 # Change Release Ledger
 
+## CRL-20261130-001 — Show source descriptions and photos on Task Center property follow-ups
+
+- **Repository:** `root`
+- **Status:** local candidate verified in Chromium and isolated PostgreSQL 16; not committed or pushed
+- **Updated:** 2026-11-30 UTC
+- **Request:** Apply the approved prototype to the Task Center for maintenance, deep cleaning and daily necessities, independently from MZ-132.
+- **Outcome:** Authorized viewers can distinguish same-room tasks, open the original notes and evidence from each card, and inspect large images before assigning.
+
+### Implementation
+
+- Compute a compact area, meaningful source description and count from the active source for authorized cards while keeping the existing assignment projection separate. Do not serialize additional media references or expose new summary fields on assignment-only views.
+- Add a common read-only detail modal using the chosen card's resource and source ID through the existing authorized CRUD read. Guard late requests, mismatched and deleted responses. Retain original descriptions, project notes, product quantity and grouped evidence.
+- Lazily request authenticated image content via the existing media route, preserve canonical namespace and exact deep-cleaning record/work context; include the maintenance record ID for the strict scope from the accompanying MZ-132 change. Differentiate no photos from unavailable photos. No public link fallback.
+- Keep visual and assignment controls in the existing Task Center; no user data, permissions, routes, mobile, schedule, or PDF mutations. Rollback is reverting this standalone worktree unit.
+
+### Files / Areas
+
+- `backend/src/lib/propertyFollowupPreview.ts` — source-scoped, compact follow-up card display data.
+- `backend/src/modules/task_center.ts` — read-only projection of optional preview fields, resource permission boundary.
+- `backend/scripts/tests/test_task_center_daily_projection.ts`, `backend/scripts/tests/test_task_center_day_read_only.ts`, `backend/scripts/tests/test_property_followup_materialization.ts` — projection, access, no-write and assignment-boundary regressions.
+- `frontend/src/app/task-center/page.tsx`, `frontend/src/app/task-center/PropertyFollowupEvidence.tsx`, `frontend/src/app/task-center/propertyFollowupDetail.ts` — three detail entry points and protected photo preview.
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — scoped card summary/amount and detail-only styles.
+- `frontend/src/app/task-center/propertyFollowupDetail.test.ts`, `frontend/scripts/task-center-followup-details-browser-qa.cjs`, `frontend/package.json` — tests and local browser QA command; no dependency version changes.
+- `docs/feature-regression-registry.md`, `docs/change-release-ledger.md` — FR-052 and this scope.
+
+### Impact / Dependencies
+
+- Base: fetched `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; standalone worktree. No new dependency, schema, R2 policy, authentication or environment settings.
+- Combined with MZ-132 so the maintenance photo query can use its strict server-side scope. Real Dev access/R2 verification is separate. Unsupported/unreadable historical photos fail visibly, never fall back to anonymous. No production access or mutations occurred in this work.
+
+### Validation
+
+- Isolated synthetic fixture tests verify meaningful instead of area-only descriptions, counts, exact stored references and scopes, assignment mechanics, no mutating SQL, and media authorization. Existing baseline-wide frontend TypeScript has unrelated failures in untouched settlement and recurring payment tests; backend TypeScript and targeted frontend tests passed.
+- Executed the real follow-up projection query on a fresh socket-only PostgreSQL 16 instance, using synthetic records including two different issues in the same bathroom. All/limited/no resource scopes kept the same assignment candidates and omitted unauthorized preview fields. No migration was run against any existing database.
+- Actual Next.js/Chromium smoke with synthetic API and media passed all three record types, exact authenticated image routes, photo enlargement, stale-response isolation, separate empty and forbidden states, and zero write requests.
+- Follow-up polish verified in Chromium: all three card types use a compact light-blue detail button with eye icon, outline and keyboard focus. The detail button and status chip now share the same 22 px height and corner radius; computed browser bounds confirm exact vertical alignment. Enter opens the same read-only dialog; full browser checks still show zero write requests.
+- No Git staging, content commit, push, PR, merge, deployment, or production/real-device verification.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_property_followup_materialization.ts` — SHA-256: `f4a1874f4c6ed3ef6f556465534546f4faaf90973c3c75174a75922f222bca36`
+- `backend/scripts/tests/test_task_center_daily_projection.ts` — SHA-256: `8a71ee32c9c6b2092b62d61b1ea44954fa023bb30140385e2a7bbdaaeb260cad`
+- `backend/scripts/tests/test_task_center_daily_projection.ts` — SHA-256: `9a4c95a0819458e0e62e28bc45618f331c4b750c2bf996afd6ed0d380281c798`
+- `backend/scripts/tests/test_task_center_daily_projection.ts` — SHA-256: `b2706b3f9c4920ed927ac34e7fcf3234dab1a0be679a4a0d9de82aeb8eb1d42c`
+- `backend/scripts/tests/test_task_center_daily_projection.ts` — SHA-256: `09469e9d155ebbdb5aceda1a83edca937285e0e3dbfabd889e7c56721246f69b`
+- `backend/scripts/tests/test_task_center_daily_projection.ts` — SHA-256: `007d18bb5d65374de08be045694eb04d97ac5b33952b9f319b06adbf1179731f`
+- `backend/scripts/tests/test_task_center_day_read_only.ts` — SHA-256: `e5555cbab7d3fbf5a0744fd3b57c75763bb853d223b75c33b2e1595064d04bd1`
+- `backend/src/lib/propertyFollowupPreview.ts` — SHA-256: `1baf449221fa16bd5a7ef6af74674f528a029e35e31eec0ad295a1e9f69deca2`
+- `backend/src/modules/task_center.ts` — SHA-256: `c376cbbb8d919336d9da3fc1382727999821e2c73895da194965f0a8a6d6b521`
+- `backend/src/modules/task_center.ts` — SHA-256: `adaa5ded57b5e4408c5ff9ed3b7c9e643f8a76f000c7c6300da73563fafe40a5`
+- `backend/src/modules/task_center.ts` — SHA-256: `dd7efa41876aa55300eb5195877b64b3a07b5635122b8c162f46617a15a21032`
+- `backend/src/modules/task_center.ts` — SHA-256: `7408f31e3b753c6ae124642a10f8a1d1a795ad2d12a58870d33b724c9fec305b`
+- `backend/src/modules/task_center.ts` — SHA-256: `8409001185971641df33e775958138ed1d7e0d0b2caa953dbc92ea050f5449f0`
+- `backend/src/modules/task_center.ts` — SHA-256: `8564294b7776f0ec3eb8256d9a867ce931b4ed072a1b7d314410190bb24a79cc`
+- `backend/src/modules/task_center.ts` — SHA-256: `5233e7cdcc43d1572ba0bd27f391a4f736b4bf96695caf24369ac2e6128ee5c2`
+- `backend/src/modules/task_center.ts` — SHA-256: `2a83e3bfb80ed96323e56280918698df09a9f6f2da2149e1549e94cc1298abd8`
+- `backend/src/modules/task_center.ts` — SHA-256: `2993fb9bf1b56311186a317ca528ca6e0f72ee4937759627c175125e52e46a3d`
+- `backend/src/modules/task_center.ts` — SHA-256: `6dc099bafb895038f771fc598dc5c8b6a434c6f8b78f4541bb9e6ec5f864e0c3`
+- `backend/src/modules/task_center.ts` — SHA-256: `1eea5c0a41ab233143a310d23b3bd013d4b02920590cc02dc0c4a8c720147569`
+- `backend/src/modules/task_center.ts` — SHA-256: `a1bcad7bdc8cb2501de74818473606e56734f235769a69fd0994696737af8851`
+- `backend/src/modules/task_center.ts` — SHA-256: `a94506030cf667239f337cb4c3ea096b707749a72fa73bc66534e61d0d0f22d9`
+- `backend/src/modules/task_center.ts` — SHA-256: `7e453b74cd076e2944f3fa2a06bfb9cfdde599eac910030641b4f7106b034907`
+- `backend/src/modules/task_center.ts` — SHA-256: `32b45cb6754424a06b4ccd587804f6bf8337758df02a2153ca4291c3bac950e3`
+- `backend/src/modules/task_center.ts` — SHA-256: `49990cfee445a98226015748a959416216530a4a8be6aa4e39ac201dc4f04d85`
+- `docs/feature-regression-registry.md` — SHA-256: `ce9f9cd1daa63cccd33f72b80ad62289c7c1dfa242e4ff664f96af843b1541e0`
+- `frontend/package.json` — SHA-256: `3abd0f7b2e9af399d239905cb1e654e7e0b97c557058875018e726b741a50855`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `aa82d940a114a3b50d56f4295562947a46a8d9d97c978ed81c88f6f8cdc89964`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `d92c9f8615ee938af2fcf6f2b3f1a390882ba28db7d48bccd21551518742e593`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `9258dd3b075a0581a409d4bda35c1e9f279c6b8b88c25f997fb115839b5bacc9`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `884da0e113117fe9a212255e5fd5d7fbaa21ece01ddb9ce26ec4b9678cf36150`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `0c40d8b71fd538fe7348a59cfe71df592c1b4808f7b395f48892c26443a126f9`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `2dcadd3b4befd4dde0194e90e666436c87a68b8b7cb9aac022fe8fbb849d720f`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `d0e471ec1fde466c32bbbb83b3b8b51691d8d83c6d28fdefa84be2703725ff59`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `2f66160aa20a27c2a28c87e61b0b624fa8408ff5ab0f0cd145a4221594bba7c1`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `755b6ba6d1edb4e8776206a8ea9d9846d86612fb2834a8e2a552a7b24ee481df`
+- `frontend/src/app/task-center/PropertyFollowupEvidence.tsx` — SHA-256: `0029be399b3ec4da9b759af3829e01d603541cc16b989bcca8828883e768b29b`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `3ba51c95d5c016f9bd8b6ed05207c08c6ca6ab42088e94bc73ba5de7eaa98471`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e8473b93c3655777ae116efccd03f478dd55b4d54445f594f2cf33b9350782df`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `06268f1909e7871ad4ccc4c318422e93e18de320f43abbc380c4058608f8399a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f3cd2b35249cc4505652bb438f2509676ee18c55c7e1d99fa074234e25c6403d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `037f5f8b0e60977141ba7c0b2ba7f83ee75deed1fe19db7eb51f823151840ae2`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c42c23f2c9fe603a7a782ba3ce06f8d625630e257988f5bd328cb67b6f90e469`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f3d9292dc95770cc3d459c5211d52000a06256cc1a45c6b5cb3c3a86a835bfd2`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `8799a0bc2faf650dbc7c0e4d89f3eedac4c34ce8258c2e3d3f8f9bea4bfade44`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `af8e557b2659e0b9ca419d415c71d4d2effd012a6978cbd0bff4f8b8823d6f1b`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f9cd932db498aeddea34353d1be5ebc7fef95ae0290a7a4cf94fc170ff60add5`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `ecd8a66817a9910284e3a701f44b3e38237eb7a791a55437e97b949330d35e27`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `49b45aa64057a123450a16aa6435fe31a35e99101e6a5fbae92fecfbca66919f`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `14756c87c28f5ef059e8d3234e3331ba97852b7fcad8abdac2aae8914d52fa8b`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `86dc7372383de06ca4cafc47f186afc1bf4ade7c7ce27b8361d4210cdf7111b2`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `08e5ecc2ad033d67709446ef2d0dbd30c03944ce623841c1ace3792fdab657b4`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `3eb8b638067f88a66d9a3ef4f57b81e2d73464cb2df1a6e43f3d3d758e963b7b`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `8c4301ccc50641f7e8029d4bd52ca9912eda91419a035813a7e95a3ae18df681`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f9e526ec0ffc55493ac2e6913d5e1b1fc088e6a1adfcf9fe01bfd49c23131049`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `3fd8738a855dc5e44d2748b22e7e06b9aea62612d156022fe385c2587c0b536f`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `d0f56ef593870930a73d2efcaadc488e05623616aecaaeed3ad596770b9fa349`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `b504a9c2151e4aaacab5d5b5bc2bb38bc966e119471b377564ee4a5aad440229`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `caf0078ea7bda7c6aae3ecf72cd88cb7f2ca5c0d6fb88e683d0e4a3ff339f151`
+- `frontend/src/app/task-center/propertyFollowupDetail.test.ts` — SHA-256: `2b839ea17667b025604a39d27fc4af16ddc4b332d6a1015f6aaebb79933bd037`
+- `frontend/src/app/task-center/propertyFollowupDetail.ts` — SHA-256: `39f0fde1f2b275379853f51ec5f5ad12b83ef2fff58d4fb32fc3aa27264beb1f`
+
+### Release Attempts
+
+#### RA-20261130-MZ132-133-ROOT-COMMIT
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261129-003`, `CRL-20261130-001`
+- Selected CRL identities: `root/CRL-20261129-003`, `root/CRL-20261130-001`
+- Intended action: `commit`
+- Branch: `codex/mz132-133-repair-followup`
+- Base: `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; fetched at `2026-11-30T01:07:55Z`.
+- Candidate patch SHA-256: `1b2f28ad18254e0ce99386566fbd0c4bf1d862842c6d7dea27ecf1d4af47b51e`
+- Commit SHA: `not committed`
+- Dependencies: none outside the selected pair; the Task Center maintenance photos use the strict media context of the paired backend.
+- Required validation: `PASS`; evidence: root check:ci; exact targeted privacy and worker regressions; combined actual Chromium for both web entries, true PDF inspection, cross-record denial before object reads, and real native PostgreSQL 16 queue compatibility, including retries.
+- Shared-hunk review: `PASS`; evidence: exact staged scope, two QA script keys, FR entries and the scoped maintenance-proxy call in the selected pair. No inherited unselected hunk or generated dist files.
+- Generated-file review: `not applicable`; evidence: build outputs explicitly excluded.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested fix MZ-132 first, then commit MZ-132 and MZ-133 together. Does not authorize push of an exact SHA.
+- Independent review: `GO`; evidence: independent read-only reviewer verified exact fingerprint and scope of 37 files; no P0/P1. Existing P2 metadata caveat is recorded below; sealed images are not exposed.
+- Action conclusion: `GO`; blockers: none for this local commit, no deployment authorization.
+
+#### RA-20261130-MZ132-133-ROOT-PUSH
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261129-003`, `CRL-20261130-001`
+- Selected CRL identities: `root/CRL-20261129-003`, `root/CRL-20261130-001`
+- Intended action: `push`
+- Branch: `codex/mz132-133-repair-followup`
+- Base: `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; fetched at `2026-11-30T01:50:20Z`.
+- Candidate patch SHA-256: `1b2f28ad18254e0ce99386566fbd0c4bf1d862842c6d7dea27ecf1d4af47b51e`
+- Commit SHA: `6e47171b9b63494f0e3f4e91224dcfac42de9ec1`
+- Dependencies: none
+- In-scope dependency: the Task Center maintenance-photo view uses the strict media context included in the paired backend change.
+- Required validation: `PASS`; full root CI, actual Chromium for both web flows, PDF output inspection, cross-record denial before object reads, and isolated native PostgreSQL old and new worker claim and retry checks. Hosted Dev acceptance is not run.
+- Shared-hunk review: `PASS`; 161 scoped non-ledger hunks, 37 selected paths including ledger, unchanged by this receipt.
+- Generated-file review: `PASS`; no generated files, credentials, or dependency version changes.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner explicitly approved this repository, exact content commit and temporary branch, a PR targeting Dev, and its automatic Vercel preview. No merge, production deployment, OTA, or production database write.
+- Independent review: `GO`; independent read-only exact-range push review verified the content and ledger-only receipt. Existing finance metadata P2 is a rollout acceptance item; no new P0/P1 for the approved branch and PR.
+- Action conclusion: `GO`; blockers: none. Subject to final exact-range gate and remote preflight; only the authorized branch and PR. No hosted backend rollout, production re-export, or settings change.
+- Hosted acceptance: verify effective Dev PDF retry recovery across a process restart without enabling periodic polling; verify API/worker shared secret and storage compatibility without exposing credentials. Production write and host rollout require separate authorization.
+
+### Risks / Release Notes
+
+- Hosted verification not run. Before actual release, confirm the API/worker agree on the existing strong secret and namespace without exposing them; validate 3102 under approved scope. Legacy queued jobs are not reused, migrated, or picked by v6 workers. Old APIs cannot select v6 jobs, and old workers cannot claim them even after retry; rollback leaves those rows inert. Completed legacy outputs remain readable through the upgraded maintenance API.
+- P2 noted for this local commit: the pre-existing finance merge status endpoint could show metadata if a privileged finance reader independently knows an opaque new job ID. It cannot obtain a clear PDF. Review this endpoint before any hosted rollout under a strict requester-only metadata policy.
+
+
+## CRL-20261129-003 — MZ-132 Repair photos in web detail and single-record PDF
+
+- **Repository:** `root`
+- **Status:** local candidate verified with synthetic browser and worker data; not committed, pushed or deployed
+- **Updated:** 2026-11-29 UTC
+- **Request:** Repair the existing web photos and individual maintenance PDF together, starting with the 3102 curtain repair example.
+- **Outcome:** Existing authenticated detail previews load canonical private photo references. A new PDF succeeds only when every distinct before/after photo is loaded and drawn.
+
+### Implementation
+
+- Preserve the canonical storage namespace in requests to the existing protected media route; reuse the existing preview component and authorization. Read legacy before and both after representations.
+- Only resolve photos stored on the selected repair row, and independently confirm exact record/property origin, caller authority, and absence of competing task/media provenance before privileged storage reads. Accept known flat upload formats and task-bound cleaning uploads, never nested private namespaces. Merge the current completion and historical repair fields, preserve before/after grouping, avoid equivalent duplicates within each, reject unknown namespaces and malformed references. Resolve current-bucket keys directly; historical public links are limited to configured API upload paths and recognized legacy R2 object URL shape, without redirects. Never turn another bucket's URL into an alias for this bucket.
+- Validate photo bytes, embed raster versions, and compare print-loaded images against the original manifest before PDF upload. For more than six stored images choose thumbnail quality before rendering so only the final artifact is rendered and checked. The deep-cleaning and monthly report paths are not changed.
+- The new maintenance queue kind has a permanent physical due-time fence invisible to pre-v6 workers; only the new worker uses its separate logical due time. The new worker leaves legacy pending rows alone and legacy completed downloads retain their old behavior. New jobs are requester-scoped; preview and PDF share the stricter record-bound media check.
+- AES-256-GCM seals new queued maintenance artifacts at rest using a separately derived key from the configured service JWT secret; object URLs never give clear PDFs. Only the existing authenticated maintenance download opens the artifact. A new server-owned maintenance PDF version prevents older clients from reusing legacy queued or successful artifacts. No old artifacts or jobs are proactively modified by this development work.
+
+### Files / Areas
+
+- `backend/src/lib/maintenanceRecordPdfQueue.ts` — versioned kind, permanent old-worker fence, and common export permissions.
+- `backend/src/lib/propertyFeedbackMediaAssociations.ts`, `backend/src/modules/cleaning_app.ts` — reuse existing read-only media association functions without importing route bootstrap; add strict maintenance scope and shared preview protection.
+- `backend/src/lib/maintenanceRecordPdfArtifact.ts` — sealed maintenance artifacts and key-scoped reuse.
+- `backend/src/lib/maintenanceRecordPdfPhotos.ts` — maintenance-only stored photo manifest, strict resource resolution, image decoding and failure codes.
+- `backend/src/lib/workRecordPdf.ts`, `backend/src/lib/workRecordPdfTemplate.ts` — maintenance strict print preflight and embedded photo template input.
+- `backend/src/services/pdfJobsWorker.ts`, `backend/src/modules/maintenance.ts` — final quality selection, new job version and synchronous failure response.
+- `backend/src/r2.ts` — opt-in current bucket restriction and cancellation, existing callers retain default behavior.
+- `frontend/src/lib/maintenanceFeedbackMedia.ts`, `frontend/src/app/maintenance/records/page.tsx`, `frontend/src/components/MaintenanceFeedbackImage.tsx` — authenticated canonical previews and legacy before-field compatibility.
+- `backend/scripts/tests/test_cleaning_media_image.ts`, `backend/scripts/tests/test_mzapp_task_photo_reference.ts` — keep source assertions pointed to the moved offline media lookup.
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts`, `backend/scripts/tests/test_mzapp_media_visibility.ts`, `backend/scripts/tests/test_maintenance_workflow_actions.ts`, `backend/scripts/tests/test_property_feedback_access_contract.ts`, `backend/scripts/tests/test_daily_task_execution_visibility.ts` — protect read-only behavior, v6 queue readiness and canonical source resolution in the shared policy.
+- `frontend/src/app/task-center/propertyFollowupDetail.ts`, `frontend/scripts/task-center-followup-details-browser-qa.cjs` — preserve exact maintenance record context when combined with MZ-133.
+- `frontend/package.json` (smoke command only), `frontend/src/lib/maintenanceFeedbackMedia.test.ts`, `frontend/scripts/maintenance-record-photos-browser-qa.cjs`, `backend/scripts/tests/test_maintenance_record_pdf_photos.ts` — unit and local browser/worker regressions with synthetic data.
+- `docs/feature-regression-registry.md`, `docs/change-release-ledger.md` — FR-051 and this acceptance evidence.
+
+### Impact / Dependencies
+
+- Exact base: fetched `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`. Existing SDK, Chromium and image libraries reused without installation. No schema/lockfile/permission modifications. Queued web/worker must share an existing non-default JWT secret of at least 32 bytes; rotation creates a new cache version. Verify runtime compatibility without disclosing the secret before release. No real production write, resubmission, deploy, or notification.
+- Unresolvable historical sources fail explicitly rather than creating misleading exports. Rollback leaves v6 queue rows inert to old workers and hides their artifacts from old maintenance download routes; original data and legacy files are not altered. FR-010 and FR-044 remain separate.
+
+### Validation
+
+- Actual local PDF worker and Chromium produced five- and seven-image PDFs. Parsed image drawing operations and unique fixture dimensions; missing, malformed, corrupt, foreign namespace and forced final print failure did not upload a partial PDF. Temporarily unavailable R2 queued the job and ended at attempt three. Confirmed legacy deep-cleaning PDF path via isolated fixture.
+- 26 Web unit tests for media and workflow; existing backend schema, media visibility and workflow action suites passed. Backend TypeScript passed. Full Web TypeScript reports existing errors in untouched settlement preview and recurring-payment tests; see local evidence.
+- Chromium passed the real locally served Next page with only loopback synthetic API data: five authenticated thumbnails and individually opened large photos, PDF preview, and a browser-saved file byte-for-byte equal to the worker output. The real backend route handlers verified 401/403, authorized decryption/download and rejection of old client template versions for new job reuse. The encrypted bytes rejected both tampering and a mismatched job ID. The existing monthly-statement photo pack non-browser regression passed. No live database, R2 or production 3102 verification.
+- Git: detached candidate; no staging, commit, push, PR, merge, release or OTA.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_cleaning_media_image.ts` — SHA-256: `6d3f44a93592dc7955c991de96535546404579c2062a0fe5f40b69058a3a5daf`
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — SHA-256: `d7370854ebec5f3c67dad087c313e1b6712980b73ac393d4335f909ac8197e4b`
+- `backend/scripts/tests/test_maintenance_record_pdf_photos.ts` — SHA-256: `45861a5b5ebdafa6719346d9015a9ed34463c480ad40511eefc1ec5762409828`
+- `backend/scripts/tests/test_maintenance_workflow_actions.ts` — SHA-256: `6165c9af2cbf17fa56118bb55d6dbe90f042b1ec6a6d102d9d485cd22d1225df`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `4d50a7653911d4d4a822f52db11f7cffa241c53d62758c1b25d5442a6baf7934`
+- `backend/scripts/tests/test_mzapp_media_visibility.ts` — SHA-256: `70ec8ed87e00e8dba765fd7eb3211a648020cc2c2cbafb6f8bb74b26826fb526`
+- `backend/scripts/tests/test_mzapp_media_visibility.ts` — SHA-256: `9e62f514d35c87abbd88abb2cac65ff232a387c5e31aa8e63b406503324080b3`
+- `backend/scripts/tests/test_mzapp_media_visibility.ts` — SHA-256: `53bb9467ccd9c456ee6ffff88d434fda56342935f098a69ee83d20eac80c156a`
+- `backend/scripts/tests/test_mzapp_media_visibility.ts` — SHA-256: `4ca567cbe3759407f8a3081547265c85b8ad63a19ae40950c76e63633a1afbc1`
+- `backend/scripts/tests/test_mzapp_media_visibility.ts` — SHA-256: `a735e73e934727480a078aab2068d94a1a6136b11962660deff36d742e88078f`
+- `backend/scripts/tests/test_mzapp_task_photo_reference.ts` — SHA-256: `452874bf24a8bd3919b8d2fba5b7333bbc6e36beb1bb3cbb3a9ba764dd284190`
+- `backend/scripts/tests/test_property_feedback_access_contract.ts` — SHA-256: `334fa24726230d85ad7fdd0e6bce06fbca66d23609dabfdefa334a731a0ef248`
+- `backend/src/lib/maintenanceRecordPdfArtifact.ts` — SHA-256: `d0f46a74540d601053febfd2bc849c0c7005554bf2d854361d12bd2663d8f485`
+- `backend/src/lib/maintenanceRecordPdfPhotos.ts` — SHA-256: `5968d21da23fc4a1353236f258ff4ff245e6c2843a6383bc77bc9b47feb807be`
+- `backend/src/lib/maintenanceRecordPdfQueue.ts` — SHA-256: `b4da304cbbe3c99ab0d916066e4e65d1f24905f81d91a6b5b0fe7f4266b9e799`
+- `backend/src/lib/propertyFeedbackMediaAssociations.ts` — SHA-256: `5eac685976e6c06537a20d9e5516546ddf2664e728859f382cd81704a4a7bd15`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `a533828f5bd1751c69a90206aab51789026f914acb9807fb17bde8b3bade1b16`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `5c4e2d47a4eddac6c0424f87459191dd43e14df5c56cf33db3bf926c90179e98`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `2883d3e0df3072e0cbb39c0b99f1b25d6ab8ff9117155ee4ae98b433b1b306f3`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `0389174afdf1fb1d116ab2538cbc38784f9a9daa54d083d2854863c72b89d297`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `0dc6aadda00e2b84ee67b9582a4ce1061d16eb9fad8c0246dd88f500dd29bcc0`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `6c36ac08239a9e5911d3ea7eec30d57556c325e1f206dfc858acb89c51c4f814`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `74de45a05d26547a9ab5a440823461776850d4a2d50cf55dba4ed48454dab782`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `b01ea9b9208e56ea106c374d7810bd418637759466a0a037f90b59267fb96272`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `aa58403648dd7746abf28ec0c42114a7777b3504835b886bc558b65f9fd94d82`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `d17fe6faef7627e6eb3bc935e95eee54b8e43f2e5821aaeadc8790abe1fc3f0e`
+- `backend/src/lib/workRecordPdf.ts` — SHA-256: `0dc7b253959e74bfd17f20188a39436f2f4c7f0475bc3670a7f70af7779abfda`
+- `backend/src/lib/workRecordPdfTemplate.ts` — SHA-256: `07602870c90bb8319ad270fb7d535a03a9c11e2f5e40820748944ac1f25ef746`
+- `backend/src/lib/workRecordPdfTemplate.ts` — SHA-256: `a77a5249ed1c4c1d6e163a803e845ae605238f5e2e4641b35b83b52d41e56863`
+- `backend/src/lib/workRecordPdfTemplate.ts` — SHA-256: `ac08de5d315a84f5c3bc25eec358c4cc386d9ae08e31e7192e20bec4db81b517`
+- `backend/src/lib/workRecordPdfTemplate.ts` — SHA-256: `4206b0cc4a5b427d8929ddf840c14c6fd464b17ee328492d269e92221cc91d21`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `89814b652ee11f7d382cf9db114680bb40db2866b39939158ede795e8c8f7103`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `b8c7dc6467a4620c50b8d7904997333c30d9ad394a16a11b2da9fa68685b1182`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `2af6eec21e015fd86dd4b89cecab86aa94518f7a43d887240ec79f1d5cf5dc8a`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `893d97f30511fd2ee5cb4398384c390c395c9fab89408fc73bf71a7410f00954`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `023b98eccc0b3a883be0755e0e2126b61e736f6ebadcbc73850ddd85233e7a38`
+- `backend/src/modules/maintenance.ts` — SHA-256: `3aa7591175ff6bdd6ef1966cdb2fdf25844152e9f047dfe4f412df83f123da35`
+- `backend/src/modules/maintenance.ts` — SHA-256: `798a0a45ee44844a0898fa1156312fe00236854939a58b9363e93c4b61ad6391`
+- `backend/src/modules/maintenance.ts` — SHA-256: `0814bc62780cfb187c15335d3995194befbcb81bf47da026ea1cecf8a630c7ec`
+- `backend/src/modules/maintenance.ts` — SHA-256: `4ffdee1cecd5a10a58a4b9d38020417bc99af365aa39f2fd40ddad7342620d53`
+- `backend/src/modules/maintenance.ts` — SHA-256: `65ccef5e99100e89ba75365d6d89e92986e82774f3370b28d29694843f6486db`
+- `backend/src/modules/maintenance.ts` — SHA-256: `5c711841e76c35316a127f4313c041c6ce7ef963cc870e13598a39b558a8edb7`
+- `backend/src/modules/maintenance.ts` — SHA-256: `4b2f73522ed248f648c4c69d178a5cbf003672b1c65b90e450fa6b0d6acde4b4`
+- `backend/src/modules/maintenance.ts` — SHA-256: `3640e53797430cbf873d479e2e1f18dc361c85d55c2d172a983c0e68c18dddaf`
+- `backend/src/modules/maintenance.ts` — SHA-256: `29c9a7eea4e704eaf520bc55af01a98dbca066ce38060b3af19026a5dbbd0e41`
+- `backend/src/modules/maintenance.ts` — SHA-256: `a4c92c1c170c7016a03c6876bd3f6df472eb6e10e4787d11543f1561c6d140c8`
+- `backend/src/modules/maintenance.ts` — SHA-256: `52e43f5125bc76d8c70abe5f5dc68eca9ff660c72fd3a2878733f722bda52c5e`
+- `backend/src/modules/maintenance.ts` — SHA-256: `2809a996a54fb63060d22188cf98ae2a1f3193025cea54358124f842d058df10`
+- `backend/src/modules/maintenance.ts` — SHA-256: `72552342d5c72ddf08ed9b9945f31d32f41321cd96d3f4a8a0df6aad6a47a877`
+- `backend/src/modules/maintenance.ts` — SHA-256: `1ebe8f19997ca2d3cf51742fce873eb04899615b9eea24c7c570f95624b5657a`
+- `backend/src/modules/maintenance.ts` — SHA-256: `9cd461c6c4241ca68bcac36f79e90420a7d9f6bca44b6398be9a72abcf4f9945`
+- `backend/src/modules/maintenance.ts` — SHA-256: `1803ca8ef564d849213bf18782bb98a9f94adde403df377483354f35a3dea1cd`
+- `backend/src/modules/maintenance.ts` — SHA-256: `39ec21571227475235c1b581daf69f4b4d5d1da7b1098782109b9281fe5d4644`
+- `backend/src/modules/maintenance.ts` — SHA-256: `9ad911e1e5cd481611517763c285f62616012be9a8e9b9b2c1f2cfdf65f674f6`
+- `backend/src/modules/maintenance.ts` — SHA-256: `9be6c421413b663960bd882b29dd00ab5960ef62ee09e37372e1272d928c1943`
+- `backend/src/modules/maintenance.ts` — SHA-256: `6875c8fbbd899dab215e07f4cbdb5ad7ea8f8edcdecfc2e2209e9ec813ff169f`
+- `backend/src/modules/maintenance.ts` — SHA-256: `3a7740740b3f2924d547cc125a6b2e3d8fede17d3caee419bc136563c0b5e6f9`
+- `backend/src/modules/maintenance.ts` — SHA-256: `0a5e503e7c0ad1e87dc9875c95fc212baa0947726a3f980aacca824917457356`
+- `backend/src/modules/maintenance.ts` — SHA-256: `54dd6a21f439bde38721868c92160851859cbfdc749d5ccf7687fcff9cb2b4fc`
+- `backend/src/modules/maintenance.ts` — SHA-256: `61939f61e60c9df02fdc36fc367e162fb748ab81a0992f167bf0082f601fb92b`
+- `backend/src/r2.ts` — SHA-256: `d4239cfb40b282ab734a13c62a49e58317d63ec899c67a07fa0792b6bd1db553`
+- `backend/src/r2.ts` — SHA-256: `e46afd2d4b61a75a0bdf7169361b5b8c52b465b58bb43273895f18d9fd358d81`
+- `backend/src/r2.ts` — SHA-256: `d93873db2a5168f54d3232c021c0162c8f678b7eedf903940fc4383e46f2fcfd`
+- `backend/src/r2.ts` — SHA-256: `4d1d0116912995f41beee945bb4b76a66be770cdaef19959567a9eef7695f449`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `b6fbdc73014835eef8c08504b0b2b9f70f72077fc84f3d13672289396b2b9896`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `67aa9efc5be02893ce54ff243c842878fb69dc99a4d420d6830a8e4a7798fce5`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `98aa8777505462c556f88d057adef5adad50eb2ec8992655f8ee959cca34b03b`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `c280b3d2c301248e0e0997a0af3457490ecdababe7604faf3819685864d645a3`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `2cd062a8981025cadd28085b95386b499cacaf48e48b6331b8c00e4e47e4bd26`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `b4cd61792af6ac07fc2ad07416d1050f7667d2339c16f25c8a6de2aa63c89fe2`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `3e7b75f50cfbad3733e0aa42e3c04c4a073e2322b924368ba5d7784267ac46e7`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `41ec042764b40014d2ce13136b0a0785b7ebfd9a14df12ec96127d2cdd7ce62b`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `e57a5d9e77f705a66780ae6174f851d33a423210f180800f1af9a8afde8feea4`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `c4ec3899908c5a2ce5dd72733f2e530743c51fa6f2c9d535713f6539cb7766a8`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `e3de9e74dc45ca7aeede518dcfa7378e7406833fa7c79d6d84d71f0f98dc3508`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `abbcb2845edeb49bef1b1c83a5a8ec96058934a7aa1aa6f63062b565e90560dc`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `53af94d64a50c3f78b895c32a8ca95699d0d1fa58a4a90eb1e425989d6a85dab`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `c3a3882eacda80503e7aa2181e45924cf3eb8f716c685e662c41bbcea001acda`
+- `backend/src/services/pdfJobsWorker.ts` — SHA-256: `58b8011204a71cf59fbf02322d65519e2f8ca7593bc5475785d92f4b127e17c4`
+- `docs/feature-regression-registry.md` — SHA-256: `ce9f9cd1daa63cccd33f72b80ad62289c7c1dfa242e4ff664f96af843b1541e0`
+- `frontend/package.json` — SHA-256: `3abd0f7b2e9af399d239905cb1e654e7e0b97c557058875018e726b741a50855`
+- `frontend/scripts/maintenance-record-photos-browser-qa.cjs` — SHA-256: `46549f12e2f89204146ec329daffa14183d596a29119c0c73ab3f6bacca8f554`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `aa82d940a114a3b50d56f4295562947a46a8d9d97c978ed81c88f6f8cdc89964`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `4a417ad1d018d7246943440c7b737a91606eca846836ac3064752d72faab3a2f`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `ee576f3ed7400e8d73977acd9bb71bb82131377732a5971c14c7a167def5dd55`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `4ee6b7afed949673076197b751fb021cd935aeb22f5e5ee1fba41e11e26b54ad`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `041a25a55f50517c5883c61ac7b7c3a43cf921cf86eadaaf4bc13019be037fe9`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `3814e7213471619f12443b47138aad3fc05ad817de1e339ffbc5fe090a913c0c`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `a3a70b22a705968b3774f80041bebea67689945f91af3d6ccd0ca6a8076f66e6`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `c8e7865693839495f42b391fe19a3a1f7e20d0b60a412f16f26cf7ced0c97551`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `00f8fa32c30d9291cf0baff763f353df8056dcf1923b54a19e82217e3bef8053`
+- `frontend/src/app/task-center/propertyFollowupDetail.ts` — SHA-256: `39f0fde1f2b275379853f51ec5f5ad12b83ef2fff58d4fb32fc3aa27264beb1f`
+- `frontend/src/components/MaintenanceFeedbackImage.tsx` — SHA-256: `ba0b2bf66e61b32f5d462974a7914a3e0cefa60a53ded6432418bcc525bb5a1b`
+- `frontend/src/components/MaintenanceFeedbackImage.tsx` — SHA-256: `deb9bb6ddd711904d657f6f70a4d93f38627db839e303fd9842ff576eb5a1005`
+- `frontend/src/components/MaintenanceFeedbackImage.tsx` — SHA-256: `a6857c92ae2d9f8c1b5e574b773a49d21fae4e2bfadae6b81bf9efd25f0b209a`
+- `frontend/src/components/MaintenanceFeedbackImage.tsx` — SHA-256: `d7f176c3acad6799ed2f0c22593a13f74ca0e0ead29b9e8fc1bb5b5990be8b93`
+- `frontend/src/lib/maintenanceFeedbackMedia.test.ts` — SHA-256: `cb9eade99e72820a7c9b723bf71a7a0a697e4ac5df27efb1d0be9fa26d687a09`
+- `frontend/src/lib/maintenanceFeedbackMedia.test.ts` — SHA-256: `d0787c5cf08993ea8ed3ecd014fb43fa73f1c323d2a1b09dc407309e31e7d46c`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `0a6eb4916cd13de38b149f4995b46f7f5473a7b4a0ae636ba3b0de757d1792a9`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `815c99eae8043eee770974e6028be896ab0b5c58260f383145b460dfc475a2aa`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `2964874f35c14ccc44aed1a399b17880bf9d343a23d71e29f853063d90327d15`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `28ac09dd46ae004dc34dc64461dc624a26592f892888f777ac02c12798a48d11`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `a5470f2700916b9b655cf6e6764aea4d40ae2e0acdf2c13a7dc0162e4e1f3f0f`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `8bb17f38474d5620980763dcaa266fb20e4013b6091e44fe029ef8d49118f8fd`
+- `frontend/src/lib/maintenanceFeedbackMedia.ts` — SHA-256: `30d39a6dbf19b866ba45f9b53d932aec85368177a4e6991d4060edf8719828b7`
+
+### Release Attempts
+
+#### RA-20261130-MZ132-133-ROOT-COMMIT
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261129-003`, `CRL-20261130-001`
+- Selected CRL identities: `root/CRL-20261129-003`, `root/CRL-20261130-001`
+- Intended action: `commit`
+- Branch: `codex/mz132-133-repair-followup`
+- Base: `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; fetched at `2026-11-30T01:07:55Z`.
+- Candidate patch SHA-256: `1b2f28ad18254e0ce99386566fbd0c4bf1d862842c6d7dea27ecf1d4af47b51e`
+- Commit SHA: `not committed`
+- Dependencies: none outside the selected pair; the Task Center maintenance photos use the strict media context of the paired backend.
+- Required validation: `PASS`; evidence: root check:ci; exact targeted privacy and worker regressions; combined actual Chromium for both web entries, true PDF inspection, cross-record denial before object reads, and real native PostgreSQL 16 queue compatibility, including retries.
+- Shared-hunk review: `PASS`; evidence: exact staged scope, two QA script keys, FR entries and the scoped maintenance-proxy call in the selected pair. No inherited unselected hunk or generated dist files.
+- Generated-file review: `not applicable`; evidence: build outputs explicitly excluded.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested fix MZ-132 first, then commit MZ-132 and MZ-133 together. Does not authorize push of an exact SHA.
+- Independent review: `GO`; evidence: independent read-only reviewer verified exact fingerprint and scope of 37 files; no P0/P1. Existing P2 metadata caveat is recorded below; sealed images are not exposed.
+- Action conclusion: `GO`; blockers: none for this local commit, no deployment authorization.
+
+#### RA-20261130-MZ132-133-ROOT-PUSH
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261129-003`, `CRL-20261130-001`
+- Selected CRL identities: `root/CRL-20261129-003`, `root/CRL-20261130-001`
+- Intended action: `push`
+- Branch: `codex/mz132-133-repair-followup`
+- Base: `origin/Dev@3430f8dbcf611728612eef1f212d46180f29e116`; fetched at `2026-11-30T01:50:20Z`.
+- Candidate patch SHA-256: `1b2f28ad18254e0ce99386566fbd0c4bf1d862842c6d7dea27ecf1d4af47b51e`
+- Commit SHA: `6e47171b9b63494f0e3f4e91224dcfac42de9ec1`
+- Dependencies: none
+- In-scope dependency: the Task Center maintenance-photo view uses the strict media context included in the paired backend change.
+- Required validation: `PASS`; full root CI, actual Chromium for both web flows, PDF output inspection, cross-record denial before object reads, and isolated native PostgreSQL old and new worker claim and retry checks. Hosted Dev acceptance is not run.
+- Shared-hunk review: `PASS`; 161 scoped non-ledger hunks, 37 selected paths including ledger, unchanged by this receipt.
+- Generated-file review: `PASS`; no generated files, credentials, or dependency version changes.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner explicitly approved this repository, exact content commit and temporary branch, a PR targeting Dev, and its automatic Vercel preview. No merge, production deployment, OTA, or production database write.
+- Independent review: `GO`; independent read-only exact-range push review verified the content and ledger-only receipt. Existing finance metadata P2 is a rollout acceptance item; no new P0/P1 for the approved branch and PR.
+- Action conclusion: `GO`; blockers: none. Subject to final exact-range gate and remote preflight; only the authorized branch and PR. No hosted backend rollout, production re-export, or settings change.
+- Hosted acceptance: verify effective Dev PDF retry recovery across a process restart without enabling periodic polling; verify API/worker shared secret and storage compatibility without exposing credentials. Production write and host rollout require separate authorization.
+
+### Risks / Release Notes
+
+- Hosted verification not run. Before actual release, confirm the API/worker agree on the existing strong secret and namespace without exposing them; validate 3102 under approved scope. Legacy queued jobs are not reused, migrated, or picked by v6 workers. Old APIs cannot select v6 jobs, and old workers cannot claim them even after retry; rollback leaves those rows inert. Completed legacy outputs remain readable through the upgraded maintenance API.
+- P2 noted for this local commit: the pre-existing finance merge status endpoint could show metadata if a privileged finance reader independently knows an opaque new job ID. It cannot obtain a clear PDF. Review this endpoint before any hosted rollout under a strict requester-only metadata policy.
+
+
 ## CRL-20261126-003 — MZ-124 固定账单检查的 GitHub runner 版本
 
 - **Repository:** `root`

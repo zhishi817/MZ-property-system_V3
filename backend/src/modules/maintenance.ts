@@ -12,7 +12,9 @@ import { resizeUploadImage } from '../lib/uploadImageResize'
 import { ensurePdfJobsSchema } from '../services/pdfJobsSchema'
 import { schedulePdfJobsKick } from '../services/pdfJobsWorker'
 import { generateWorkRecordPdf } from '../lib/workRecordPdf'
-import { WORK_RECORD_PDF_TEMPLATE_VERSION } from '../lib/workRecordPdfTemplate'
+import { MAINTENANCE_RECORD_PDF_VERSION } from '../lib/maintenanceRecordPdfPhotos'
+import { MAINTENANCE_PDF_ARTIFACT_FORMAT, maintenancePdfArtifactCacheVersion, openMaintenancePdfArtifact } from '../lib/maintenanceRecordPdfArtifact'
+import { LEGACY_MAINTENANCE_PDF_KIND, MAINTENANCE_PDF_ALLOWED_PERMISSIONS, PRIVATE_MAINTENANCE_PDF_KIND } from '../lib/maintenanceRecordPdfQueue'
 import { assertMaintenanceWorkflowSchemaReady, MaintenanceWorkflowSchemaNotReady } from '../lib/maintenanceWorkflowSchema'
 import {
   assertMaintenanceRuntimeSchemaReady,
@@ -328,7 +330,7 @@ router.post('/share-link/:id', requireAnyPerm(['property_maintenance.view','prop
   }
 })
 
-router.post('/pdf/:id', requireAnyPerm(['property_maintenance.view','property_maintenance.write','rbac.manage']), pdfLimiter, async (req, res) => {
+router.post('/pdf/:id', requireAnyPerm(MAINTENANCE_PDF_ALLOWED_PERMISSIONS), pdfLimiter, async (req, res) => {
   const { id } = req.params as any
   const rid = String(id || '').trim()
   if (!rid) return res.status(400).json({ message: 'missing id' })
@@ -337,38 +339,38 @@ router.post('/pdf/:id', requireAnyPerm(['property_maintenance.view','property_ma
     const showChinese = showChineseRaw === '1' || showChineseRaw === 'true' || showChineseRaw === 'yes'
     if (!hasPg || !pgPool) return res.status(500).json({ message: 'no database configured' })
     await assertMaintenanceRouteSchemaReady()
-    const apiBase = (() => {
-      const host = String((req.headers['x-forwarded-host'] as any) || req.headers.host || '').split(',')[0].trim()
-      const proto = String((req.headers['x-forwarded-proto'] as any) || req.protocol || 'https').split(',')[0].trim()
-      return host ? `${proto}://${host}` : ''
-    })()
-    const built = await generateWorkRecordPdf({ recordId: rid, kind: 'maintenance', showChinese, apiBase, photosMode: 'full' })
+    const built = await generateWorkRecordPdf({ recordId: rid, kind: 'maintenance', showChinese, photosMode: 'full', mediaViewer: (req as any).user })
 
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', `attachment; filename="${built.filename}"`)
     res.setHeader('Cache-Control', 'no-store, max-age=0')
     res.setHeader('Pragma', 'no-cache')
-    res.setHeader('X-WorkRecordPdfTemplate', WORK_RECORD_PDF_TEMPLATE_VERSION)
+    res.setHeader('X-WorkRecordPdfTemplate', MAINTENANCE_RECORD_PDF_VERSION)
     res.setHeader('X-WorkRecordPdfChinese', showChinese ? '1' : '0')
-    if (built.notLoaded > 0) res.setHeader('X-WorkRecordPdfWarnings', `images_not_loaded=${built.notLoaded}`)
     return res.status(200).send(built.pdf)
   } catch (e: any) {
     if (sendMaintenanceRuntimeSchemaNotReady(res, e)) return
     const msg = String(e?.message || 'generate pdf failed')
     if (msg === 'not found') return res.status(404).json({ message: 'not found' })
-    if (msg === 'no photos to render') return res.status(422).json({ message: 'no photos to render' })
+    if (e?.code === 'NO_PHOTOS_TO_RENDER' || e?.code === 'PHOTO_LOAD_INCOMPLETE') {
+      return res.status(422).json({ code: e.code, message: msg })
+    }
+    if (e?.code === 'MAINTENANCE_PHOTO_READ_TEMPORARY') return res.status(503).json({ code: e.code, message: msg })
     if (/timeout/i.test(msg)) return res.status(504).json({ message: 'pdf_generation_timeout' })
     return res.status(500).json({ message: msg || 'generate pdf failed' })
   }
 })
 
-router.post('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','property_maintenance.write','rbac.manage']), async (req, res) => {
+router.post('/pdf-jobs/:id', requireAnyPerm(MAINTENANCE_PDF_ALLOWED_PERMISSIONS), async (req, res) => {
   try {
     const rid = String(req.params?.id || '').trim()
+    const requester = String((req as any).user?.sub || '').trim()
+    if (!requester) return res.status(401).json({ message: 'unauthorized' })
     const body = req.body || {}
     const showChinese = !(body.showChinese === false || body.showChinese === '0' || body.showChinese === 0)
     const qualityMode = String(body.quality_mode || '').trim()
-    const templateVersion = String(body.template_version || '').trim() || WORK_RECORD_PDF_TEMPLATE_VERSION
+    // Server-owned so an older UI cannot reuse a queued or partial legacy export.
+    const templateVersion = maintenancePdfArtifactCacheVersion(MAINTENANCE_RECORD_PDF_VERSION)
     const forceNew = body.forceNew === true || body.forceNew === 1 || body.forceNew === '1'
     if (!rid) return res.status(400).json({ message: 'missing id' })
     if (!hasPg || !pgPool) return res.status(500).json({ message: 'no database configured' })
@@ -376,13 +378,14 @@ router.post('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','proper
     if (!String(process.env.FRONTEND_BASE_URL || '').trim()) return res.status(500).json({ message: 'missing FRONTEND_BASE_URL' })
     if (!hasR2) return res.status(500).json({ message: 'R2 not configured' })
     await ensurePdfJobsSchema()
-    const rowCheck = await pgPool.query('SELECT id FROM property_maintenance WHERE id=$1 LIMIT 1', [rid])
+    const rowCheck = await pgPool.query('SELECT id FROM property_maintenance WHERE id=$1 AND deleted_at IS NULL LIMIT 1', [rid])
     if (!rowCheck.rowCount) return res.status(404).json({ message: 'not found' })
     if (!forceNew) {
       const r0 = await pgPool.query(
         `SELECT id, status
          FROM pdf_jobs
-         WHERE kind='maintenance_record_pdf'
+         WHERE kind=$4
+           AND params->>'requested_by' = $5
            AND status IN ('queued', 'running', 'success')
            AND (status <> 'running' OR lease_expires_at IS NULL OR lease_expires_at > now())
            AND COALESCE(params->>'record_id', params->>'id') = $1
@@ -390,7 +393,7 @@ router.post('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','proper
            AND COALESCE(params->>'template_version', '') = $3
          ORDER BY created_at DESC
          LIMIT 1`,
-        [rid, showChinese ? 'true' : 'false', templateVersion]
+        [rid, showChinese ? 'true' : 'false', templateVersion, PRIVATE_MAINTENANCE_PDF_KIND, requester]
       )
       const existing = r0.rows?.[0] || null
       if (existing?.id) {
@@ -401,32 +404,39 @@ router.post('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','proper
     const id = uuidv4()
     const params = {
       record_id: rid,
+      requested_by: requester,
       showChinese,
       quality_mode: qualityMode || null,
       template_version: templateVersion,
     }
     await pgPool.query(
       `INSERT INTO pdf_jobs(id, kind, status, progress, stage, detail, params, result_files, attempts, max_attempts, next_retry_at, created_at, updated_at)
-       VALUES($1,'maintenance_record_pdf','queued',0,'queued',NULL,$2::jsonb,'[]'::jsonb,0,3,now(),now(),now())`,
-      [id, JSON.stringify(params)]
+       VALUES($1,$3,'queued',0,'queued',NULL,$2::jsonb,'[]'::jsonb,0,3,'infinity'::timestamptz,now(),now())`,
+      [id, JSON.stringify(params), PRIVATE_MAINTENANCE_PDF_KIND]
     )
     schedulePdfJobsKick(2)
     return res.json({ job_id: id, status: 'queued', reused: false })
   } catch (e: any) {
     if (sendMaintenanceRuntimeSchemaNotReady(res, e)) return
     const code = String(e?.code || '')
+    if (code === 'MAINTENANCE_PDF_STORAGE_NOT_CONFIGURED') return res.status(503).json({ code, message: e.message })
     if (code === 'PDF_JOBS_SCHEMA_MISSING') return res.status(500).json({ message: 'pdf_jobs table missing (apply migration)' })
     return res.status(500).json({ message: e?.message || 'create job failed' })
   }
 })
 
-router.get('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','property_maintenance.write','rbac.manage']), async (req, res) => {
+router.get('/pdf-jobs/:id', requireAnyPerm(MAINTENANCE_PDF_ALLOWED_PERMISSIONS), async (req, res) => {
   try {
     const id = String(req.params?.id || '').trim()
     if (!id) return res.status(400).json({ message: 'missing id' })
     if (!hasPg || !pgPool) return res.status(500).json({ message: 'no database configured' })
     await ensurePdfJobsSchema()
-    const r = await pgPool.query(`SELECT * FROM pdf_jobs WHERE id=$1 AND kind='maintenance_record_pdf' LIMIT 1`, [id])
+    const requester = String((req as any).user?.sub || '').trim()
+    const r = await pgPool.query(
+      `SELECT * FROM pdf_jobs WHERE id=$1
+       AND (kind=$2 OR (kind=$3 AND params->>'requested_by'=$4)) LIMIT 1`,
+      [id, LEGACY_MAINTENANCE_PDF_KIND, PRIVATE_MAINTENANCE_PDF_KIND, requester],
+    )
     const row = r.rows?.[0] || null
     if (!row) return res.status(404).json({ message: 'not_found' })
     return res.json({
@@ -439,7 +449,7 @@ router.get('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','propert
       attempts: Number(row.attempts || 0),
       created_at: row.created_at,
       updated_at: row.updated_at,
-      next_retry_at: row.next_retry_at || null,
+      next_retry_at: row.kind === PRIVATE_MAINTENANCE_PDF_KIND ? row.params?.maintenance_due_at || null : row.next_retry_at || null,
       lease_expires_at: row.lease_expires_at || null,
       result_files: row.result_files || [],
       last_error_code: row.last_error_code || null,
@@ -450,30 +460,59 @@ router.get('/pdf-jobs/:id', requireAnyPerm(['property_maintenance.view','propert
   }
 })
 
-router.get('/pdf-jobs/:id/download', requireAnyPerm(['property_maintenance.view','property_maintenance.write','rbac.manage']), async (req, res) => {
+router.get('/pdf-jobs/:id/download', requireAnyPerm(MAINTENANCE_PDF_ALLOWED_PERMISSIONS), async (req, res) => {
   try {
     const id = String(req.params?.id || '').trim()
     if (!id) return res.status(400).json({ message: 'missing id' })
     if (!hasPg || !pgPool) return res.status(500).json({ message: 'no database configured' })
     if (!hasR2) return res.status(500).json({ message: 'R2 not configured' })
     await ensurePdfJobsSchema()
-    const r = await pgPool.query(`SELECT id, status, stage, result_files FROM pdf_jobs WHERE id=$1 AND kind='maintenance_record_pdf' LIMIT 1`, [id])
+    const requester = String((req as any).user?.sub || '').trim()
+    const r = await pgPool.query(
+      `SELECT id, status, stage, result_files, kind FROM pdf_jobs
+       WHERE id=$1 AND (kind=$2 OR (kind=$3 AND params->>'requested_by'=$4
+         AND EXISTS(SELECT 1 FROM property_maintenance m WHERE m.id::text=pdf_jobs.params->>'record_id' AND m.deleted_at IS NULL)))
+       LIMIT 1`,
+      [id, LEGACY_MAINTENANCE_PDF_KIND, PRIVATE_MAINTENANCE_PDF_KIND, requester],
+    )
     const row = r.rows?.[0] || null
     if (!row) return res.status(404).json({ message: 'not_found' })
+    if (row.kind === PRIVATE_MAINTENANCE_PDF_KIND) {
+      const source = await pgPool.query(
+        `SELECT m.property_id, m.source_task_id FROM property_maintenance m
+          JOIN pdf_jobs job ON m.id::text=job.params->>'record_id'
+         WHERE job.id=$1 AND m.deleted_at IS NULL LIMIT 1`, [id],
+      )
+      const record = source.rows?.[0]
+      const { canViewMzappPropertyFeedback } = await import('./mzapp')
+      if (!record || !await canViewMzappPropertyFeedback((req as any).user, record, requester)) {
+        return res.status(404).json({ message: 'not_found' })
+      }
+    }
     if (String(row.status || '') !== 'success' || String(row.stage || '') !== 'done') {
       return res.status(409).json({ message: 'job_not_done', status: row.status || null, stage: row.stage || null })
     }
     const files = Array.isArray(row?.result_files) ? row.result_files : []
     const file = files.find((x: any) => String(x?.kind || '') === 'work_record_pdf') || files[0]
     const key = String(file?.path || '').trim()
-    if (!key) return res.status(404).json({ message: 'file_not_found' })
+    const sealed = file?.storage_format === MAINTENANCE_PDF_ARTIFACT_FORMAT
+    if (!key || (row.kind === PRIVATE_MAINTENANCE_PDF_KIND && (!sealed || key !== `pdf-jobs/work-records/maintenance/${id}.bin`))) {
+      return res.status(404).json({ message: 'file_not_found' })
+    }
     const obj = await r2GetObjectByKey(key)
     if (!obj || !obj.body?.length) return res.status(404).json({ message: 'file_not_found' })
     const filename = String(file?.name || `${id}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_')
-    res.setHeader('Content-Type', obj.contentType || 'application/octet-stream')
+    if (!sealed && key.endsWith('.bin')) return res.status(404).json({ message: 'file_not_found' })
+    let body = obj.body
+    if (sealed) {
+      try { body = openMaintenancePdfArtifact(obj.body, id) } catch {
+        return res.status(409).json({ message: '该维修 PDF 已无法读取，请重新导出。' })
+      }
+    }
+    res.setHeader('Content-Type', sealed ? 'application/pdf' : obj.contentType || 'application/octet-stream')
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.setHeader('Cache-Control', 'private, max-age=0, no-cache')
-    return res.status(200).send(obj.body)
+    return res.status(200).send(body)
   } catch (e: any) {
     return res.status(500).json({ message: e?.message || 'download failed' })
   }

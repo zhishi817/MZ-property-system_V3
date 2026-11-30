@@ -159,11 +159,11 @@ async function main() {
     ]
     memoryDb.cleaningOfflineTasks = []
     memoryDb.propertyMaintenance = [
-      { id: 'maintenance-active', property_id: 'maintenance-property', status: 'pending', work_no: 'M-ACTIVE', details: '待安排维修' },
+      { id: 'maintenance-active', property_id: 'maintenance-property', status: 'pending', work_no: 'M-ACTIVE', area: '卧室', details: '[{"content":"窗帘拉绳卡住"}]', photo_urls: ['cleaning/media/repair-synthetic.jpg'] },
       { id: 'maintenance-review', property_id: 'hidden-property', status: 'awaiting_review', work_no: 'M-REVIEW' },
     ]
     memoryDb.propertyDeepCleaning = [
-      { id: 'deep-active', property_id: 'deep-property', status: 'pending', work_no: 'D-ACTIVE', project_desc: '待安排深清' },
+      { id: 'deep-active', property_id: 'deep-property', status: 'pending', work_no: 'D-ACTIVE', project_desc: '浴室；浴室', details: '旧表单文本', project_items: [{ name: '浴室', area: '浴室', detail: '淋浴玻璃水垢', before_photos: ['deep-cleaning/first-synthetic.jpg'] }], photo_urls: ['deep-cleaning/first-synthetic.jpg'], attachment_urls: ['deep-cleaning/older-synthetic.jpg', 'deep-cleaning/manual.pdf'] },
       { id: 'deep-stale', property_id: 'deep-stale-property', status: 'pending', work_no: 'D-380909', project_desc: '按新退房日重新投影' },
       { id: 'deep-completed', property_id: 'hidden-property', status: 'completed', work_no: 'D-DONE' },
       { id: 'deep-review', property_id: 'hidden-property', status: 'pending', review_status: 'pending_review', work_no: 'D-REVIEW' },
@@ -171,11 +171,12 @@ async function main() {
       { id: 'deep-deleted-wsp3710b-2', property_id: 'hidden-property', status: 'pending', deleted_at: '2026-10-11T00:00:00Z', work_no: 'WSP3710B-DELETED-2' },
     ]
     memoryDb.propertyDailyNecessities = [
-      { id: 'daily-active', property_id: 'daily-property', status: 'need_replace', item_name: '补纸巾', quantity: 2 },
+      { id: 'daily-active', property_id: 'daily-property', status: 'need_replace', item_name: '纸巾', quantity: 2, before_photo_urls: ['inventory/synthetic-before.jpg'], after_photo_urls: ['inventory/synthetic-after.jpg'] },
       { id: 'daily-closed', property_id: 'hidden-property', status: 'replaced', item_name: '已补齐' },
     ]
 
-    const day = await buildTaskCenterDay('2026-10-10', false, true, false, true)
+    const allFollowupScopes = new Set(['property_maintenance', 'property_deep_cleaning', 'property_daily_necessities'])
+    const day = await buildTaskCenterDay('2026-10-10', false, true, false, true, false, true, allFollowupScopes)
     const boardTasks = day.rows.flatMap((row: any) => row.subrows.flatMap((subrow: any) => subrow.tasks))
     const turnoverTasks = boardTasks.filter((task: any) => task.property_id === 'turnover-property')
 
@@ -247,6 +248,15 @@ async function main() {
     const maintenanceCandidate = day.property_followups.find((task: any) => task.task_id === 'property_maintenance:maintenance-active')
     assert.equal(maintenanceCandidate?.scheduled_date, '2026-10-10')
     assert.equal(maintenanceCandidate?.status, 'todo', 'stale work status cannot override the maintenance source workflow')
+    assert.deepEqual(deepCandidate?.followup_preview, { area: '浴室', summary: '淋浴玻璃水垢', photo_count: 2 })
+    assert.deepEqual(maintenanceCandidate?.followup_preview, { area: '卧室', summary: '窗帘拉绳卡住', photo_count: 1 })
+    assert.deepEqual(day.property_followups.find(task => task.source_type === 'property_daily_necessities')?.followup_preview, {
+      area: null, summary: '纸巾 × 2', photo_count: 2,
+    })
+    assert.doesNotMatch(JSON.stringify(day.property_followups), /synthetic[.]jpg|followup_preview_fields|__preview/)
+    const limitedDay = await buildTaskCenterDay('2026-10-10', false, true, false, true, false, true, new Set(['property_daily_necessities']))
+    assert.equal(limitedDay.property_followups.length, day.property_followups.length, 'view scope does not change existing assignment visibility')
+    assert.ok(limitedDay.property_followups.every(task => Boolean(task.followup_preview) === (task.source_type === 'property_daily_necessities')))
     const staleDeepCandidate = day.property_followups.find((task: any) => task.task_id === 'property_deep_cleaning:deep-stale')
     assert.equal(staleDeepCandidate?.scheduled_date, '2026-10-10', 'selected-day checkout replaces an unassigned stale work date')
     assert.equal(staleDeepCandidate?.status, 'todo', 'stale assigned work status cannot survive without an authoritative assignee')
