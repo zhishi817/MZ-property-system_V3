@@ -110,16 +110,23 @@ const workTaskReadiness = mzapp.slice(
 assert.match(workTaskReadiness, /assertMaintenanceWorkflowSchemaReady\(pgPool\)/)
 assert.match(workTaskReadiness, /assertMaintenanceRuntimeSchemaReady\(\)/, 'MZapp work-task read and reorder paths must fail closed when the maintenance migration marker is absent')
 assert.doesNotMatch(workTaskReadiness, /\b(?:CREATE|ALTER)\s+(?:TABLE|INDEX)/i)
-const workTasksRoute = mzapp.slice(
-  mzapp.indexOf("router.get('/work-tasks'"),
-  mzapp.indexOf("const dailyNecessitiesStatusSchema"),
+const workTaskProjection = mzapp.slice(
+  mzapp.indexOf('async function projectWorkTasks('),
+  mzapp.indexOf("router.get('/work-tasks',"),
 )
+const workTaskReadRoutes = mzapp.slice(
+  mzapp.indexOf("router.get('/work-tasks',"),
+  mzapp.indexOf('const guestReadyNotificationMutationSchema'),
+)
+assert.match(workTaskProjection, /await assertWorkTasksSchemaReady\(\)/)
+assert.match(workTaskReadRoutes, /router\.get\('\/work-tasks', requireR5TaskRuntimeSchema, \(req, res\) => projectWorkTasks\(req, res\)\)/)
+assert.match(workTaskReadRoutes, /router\.get\('\/work-tasks\/detail\/:id',[\s\S]*return projectWorkTasks\(req, res, id\)/)
 const workTaskReorderRoute = mzapp.slice(
   mzapp.indexOf("router.post('/work-tasks/reorder'"),
   mzapp.indexOf("router.post('/work-tasks/mixed-reorder'"),
 )
 assert.match(mzapp, /function sendMaintenanceRuntimeSchemaNotReady\(res: any, error: unknown\)[\s\S]*status\(503\)\.json\(\{ code: 'maintenance_runtime_schema_not_ready' \}\)/)
-assert.match(workTasksRoute, /sendMaintenanceRuntimeSchemaNotReady\(res, e\)/, 'work-task reads must preserve the marker-not-ready 503 instead of converting it to 500')
+assert.match(workTaskProjection, /sendMaintenanceRuntimeSchemaNotReady\(res, e\)/, 'work-task reads must preserve the marker-not-ready 503 instead of converting it to 500')
 assert.match(workTaskReorderRoute, /sendMaintenanceRuntimeSchemaNotReady\(res, e\)/, 'work-task reordering must preserve the marker-not-ready 503 instead of converting it to 500')
 const workTaskRoutes = mzapp.slice(
   mzapp.indexOf("router.post('/work-tasks/:id/mark'"),

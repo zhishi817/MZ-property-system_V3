@@ -487,7 +487,7 @@ const taskCenter = fs.readFileSync(path.join(backendRoot, 'src/modules/task_cent
 const taskCenterPage = fs.readFileSync(path.join(backendRoot, '../frontend/src/app/task-center/page.tsx'), 'utf8')
 const maintenanceRecordsPage = fs.readFileSync(path.join(backendRoot, '../frontend/src/app/maintenance/records/page.tsx'), 'utf8')
 const deepCleaningRecordsPage = fs.readFileSync(path.join(backendRoot, '../frontend/src/app/deep-cleaning/records/page.tsx'), 'utf8')
-const genericManagerHistoryStart = mzapp.lastIndexOf('if (managerCanSeeAllTaskPool) {', mzapp.indexOf("markWorkTasksStep('work_pool')"))
+const genericManagerHistoryStart = mzapp.lastIndexOf('if (!exactId && managerCanSeeAllTaskPool) {', mzapp.indexOf("markWorkTasksStep('work_pool')"))
 const genericManagerHistoryEnd = mzapp.indexOf("markWorkTasksStep('work_pool')", genericManagerHistoryStart)
 const genericManagerHistory = mzapp.slice(genericManagerHistoryStart, genericManagerHistoryEnd)
 const markRouteStart = mzapp.indexOf("router.post('/work-tasks/:id/mark'")
@@ -592,7 +592,12 @@ assert.match(mzapp, /const responseTask = isWorkRecord[\s\S]*?guest_special_requ
 assert.match(mzapp, /const taskWithParticipants = isProjectedWorkRecord[\s\S]*?taskWithGuestState[\s\S]*?attachWorkTaskParticipants/, 'work records must not inherit live participant grants while allowed read-only guest state remains capability-gated')
 assert.match(maintenance, /row\?\.cancelled_at/, 'a cancellation response must timestamp its read-only work record')
 assert.match(maintenance, /recordState === 'cancelled'[\s\S]*?completion_reason/, 'a cancellation response must retain its reason')
-assert.match(maintenance, /await emitWorkTaskEvent\(\{[\s\S]*?maintenance_action: action[\s\S]*?\}, client\)[\s\S]*?await client\.query\('COMMIT'\)/, 'maintenance transitions and cross-device list invalidation must commit atomically')
+const maintenanceProjection = maintenance.slice(
+  maintenance.indexOf('async function emitMaintenanceWorkflowProjection('),
+  maintenance.indexOf('export async function completeLockedMaintenanceForVisit('),
+)
+assert.match(maintenanceProjection, /emit: typeof emitWorkTaskEvent = emitWorkTaskEvent[\s\S]*?await emit\(\{[\s\S]*?maintenance_action: action[\s\S]*?\}, client\)/, 'maintenance list invalidation must write the action using the caller transaction')
+assert.match(maintenance, /await emitMaintenanceWorkflowProjection\(client, domain, id, action,[\s\S]*?await client\.query\('COMMIT'\)/, 'standalone maintenance transitions must write list invalidation before the transaction commits')
 assert.match(maintenance, /changedFields: \[[\s\S]*?'work_record_visible'[\s\S]*?'work_record_date'[\s\S]*?'counts_as_active_task'[\s\S]*?patch: \{[\s\S]*?work_record_visible: workRecordVisible/, 'maintenance completion events must patch the record projection immediately instead of briefly removing the task')
 const feedbackAssociationSource = fs.readFileSync(path.join(backendRoot, 'src/lib/propertyFeedbackMediaAssociations.ts'), 'utf8')
 assert.match(feedbackAssociationSource, /FROM work_task_events event[\s\S]*?completion_photo_urls[\s\S]*?photo_urls/, 'historical media authorization must inspect immutable task-event photo references')

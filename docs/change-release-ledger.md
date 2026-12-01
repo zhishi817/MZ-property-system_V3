@@ -1,5 +1,86 @@
 # Change Release Ledger
 
+## CRL-20261201-013 — #466 后端回归测试校正
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-01 05:26 UTC
+- **Board:** MZ-135；关联 MZ-122/123、MZ-127
+- **Request:** 修正 #466 的后端回归阻挡；只本地提交六个测试或测试配置文件及本台账。
+- **Outcome:** CI 按当前实现检查原有的错误处理、权限和事务规则，测试失败时正常退出。
+
+### Implementation
+
+- 将静态检查定位到共享任务读路径、维修投影事务和专用日用品照片授权分支，保留原保护断言。
+- 增加真实 HTTP 路由的隔离用例：迁移标记缺失时列表和单条详情均返回 503 且不运行任务数据查询。
+- 将相关测试改为单次执行并把任务详情用例接入原检查命令。
+
+### Files / Areas
+
+- `backend/package.json` — test assertions or test runner only.
+- `backend/scripts/tests/test_cleaning_media_image.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — test assertions or test runner only.
+- `docs/change-release-ledger.md` — document the exact test-only follow-up.
+
+### Impact / Dependencies
+
+- No runtime, API, data, database migration, dependency installation, App or deployment change.
+- Based on the previously pushed root PR #466 head `5b432ea403dcd414e4d4969e85a7c01ac429b5c7`, related to root/CRL-20261201-007, root/CRL-20261201-008 and root/CRL-20261201-009.
+
+### Validation
+
+- Targeted schema, exact route, daily task visibility and media contracts passed; 63 handover fixture cases passed.
+- Fast regression commands verified in segments, including backend build, web 67 suites / 395 tests and the paired App typecheck. Remote Property Bills browser job has not run on this correction.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/package.json` — SHA-256: `28752cd2ec2828855c9aa339b60e4f42c85d4ab9da02b909dd4c534a68f8eac6`
+- `backend/package.json` — SHA-256: `53bea15e38eb4ef38ebb973161f4e7a3e7ac72ccbf086158b7a71920b926d2ff`
+- `backend/package.json` — SHA-256: `df8473ef3a7fd4192e6d6d434a326796fa7f0859520f7bc082a779f542c93cf8`
+- `backend/scripts/tests/test_cleaning_media_image.ts` — SHA-256: `93f20c6e446db399a1455aa357beafa92a4b7197fe1309cb8f82c7cc597dbd2f`
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — SHA-256: `ba7c243418caf08fda1ed25e03cce1135152cbc98aea829a869a2e5d63e699b8`
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — SHA-256: `c090f535c8a8fa3021c7978201f56a9502d70e62c354611c4c9fd05924f62228`
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` — SHA-256: `c596555898a3b7e9de6fbf1387a7225ac57b6e2aa4aab98bedd4e1a0dfbdffb8`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `58c547bba2cc73d053b02186adf259591a4f68e9904727b0650c5beb43c2497c`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `6ca5dbb47e1c3350f83708b47c61592453bfb31a6e3405eb3ae560aaa323de40`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `cffb877952f5ff9f0b7e01fb834b903643801576eab1a3ebef2bb9f8c552dc5e`
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `129be2df85d4e045327531a1c5962ab0d9714a1ff98470150eff4147437014ec`
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `2b6d6d4df4d51c4049dd929cf8863f4ecbae38b2d99376a6ca3e32e9b9915f9f`
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `64a3a79533e9f25ca86f14fa53dd46bc2198cb3be1fbdaed8d80fadffe787440`
+
+### Release Attempts
+
+#### RA-20261201-211
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-013`
+- Selected CRL identities: `root/CRL-20261201-013`
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T05:26:00Z`.
+- Local continuation parent: `5b432ea403dcd414e4d4969e85a7c01ac429b5c7`.
+- Candidate patch SHA-256: `4ff8a147236950e1122804a479fc78ae1c5e65958cd3d61f13dd35a193c2ba75`; incremental parent-to-candidate patch excluding the ledger, not the entire previously pushed Dev-to-PR range.
+- Commit SHA: not committed.
+- Dependencies: existing PR #466 parent and paired App #84; no App change.
+- Required validation: `PASS` for isolated local commit scope; remote checks remain pending for any new head.
+- Shared-hunk review: `PASS`; only the six verified test and runner paths plus this record.
+- Generated-file review: `PASS`; generated outputs were excluded.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; user approved the six test/configuration files plus this ledger entry, local commit only.
+- Independent review: `GO` for local commit only; independent staged fingerprint matched, six test paths and ledger verified, real-route fixtures passed, no P0/P1. Existing guest-luggage watcher behavior is nonblocking and unchanged.
+- Action conclusion: `GO` for local commit only; the remote browser gate and separate permission to push remain outstanding.
+
+### Risks / Release Notes
+
+- No secrets, customer fixtures, production writes or credentials. Rollback is reverting this test-only change. No push, merge, deployment or OTA is authorized here.
+
+
 ## CRL-20261201-006 — MZ-130 同日换客通知准确对应订单
 
 - **Repository:** `root`

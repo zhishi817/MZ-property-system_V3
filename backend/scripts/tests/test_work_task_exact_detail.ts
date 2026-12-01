@@ -7,12 +7,16 @@ async function main() {
   const { pgPool } = await import('../../src/dbAdapter')
   assert.ok(pgPool)
   const queries: string[] = []
+  let maintenanceMarkerPresent = true
   const sources = ['property_deep_cleaning', 'property_maintenance', 'external_maintenance_orders', 'property_daily_necessities']
   ;(pgPool as any).query = async (statement: unknown, values: any[] = []) => {
     const sql = String(statement || '')
     queries.push(sql)
     assert.doesNotMatch(sql, /(^|\n)\s*(INSERT|UPDATE|DELETE|ALTER|CREATE|DROP)\s/i)
-    if (sql.includes('schema_migrations')) return { rows: [{}], rowCount: 1 }
+    if (sql.includes('schema_migrations')) {
+      if (!maintenanceMarkerPresent && values[0] === '20260903_maintenance_runtime_schema') return { rows: [], rowCount: 0 }
+      return { rows: [{}], rowCount: 1 }
+    }
     if (!sql.includes('WITH work_pool AS')) return { rows: [], rowCount: 0 }
     const id = values.at(-2)
     assert.equal(values[0], null)
@@ -85,6 +89,23 @@ async function main() {
       assert.equal(res.status, 404)
       assert.deepEqual(await res.json(), { code: 'work_task_detail_not_found' })
     }
+    await assert.rejects(async () => {
+      maintenanceMarkerPresent = false
+      await warmupMaintenanceRuntimeSchema()
+    }, /maintenance_runtime_schema_not_ready/)
+    const beforeMissingMarker = queries.length
+    const missingMarkerRequests = [
+      () => get('property_deep_cleaning:fixture'),
+      () => fetch(`http://127.0.0.1:${address.port}/mzapp/work-tasks?date_from=2026-11-30&date_to=2026-11-30`, {
+        headers: { 'X-Fixture-User': 'assigned-user', 'X-Fixture-Role': 'cleaner' },
+      }),
+    ]
+    for (const request of missingMarkerRequests) {
+      const denied = await request()
+      assert.equal(denied.status, 503)
+      assert.deepEqual(await denied.json(), { code: 'maintenance_runtime_schema_not_ready' })
+    }
+    assert.ok(!queries.slice(beforeMissingMarker).some(sql => sql.includes('WITH work_pool AS')), 'task reads must not run the projection query when the migration marker is missing')
     assert.equal(queries.filter(sql => sql.includes('WITH work_pool AS')).length, 10)
     assert.ok(!queries.some(sql => sql.includes('scheduled_match_ids') || sql.includes('WITH execution_evidence')))
     console.log('Single-task HTTP contract passed (four sources, manager + assigned executor, authenticated denial, no wide query)')
