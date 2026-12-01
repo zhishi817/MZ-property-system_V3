@@ -21,6 +21,7 @@ const fixtures = [
     record: { id: 'daily-a', item_name: '枕头', quantity: 1, note: '更换变形枕头', before_photo_urls: ['inventory/pillow-before.jpg'] } },
   { kind: 'daily_necessities', source: 'property_daily_necessities', id: 'daily-empty', room: 'QA2107', area: '', summary: '纸巾 × 2',
     record: { id: 'daily-empty', item_name: '纸巾', quantity: 2 } },
+  { kind: 'daily_necessities', source: 'property_daily_necessities', id: 'daily-missing', room: 'QA1911', area: '', summary: '已删记录', missing: true },
   { kind: 'daily_necessities', source: 'property_daily_necessities', id: 'daily-denied', room: 'QA1910', area: '', summary: '不可查看', denied: true },
 ]
 
@@ -68,6 +69,7 @@ async function main() {
             task_date: date, task_source: 'work', source_id: x.id, source_type: x.source,
             property_id: x.room, property_code: x.room, property_region: 'Melbourne', title: `Melbourne ${x.room}`, detail: x.area,
             management_actions: [{ id: 'assign_executor', enabled: true }],
+            followup_submitted_at: x.id === 'daily-a' ? '2026-11-15T23:11:17.417Z' : null,
             followup_preview: x.denied ? undefined : { area: x.area || null, summary: x.summary, photo_count: x.id === 'repair-a' ? 2 : x.id === 'daily-empty' ? 0 : 1 },
           })),
         })
@@ -84,7 +86,9 @@ async function main() {
           markGlassReturned?.()
           return response
         }
-        return row.denied ? json(route, { message: 'forbidden' }, 403) : json(route, row.record)
+        if (row.denied) return json(route, { message: 'forbidden' }, 403)
+        if (row.missing) return json(route, { code: 'daily_necessity_not_found' }, 404)
+        return json(route, row.record)
       }
       if (api === '/cleaning-app/media/image') {
         assert.equal(request.headers().authorization, `Bearer ${token}`)
@@ -166,18 +170,25 @@ async function main() {
     await page.getByRole('img', { name: '报修照片 1', exact: true }).waitFor()
     await page.getByRole('img', { name: '维修后照片 1', exact: true }).waitFor()
     await close()
+    const pillowCard = detailsButton('枕头 × 1').locator('../../..')
+    await pillowCard.getByText('提交于 2026-11-16 10:11').waitFor()
+    assert.equal(await pillowCard.locator('time').getAttribute('datetime'), '2026-11-15T23:11:17.417Z')
     await detailsButton('枕头 × 1').click()
+    await page.getByRole('dialog').getByText('提交于 2026-11-16 10:11').waitFor()
     await page.getByRole('dialog').getByText(/更换变形枕头/).waitFor()
     await page.getByText('照片暂无法查看', { exact: true }).waitFor()
     await close()
     await detailsButton('纸巾 × 2').click()
     await page.getByText('这条待办没有上传照片。', { exact: true }).waitFor()
     await close()
+    await detailsButton('已删记录').click()
+    await page.getByText('这条待办已不存在，请刷新列表。', { exact: true }).waitFor()
+    await close()
     await detailsButton('暂无详情').click()
     await page.getByText('当前账号没有查看这条记录的权限。', { exact: true }).waitFor()
     assert.deepEqual(attemptedWrites, [])
     assert.deepEqual([...new Set(mediaReads)].sort(), sourceKeys.slice().sort())
-    assert.deepEqual(recordReads, ['deep-a', 'deep-b', 'deep-a', 'deep-b', 'repair-a', 'daily-a', 'daily-empty', 'daily-denied'])
+    assert.deepEqual(recordReads, ['deep-a', 'deep-b', 'deep-a', 'deep-b', 'repair-a', 'daily-a', 'daily-empty', 'daily-missing', 'daily-denied'])
     console.log('Task Center: real browser, three detail types, same-room race, protected photos, empty, 403, and no writes passed')
   } finally { await browser.close() }
 }

@@ -5,7 +5,7 @@ const deleteJSON = vi.hoisted(() => vi.fn())
 
 vi.mock('./api', () => ({ postJSON, deleteJSON }))
 
-import { approveInternalMaintenance, assignInternalMaintenance, correctInternalMaintenanceCompletion, createInternalMaintenanceFeedback, deleteInternalMaintenanceFeedback, internalMaintenanceAssignmentChanged, internalMaintenanceAssignPath, internalMaintenanceCompletionCorrectionOrdinaryChanges, internalMaintenanceFeedbackCreatePath, internalMaintenanceFeedbackDeletePath, internalMaintenanceHasNewCompletionPhoto, internalMaintenanceReviewPath, internalMaintenanceWorkflowPath, manageInternalMaintenanceWorkflow, shouldAutoApproveInternalMaintenanceSettlement, shouldUpdateInternalMaintenanceRecordViaCrud } from './maintenanceWorkflowActions'
+import { approveInternalMaintenance, assignInternalMaintenance, correctInternalMaintenanceCompletion, createInternalMaintenanceFeedback, deleteInternalMaintenanceFeedback, internalMaintenanceAssignmentChanged, internalMaintenanceCompletionPlan, internalMaintenanceAssignPath, internalMaintenanceCompletionCorrectionOrdinaryChanges, internalMaintenanceFeedbackCreatePath, internalMaintenanceFeedbackDeletePath, internalMaintenanceHasNewCompletionPhoto, internalMaintenanceReviewPath, internalMaintenanceWorkflowPath, manageInternalMaintenanceWorkflow, shouldAutoApproveInternalMaintenanceSettlement, shouldUpdateInternalMaintenanceRecordViaCrud } from './maintenanceWorkflowActions'
 
 describe('internal maintenance workflow assignment', () => {
   beforeEach(() => {
@@ -273,5 +273,20 @@ describe('internal maintenance workflow assignment', () => {
 
     expect(internalMaintenanceFeedbackDeletePath('record/1')).toBe('/mzapp/property-feedbacks/maintenance/record%2F1')
     expect(deleteJSON).toHaveBeenCalledWith('/mzapp/property-feedbacks/maintenance/record%2F1', { timeoutMs: 30_000 })
+  })
+})
+
+
+describe('completion repairer shared by drawer and submission', () => {
+  const automatic = { canManageWorkflow: true, currentStatus: 'in_progress', targetStatus: 'in_progress', photoCount: 1, hasNewPhoto: true }
+  it('requires the actual repairer even when the new completion photo implicitly requests review', () => {
+    expect(internalMaintenanceCompletionPlan(automatic)).toEqual({ targetStatus: 'pending_review', completing: true, actualAssigneeId: '' })
+    expect(internalMaintenanceCompletionPlan({ ...automatic, currentAssigneeId: ' old ', selectedAssigneeId: ' new ' }).actualAssigneeId).toBe('new')
+    expect(internalMaintenanceCompletionPlan({ ...automatic, currentAssigneeId: ' old ' }).actualAssigneeId).toBe('old')
+  })
+  it('keeps an existing photo or a non-manager save from submitting implicitly', () => {
+    expect(internalMaintenanceCompletionPlan({ ...automatic, hasNewPhoto: false }).completing).toBe(false)
+    expect(internalMaintenanceCompletionPlan({ ...automatic, canManageWorkflow: false }).completing).toBe(false)
+    expect(internalMaintenanceCompletionPlan({ ...automatic, targetStatus: 'closed', photoCount: 0, hasNewPhoto: false }).completing).toBe(true)
   })
 })

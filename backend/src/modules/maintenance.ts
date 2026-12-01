@@ -46,7 +46,10 @@ import {
 } from '../lib/idempotentStepReceipts'
 import { buildWorkTaskVisibilityHints, emitWorkTaskEvent, type WorkTaskEventType } from '../services/workTaskEvents'
 
+import { maintenanceSelfReportRouter } from './maintenanceSelfReport'
+
 export const router = Router()
+router.use(maintenanceSelfReportRouter)
 const upload = multer({ storage: multer.memoryStorage() })
 
 function sha256Hex(input: string) {
@@ -94,7 +97,7 @@ function pdfLimiter(req: any, res: any, next: any) {
 
 type MaintenanceDomain = MaintenanceWorkflowDomain
 
-class MaintenanceWorkflowError extends Error {
+export class MaintenanceWorkflowError extends Error {
   constructor(public statusCode: number, public code: string) {
     super(code)
   }
@@ -246,6 +249,145 @@ function workflowResponse(domain: MaintenanceDomain, row: any, user: any, canMan
         }
       : {}),
   }
+}
+
+async function maintenanceExecutorCompletionPatch(
+  client: any, domain: MaintenanceDomain, id: string, row: any,
+  status: ReturnType<typeof normalizeMaintenanceWorkflowStatus>, actorId: string, actorName: string | null,
+  completionPhotoUrls: string[], completionNote: string | null,
+) {
+  let eventFromStatus = status
+  const startedAt = row.started_at || new Date().toISOString()
+  if (status === 'assigned') {
+    await insertMaintenanceWorkflowEvent(client, {
+      domain,
+      recordId: id,
+      eventType: 'started',
+      fromStatus: status,
+      toStatus: 'in_progress',
+      actorUserId: actorId,
+      actorName,
+      reason: null,
+      payload: { implicit: true },
+    })
+    eventFromStatus = 'in_progress'
+  }
+  const nextStatus = 'pending_review' as const
+  const patch = {
+    status: nextStatus,
+    started_at: startedAt,
+    submitted_at: new Date().toISOString(),
+    ...(domain === 'internal' ? { completed_at: new Date().toISOString() } : {}),
+    completion_photo_urls: JSON.stringify(completionPhotoUrls),
+    ...(domain === 'internal'
+      ? { repair_notes: completionNote }
+      : { completion_notes: completionNote }),
+  }
+  return { patch, nextStatus, eventFromStatus, eventType: 'executor_completed' }
+}
+
+async function emitMaintenanceWorkflowProjection(
+  client: any, domain: MaintenanceDomain, id: string, action: MaintenanceWorkflowAction,
+  row: any, updated: any, user: any, canManageWorkflow: boolean, eventType: string, actorId: string,
+  batchMetadata: Record<string, unknown> = {}, emit: typeof emitWorkTaskEvent = emitWorkTaskEvent,
+) {
+  const sourceType = workflowSourceType(domain)
+  const projectedStatus = maintenanceWorkTaskStatus(normalizeMaintenanceWorkflowStatus(updated?.status, updated?.review_status))
+  const workflowProjection = workflowResponse(domain, updated, user, canManageWorkflow)
+  const workRecordVisible = workflowProjection.work_record_visible === true
+  const workTaskEventType: WorkTaskEventType = action === 'cancel'
+    ? 'TASK_REMOVED'
+    : action === 'assign'
+      ? 'TASK_ASSIGNMENT_CHANGED'
+      : ['executor_complete', 'manager_complete', 'submit'].includes(action)
+        ? 'TASK_COMPLETED'
+        : 'TASK_UPDATED'
+  const visibilityHints = buildWorkTaskVisibilityHints(updated)
+  visibilityHints.user_ids = Array.from(new Set([
+    ...(Array.isArray(visibilityHints.user_ids) ? visibilityHints.user_ids : []),
+    String(row?.assignee_id || '').trim(),
+    String(updated?.assignee_id || '').trim(),
+  ].filter(Boolean)))
+  const event = await emit({
+    taskId: `work_task:${sourceType}:${id}`,
+    sourceType,
+    sourceRefIds: [id],
+    eventType: workTaskEventType,
+    changeScope: 'list',
+    changedFields: [
+      'status',
+      'source_workflow_status',
+      'assignee_id',
+      'scheduled_date',
+      'completion_photo_urls',
+      'completion_note',
+      'completed_at',
+      'work_record_visible',
+      'work_record_state',
+      'work_record_date',
+      'original_scheduled_date',
+      'work_record_read_only',
+      'counts_as_active_task',
+      'completion_reason',
+    ],
+    patch: {
+      status: projectedStatus,
+      source_workflow_status: normalizeMaintenanceWorkflowStatus(updated?.status, updated?.review_status),
+      assignee_id: String(updated?.assignee_id || '').trim() || null,
+      scheduled_date: domain === 'internal' ? dateOnly(updated?.eta) : dateOnly(updated?.scheduled_date),
+      completion_photo_urls: nonEmptyStrings(updated?.completion_photo_urls),
+      completion_note: domain === 'internal'
+        ? (String(updated?.repair_notes || '').trim() || null)
+        : (String(updated?.completion_notes || '').trim() || null),
+      completed_at: workRecordVisible ? (workflowProjection.completed_at || null) : null,
+      work_record_visible: workRecordVisible,
+      work_record_state: workRecordVisible ? workflowProjection.work_record_state : 'active',
+      work_record_date: workRecordVisible ? (workflowProjection.work_record_date || null) : null,
+      original_scheduled_date: workRecordVisible ? (workflowProjection.original_scheduled_date || null) : null,
+      work_record_read_only: workRecordVisible,
+      counts_as_active_task: !workRecordVisible,
+      completion_reason: workRecordVisible ? (workflowProjection.completion_reason || null) : null,
+    },
+    payload: {
+      maintenance_domain: domain,
+      maintenance_action: action,
+      maintenance_event_type: eventType,
+      ...batchMetadata,
+    },
+    causedByUserId: actorId || null,
+    visibilityHints,
+  }, client)
+  return { event, workflowProjection }
+}
+
+/** Exact-source executor transition inside an existing transaction. Used only by
+ * the worker intake after locking the current authorized canonical projection.
+ * Unlike the standalone legacy route, this does not reconcile assignments or
+ * call manager/finance behavior. */
+export async function completeLockedMaintenanceForVisit(
+  client: any, row: any, worker: { id: string; name: string }, completionPhotoUrls: string[], note: string | null,
+  batchMetadata: Record<string, unknown>, emit: typeof emitWorkTaskEvent = emitWorkTaskEvent,
+) {
+  const id = String(row?.id || '').trim()
+  const status = normalizeMaintenanceWorkflowStatus(row?.status, row?.review_status)
+  const action = 'executor_complete' as const
+  const validation = validateMaintenanceWorkflowAction({ action, status, isManager: false,
+    isAssignedExecutor: !!id && String(row?.assignee_id || '').trim() === worker.id, completionPhotoCount: completionPhotoUrls.length })
+  if (!validation.ok) throw new MaintenanceWorkflowError(validation.code === 'maintenance_completion_photo_required' ? 422 : 409, validation.code)
+  const transition = await maintenanceExecutorCompletionPatch(client, 'internal', id, row, status, worker.id,
+    worker.name, completionPhotoUrls, note)
+  const updated = await updateMaintenanceWorkflowRecord(client, 'internal', id, transition.patch)
+  await upsertMaintenanceWorkTask(client, 'internal', updated)
+  await insertMaintenanceWorkflowEvent(client, {
+    domain: 'internal', recordId: id, eventType: transition.eventType,
+    fromStatus: transition.eventFromStatus, toStatus: transition.nextStatus,
+    actorUserId: worker.id, actorName: worker.name, reason: note,
+    payload: { completion_photo_count: completionPhotoUrls.length, ...batchMetadata },
+  })
+  const result = await emitMaintenanceWorkflowProjection(client, 'internal', id, action, row,
+    updated, { sub: worker.id, username: worker.name }, false, transition.eventType, worker.id, batchMetadata, emit)
+  if (!result.event) throw new MaintenanceWorkflowError(503, 'maintenance_events_not_ready')
+  return updated
 }
 
 async function reconcileLegacyInternalMaintenanceAssignee(client: any, row: any, user: any, action: MaintenanceWorkflowAction) {
@@ -746,33 +888,9 @@ router.post('/workflow/:domain/:id/:action', async (req, res) => {
             : { completion_notes: String(body.completion_note || body.note || '').trim() || null }),
         }
       } else if (action === 'executor_complete') {
-        const startedAt = row.started_at || new Date().toISOString()
-        if (status === 'assigned') {
-          await insertMaintenanceWorkflowEvent(client, {
-            domain,
-            recordId: id,
-            eventType: 'started',
-            fromStatus: status,
-            toStatus: 'in_progress',
-            actorUserId: actorId,
-            actorName,
-            reason: null,
-            payload: { implicit: true },
-          })
-          eventFromStatus = 'in_progress'
-        }
-        nextStatus = 'pending_review'
-        patch = {
-          status: nextStatus,
-          started_at: startedAt,
-          submitted_at: new Date().toISOString(),
-          ...(domain === 'internal' ? { completed_at: new Date().toISOString() } : {}),
-          completion_photo_urls: JSON.stringify(completionPhotoUrls),
-          ...(domain === 'internal'
-            ? { repair_notes: String(body.completion_note || body.note || '').trim() || null }
-            : { completion_notes: String(body.completion_note || body.note || '').trim() || null }),
-        }
-        eventType = 'executor_completed'
+        const executor = await maintenanceExecutorCompletionPatch(client, domain, id, row, status, actorId, actorName,
+          completionPhotoUrls, String(body.completion_note || body.note || '').trim() || null)
+        ;({ patch, nextStatus, eventFromStatus, eventType } = executor)
       } else if (action === 'manager_complete') {
         const completedAt = completedAtFromWorkflowBody(body.completed_at)
         const requestedAssigneeId = String(body.assignee_id || body.actual_repairer_id || '').trim()
@@ -993,71 +1111,8 @@ router.post('/workflow/:domain/:id/:action', async (req, res) => {
               ...(completedByAssigneeId ? { actual_repairer_id: completedByAssigneeId } : {}),
             },
       })
-      const sourceType = workflowSourceType(domain)
-      const projectedStatus = maintenanceWorkTaskStatus(normalizeMaintenanceWorkflowStatus(updated?.status, updated?.review_status))
-      const workflowProjection = workflowResponse(domain, updated, user, canManageWorkflow)
-      const workRecordVisible = workflowProjection.work_record_visible === true
-      const workTaskEventType: WorkTaskEventType = action === 'cancel'
-        ? 'TASK_REMOVED'
-        : action === 'assign'
-          ? 'TASK_ASSIGNMENT_CHANGED'
-          : ['executor_complete', 'manager_complete', 'submit'].includes(action)
-            ? 'TASK_COMPLETED'
-            : 'TASK_UPDATED'
-      const visibilityHints = buildWorkTaskVisibilityHints(updated)
-      visibilityHints.user_ids = Array.from(new Set([
-        ...(Array.isArray(visibilityHints.user_ids) ? visibilityHints.user_ids : []),
-        String(row?.assignee_id || '').trim(),
-        String(updated?.assignee_id || '').trim(),
-      ].filter(Boolean)))
-      await emitWorkTaskEvent({
-        taskId: `work_task:${sourceType}:${id}`,
-        sourceType,
-        sourceRefIds: [id],
-        eventType: workTaskEventType,
-        changeScope: 'list',
-        changedFields: [
-          'status',
-          'source_workflow_status',
-          'assignee_id',
-          'scheduled_date',
-          'completion_photo_urls',
-          'completion_note',
-          'completed_at',
-          'work_record_visible',
-          'work_record_state',
-          'work_record_date',
-          'original_scheduled_date',
-          'work_record_read_only',
-          'counts_as_active_task',
-          'completion_reason',
-        ],
-        patch: {
-          status: projectedStatus,
-          source_workflow_status: normalizeMaintenanceWorkflowStatus(updated?.status, updated?.review_status),
-          assignee_id: String(updated?.assignee_id || '').trim() || null,
-          scheduled_date: domain === 'internal' ? dateOnly(updated?.eta) : dateOnly(updated?.scheduled_date),
-          completion_photo_urls: nonEmptyStrings(updated?.completion_photo_urls),
-          completion_note: domain === 'internal'
-            ? (String(updated?.repair_notes || '').trim() || null)
-            : (String(updated?.completion_notes || '').trim() || null),
-          completed_at: workRecordVisible ? (workflowProjection.completed_at || null) : null,
-          work_record_visible: workRecordVisible,
-          work_record_state: workRecordVisible ? workflowProjection.work_record_state : 'active',
-          work_record_date: workRecordVisible ? (workflowProjection.work_record_date || null) : null,
-          original_scheduled_date: workRecordVisible ? (workflowProjection.original_scheduled_date || null) : null,
-          work_record_read_only: workRecordVisible,
-          counts_as_active_task: !workRecordVisible,
-          completion_reason: workRecordVisible ? (workflowProjection.completion_reason || null) : null,
-        },
-        payload: {
-          maintenance_domain: domain,
-          maintenance_action: action,
-          maintenance_event_type: eventType,
-        },
-        causedByUserId: actorId || null,
-        visibilityHints,
-      }, client)
+      const { workflowProjection } = await emitMaintenanceWorkflowProjection(client, domain, id, action,
+        row, updated, user, canManageWorkflow, eventType, actorId)
       const response = {
         ...workflowProjection,
         ...(autoExpenseSync ? { auto_expense_sync: autoExpenseSync } : {}),

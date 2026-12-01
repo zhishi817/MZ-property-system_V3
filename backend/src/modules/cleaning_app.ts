@@ -1,7 +1,8 @@
 import { Router } from 'express'
+import { canViewFieldReplenishmentProof, FIELD_REPLENISHMENT_PROOF_PREFIX } from './fieldReplenishments'
 import { z } from 'zod'
 import { listPermissionCodesForUser, requirePerm, requireAnyPerm } from '../auth'
-import { hasPg, pgRunInTransaction, pgUpdate, pgInsert } from '../dbAdapter'
+import { hasPg, pgPool, pgRunInTransaction, pgUpdate, pgInsert } from '../dbAdapter'
 import multer from 'multer'
 import path from 'path'
 import { hasR2, r2GetObjectByKey, r2KeyFromUrl, r2Upload, r2UploadImmutable } from '../r2'
@@ -37,6 +38,10 @@ import {
 } from '../lib/workTaskActionAudit'
 import type { WorkTaskActionId } from '../lib/workTaskActions'
 import { resolvePropertyPublicGuideLinks } from './property_guide_link_sync'
+import { loadWorkerMaintenanceCorrection } from './workerTaskCorrection'
+import { canReadWorkerRepairBeforePhoto, REPAIR_BEFORE_PREFIX } from './workerRepairBeforePhotos'
+import { canReadWorkerIssueSupplementPhoto } from './workerIssueSupplements'
+import { WORKER_ISSUE_SUPPLEMENT_PREFIX } from '../lib/workerIssueSupplementIdentity'
 import { canViewMzappGuestLuggageNoticeMedia, canViewMzappHistoricalWorkRecordMedia, canViewMzappOfflineWorkTaskMedia, canViewMzappPropertyFeedback, canViewMzappRecordedCleaningMedia, canViewMzappScopedRecordedCleaningMedia, propertyFeedbackSourceTaskAccess } from './mzapp'
 import { assertR5TaskRuntimeSchemaReady, requireR5RequestSchema, requireR5TaskRuntimeSchema } from '../lib/r5RequestSchema'
 import { buildCleaningMediaUploadFingerprint, CLEANING_MEDIA_IDEMPOTENCY_CONFLICT, storeLocalImmutableMedia } from '../lib/immutableMediaUpload'
@@ -3811,12 +3816,31 @@ router.get(
       // Keep the already validated canonical reference after the offline-task gate.
       // Feedback rows still require their exact reference and existing authorization.
       const key = String(currentFeedbackR2Key(requestedKey) || requestedKey || currentFeedbackR2Key(sourceUrl) || r2KeyFromUrl(sourceUrl) || '').trim()
+      if ((req as any).session_unverified && (key.startsWith(FIELD_REPLENISHMENT_PROOF_PREFIX) || key.startsWith('cleaning/field-self-work/'))) {
+        return res.status(503).json({code:'field_photo_storage_unavailable'})
+      }
       if (!isPropertyFeedbackMediaKey(key)) {
         return res.status(403).json({ message: 'forbidden_key' })
       }
       if (!hasPg) return res.status(403).json({ message: 'forbidden_media' })
       const { pgPool } = require('../dbAdapter')
       if (!pgPool) return res.status(403).json({ message: 'forbidden_media' })
+      if (key.startsWith(REPAIR_BEFORE_PREFIX) || key.startsWith(WORKER_ISSUE_SUPPLEMENT_PREFIX)) {
+        res.setHeader('Cache-Control', 'private, no-store')
+        if (variant === 'source' || !workTaskId || guestLuggageId || sourceTaskId || deepRecordId || hasDayEndContext || hasScopedMediaContext || propertyHistoryRequested
+          || (req as any).session_unverified || !await (key.startsWith(WORKER_ISSUE_SUPPLEMENT_PREFIX)
+            ? canReadWorkerIssueSupplementPhoto(pgPool, workTaskId, (req as any).user, key)
+            : canReadWorkerRepairBeforePhoto(pgPool, workTaskId, (req as any).user, key))) {
+          return res.status(403).json({ message: 'forbidden_media' })
+        }
+        const object = await r2GetObjectByKey(key)
+        if (!object?.body?.length) return res.status(404).json({ message: 'not_found' })
+        const maxEdge = variant === 'thumbnail' ? 480 : variant === 'original' ? undefined : 1600
+        const result = maxEdge ? await encodeCleaningImageToJpeg(object.body, { maxEdge, quality: variant === 'thumbnail' ? 68 : 82 })
+          : await encodeCleaningImageToJpeg(object.body)
+        res.setHeader('Content-Type', 'image/jpeg')
+        return res.status(200).send(result)
+      }
       const mediaReferences = Array.from(new Set([key, sourceUrl].map((value) => String(value || '').trim()).filter(Boolean)))
       const mediaRows = isCleaningMediaKey(key)
         ? await pgPool.query(
@@ -3984,10 +4008,24 @@ router.get(
         )
         : null
       const maintenanceWorkTask = maintenanceWorkTaskResult?.rows?.[0] || null
-      const canViewMaintenanceWorkTask = !!maintenanceWorkTask && (
-        roleNamesOfUser(user).some((role) => ['admin', 'offline_manager', 'customer_service'].includes(role))
+      const viewerRoles = roleNamesOfUser(user)
+      let canViewMaintenanceWorkTask = !!maintenanceWorkTask && (
+        viewerRoles.some((role) => ['admin', 'offline_manager', 'customer_service'].includes(role))
         || String(maintenanceWorkTask.assignee_id || '').trim() === userId
       )
+      // Review rejection clears the current assignee. Permit only the exact
+      // authenticated corrector of that source to read its present pre/post
+      // references, without reviving generic assignee or historical access.
+      if (!canViewMaintenanceWorkTask && maintenanceWorkTask && !maintenanceWorkTask.assignee_id
+        && !(req as any).session_unverified && userId && viewerRoles.includes('maintenance_staff') && !propertyHistoryRequested) {
+        const correction = await loadWorkerMaintenanceCorrection(pgPool, workTaskId, userId, false)
+        canViewMaintenanceWorkTask = !!correction
+          && String(correction.row.id) === String(feedbackMediaRow?.feedback_source_id || '')
+          && feedbackMediaRowReferencesKey({
+            before_photo_urls: correction.view.before_photo_urls,
+            after_photo_urls: correction.view.after_photo_urls,
+          }, key)
+      }
       const historicalFeedbackMedia = feedbackMediaRow?.historical_work_record_media === true
       const maintenanceWorkTaskContextRequested = String(feedbackMediaRow?.feedback_source_type || '').trim() === 'property_maintenance'
         && !!workTaskId
@@ -4046,7 +4084,11 @@ router.get(
               ? canViewMaintenanceWorkTask
               : await canViewMzappPropertyFeedback(user, feedbackMediaRow, userId)
         : false
-      const canView = hasGuestLuggageContext
+      const canView = key.startsWith(FIELD_REPLENISHMENT_PROOF_PREFIX)
+        ? !hasGuestLuggageContext && !hasDayEndContext && !propertyHistoryRequested && !hasTaskOrDayEndMedia
+          && !hasScopedMediaContext && !deepRecordId && (!requestedWorkTaskIdRaw || !!workTaskId)
+          && await canViewFieldReplenishmentProof(pgPool, user, feedbackMediaRow, key, sourceTaskId, workTaskId)
+        : hasGuestLuggageContext
         ? !hasGuestLuggageSourceConflict
           && !!guestLuggageMediaRow
           && await canViewMzappGuestLuggageNoticeMedia(user, guestLuggageMediaRow, userId, workTaskId, relatedSourceIds)
@@ -4103,6 +4145,65 @@ router.get(
     }
   },
 )
+
+// Separate uploader: field staff receive no general media upload permission.
+const fieldSelfWorkUpload = multer({ storage: multer.memoryStorage(), limits: {fileSize:12*1024*1024, files:1, fields:12, fieldSize:2048} })
+router.post('/field-self-work/upload', (req,res,next) => {
+  if ((req as any).session_unverified) return res.status(503).json({code:'field_photo_storage_unavailable'})
+  if (!(req as any).user?.sub) return res.status(401).json({code:'unauthorized'})
+  fieldSelfWorkUpload.single('file')(req,res,(error:any) => error
+    ? res.status(400).json({code:'field_photo_invalid'})
+    : next())
+}, async (req,res) => {
+  const {loadFieldWorkSelfReporter,fieldSelfWorkPhotoKey} = require('../lib/fieldWorkSelfReport')
+  const propertyId = String(req.body?.property_id || '').trim()
+  const taskId = String(req.body?.task_id || '').trim()
+  const mediaId = String(req.body?.media_id || '').trim()
+  const user = (req as any).user
+  res.setHeader('Cache-Control','no-store')
+  if (!req.file?.buffer?.length || String(req.body?.captured_by_user_id || '') !== String(user?.sub || '')) {
+    return res.status(400).json({code:'field_photo_invalid'})
+  }
+  if (!pgPool || !hasR2) return res.status(503).json({code:'field_photo_storage_unavailable'})
+  try {
+    const actor = await loadFieldWorkSelfReporter(pgPool,user,propertyId,taskId)
+    if (!actor) return res.status(403).json({code:'field_work_source_forbidden'})
+    const key = fieldSelfWorkPhotoKey(actor.id,propertyId,taskId,mediaId)
+    if (!key) return res.status(400).json({code:'field_photo_invalid'})
+    let buffer:Buffer
+    try {
+      const input = sharp(req.file.buffer,{limitInputPixels:40_000_000})
+      const format = (await input.metadata()).format
+      if (!format || !['jpeg','png','webp','heif'].includes(format)) return res.status(400).json({code:'field_photo_invalid'})
+      buffer = await input.rotate().resize({width:2048,height:2048,fit:'inside',withoutEnlargement:true}).jpeg({quality:88}).toBuffer()
+      const rawCapture = String(req.body?.captured_at || '')
+      // Gallery imports have no claimed capture time and get no on-site watermark.
+      if (rawCapture && Number.isFinite(Date.parse(rawCapture))) {
+        const property = (await pgPool.query('SELECT code FROM properties WHERE id::text=$1',[propertyId])).rows?.[0]
+        const lines = cleaningPhotoWatermarkLines({
+          propertyCode:property?.code,purpose:'feedback',capturedAt:rawCapture,
+          authenticatedName:actor.name,capturedByUserId:actor.id,
+        })
+        const dims = await sharp(buffer).metadata()
+        const width = dims.width || 0, height = dims.height || 0
+        if (lines.length && width && height) {
+          const font = Math.max(12,Math.round(Math.min(width,height)*0.035))
+          const escape = (value:string) => value.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char] || ''))
+          const texts = lines.map((line:string,index:number) => `<text x="${width-10}" y="${height-10-(lines.length-index-1)*Math.ceil(font*1.35)}">${escape(line)}</text>`).join('')
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><g text-anchor="end" font-family="sans-serif" font-size="${font}" fill="white" stroke="black" stroke-width="1" paint-order="stroke">${texts}</g></svg>`
+          buffer = await sharp(buffer).composite([{input:Buffer.from(svg)}]).jpeg({quality:88}).toBuffer()
+        }
+      }
+
+    } catch { return res.status(400).json({code:'field_photo_invalid'}) }
+    const fingerprint = require('crypto').createHash('sha256').update(req.file.buffer).digest('hex')
+    const stored = await r2UploadImmutable(key,'image/jpeg',buffer,fingerprint)
+    return res.status(stored.reused ? 200 : 201).json({key,url:stored.url})
+  } catch (error:any) {
+    if (error?.code === CLEANING_MEDIA_IDEMPOTENCY_CONFLICT) return res.status(409).json({code:'field_photo_conflict'})
+    return res.status(503).json({code:'field_photo_storage_unavailable'})
+  }
+})
 
 router.post(
   '/upload',

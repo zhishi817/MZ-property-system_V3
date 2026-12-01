@@ -29,6 +29,25 @@ export type FollowupRecord = {
   media_access_work_task_id?: string | null
 }
 
+const followupDateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Australia/Melbourne',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+
+export function formatFollowupSubmittedAt(value?: string | null): string | null {
+  const time = value ? Date.parse(value) : NaN
+  return Number.isFinite(time) ? followupDateTimeFormatter.format(time) : null
+}
+
+export function followupDetailErrorText(error: unknown, source: FollowupSource): string {
+  const { status, code } = (error ?? {}) as { status?: number; code?: string }
+  if (status === 403) return '当前账号没有查看这条记录的权限。'
+  if (status === 404 && (source !== 'property_daily_necessities' || code === 'daily_necessity_not_found')) {
+    return '这条待办已不存在，请刷新列表。'
+  }
+  return '暂时无法读取详情，请稍后重试。'
+}
+
 export function followupSource(value: unknown): FollowupSource | null {
   return FOLLOWUP_SOURCES.find(source => source === value) || null
 }

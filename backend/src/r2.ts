@@ -257,6 +257,20 @@ export function classifyR2ObjectReadError(error: any): 'not_found' | 'unavailabl
   return 'unavailable'
 }
 
+export async function r2ExistsByKey(key: string): Promise<'exists' | 'not_found' | 'unavailable'> {
+  if (!hasR2 || !r2) return 'unavailable'
+  const ac = new AbortController()
+  const timer = setTimeout(() => ac.abort(), 6000)
+  try {
+    const result = await r2.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: ac.signal })
+    return Number(result.ContentLength) > 0 && !!result.Metadata?.['mz-content-fingerprint'] ? 'exists' : 'not_found'
+  } catch (error) {
+    return classifyR2ObjectReadError(error)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function r2GetObjectByKeyDetailed(key: string, signal?: AbortSignal): Promise<R2ObjectReadResult> {
   if (!hasR2 || !r2) return { status: 'unavailable' }
   try {

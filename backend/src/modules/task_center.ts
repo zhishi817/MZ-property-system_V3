@@ -103,6 +103,7 @@ type BoardTask = {
   detail: string
   summary?: string | null
   followup_preview?: PropertyFollowupPreview
+  followup_submitted_at?: string | null
   task_date: string
   assignee_id: string | null
   cleaner_id: string | null
@@ -829,6 +830,12 @@ function sendMaintenanceRuntimeSchemaNotReady(res: any, error: unknown) {
   return true
 }
 
+function originalFollowupTimestamp(value: unknown): string | null {
+  if (typeof value !== 'string' && !(value instanceof Date)) return null
+  const timestamp = new Date(value)
+  return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null
+}
+
 async function loadPropertyFollowupCandidates(date: string, executor: any = pgPool, detailScopes: ReadonlySet<string> = new Set()): Promise<PropertyFollowupCandidate[]> {
   if (hasPg && executor) {
     await assertTaskCenterMaintenanceSchemaReady(executor)
@@ -859,7 +866,7 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
                WHEN NULLIF(BTRIM(m.assignee_id::text), '') IS NOT NULL THEN 'assigned'
                ELSE 'todo'
              END AS source_task_status,
-             COALESCE(m.created_at, m.submitted_at, now()) AS created_at
+             COALESCE(m.submitted_at, m.created_at)::timestamptz AS followup_submitted_at
              ${previewColumn('property_maintenance', `jsonb_build_object(
                'area', m.area, 'category_detail', m.category_detail, 'details', m.details,
                'project_items', to_jsonb(m)->'project_items', 'photo_urls', m.photo_urls,
@@ -887,7 +894,7 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
                WHEN NULLIF(BTRIM(d.assignee_id::text), '') IS NOT NULL THEN 'assigned'
                ELSE 'todo'
              END AS source_task_status,
-             COALESCE(d.created_at, d.submitted_at, now()) AS created_at
+             COALESCE(d.submitted_at, d.created_at)::timestamptz AS followup_submitted_at
              ${previewColumn('property_deep_cleaning', `jsonb_build_object(
                'category', to_jsonb(d)->'category', 'project_desc', d.project_desc, 'details', d.details,
                'notes', to_jsonb(d)->'notes', 'attachment_urls', to_jsonb(d)->'attachment_urls',
@@ -912,7 +919,7 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
              NULL::text AS source_assignee_id,
              NULL::date AS source_scheduled_date,
              NULL::text AS source_task_status,
-             COALESCE(n.created_at, n.submitted_at, now()) AS created_at
+             COALESCE(n.submitted_at, n.created_at)::timestamptz AS followup_submitted_at
              ${previewColumn('property_daily_necessities', `jsonb_build_object(
                'area', to_jsonb(n)->'area', 'item_name', n.item_name, 'quantity', n.quantity,
                'photo_urls', to_jsonb(n)->'photo_urls', 'before_photo_urls', to_jsonb(n)->'before_photo_urls',
@@ -994,7 +1001,8 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
      )
      SELECT * FROM projected
       WHERE scheduled_date = $1::date
-      ORDER BY property_region ASC NULLS LAST, property_code ASC NULLS LAST, source_type ASC, source_id ASC`,
+      ORDER BY followup_submitted_at ASC NULLS LAST,
+               property_region ASC NULLS LAST, property_code ASC NULLS LAST, source_type ASC, source_id ASC`,
       [date],
     )
     return (result.rows || []).map((row: any) => {
@@ -1006,6 +1014,7 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
       }, date)
       return {
         ...mapped,
+        followup_submitted_at: originalFollowupTimestamp(row.followup_submitted_at),
         __work_title: String(row.title || ''),
         __work_summary: row.summary == null ? null : String(row.summary || ''),
         ...(detailScopes.has(row.source_type) ? { __preview: propertyFollowupPreview(row.source_type, row.followup_preview_fields ?? {}) } : {}),
@@ -1078,11 +1087,15 @@ async function loadPropertyFollowupCandidates(date: string, executor: any = pgPo
       sort_index: existing?.sort_index ?? null,
     }, date)
     out.push({
-      ...mapped, __work_title: rawTitle, __work_summary: rawSummary || null,
+      ...mapped,
+      followup_submitted_at: originalFollowupTimestamp(row.submitted_at) ?? originalFollowupTimestamp(row.created_at),
+      __work_title: rawTitle, __work_summary: rawSummary || null,
       ...(detailScopes.has(sourceType) ? { __preview: propertyFollowupPreview(sourceType, row) } : {}),
     })
   }
-  return out
+  // Keep insertion order for ties, and never treat an unknown time as today.
+  const time = (task: PropertyFollowupCandidate) => task.followup_submitted_at ? Date.parse(task.followup_submitted_at) : Infinity
+  return out.sort((a, b) => time(a) - time(b))
 }
 
 async function lockActivePropertyFollowupSources(

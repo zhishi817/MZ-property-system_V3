@@ -1,14 +1,14 @@
 "use client"
 
 import { Alert, Button, DatePicker, Empty, Input, Modal, Select, Skeleton, Space, Switch, message } from 'antd'
-import { DeleteOutlined, EyeOutlined, FileTextOutlined, HolderOutlined, LeftOutlined, PictureOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SaveOutlined } from '@ant-design/icons'
+import { ClockCircleOutlined, DeleteOutlined, EyeOutlined, FileTextOutlined, HolderOutlined, LeftOutlined, PictureOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SaveOutlined } from '@ant-design/icons'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { getJSON, postJSON } from '../../lib/api'
 import { upsertAdminNotification } from '../../lib/adminNotifications'
 import { getRole } from '../../lib/auth'
 import PropertyFollowupEvidence from './PropertyFollowupEvidence'
-import { followupDetailModel, followupSource, type FollowupPreview, type FollowupRecord } from './propertyFollowupDetail'
+import { followupDetailErrorText, followupDetailModel, followupSource, formatFollowupSubmittedAt, type FollowupPreview, type FollowupRecord } from './propertyFollowupDetail'
 import {
   type TaskSemanticTone,
   inspectionScopeLabel,
@@ -175,6 +175,7 @@ type TaskCenterTask = {
   detail: string
   summary?: string | null
   followup_preview?: FollowupPreview
+  followup_submitted_at?: string | null
   task_date: string
   assignee_id: string | null
   cleaner_id: string | null
@@ -1000,16 +1001,16 @@ export default function TaskCenterPage() {
     try {
       const record = await getJSON<FollowupRecord>(`/crud/${source}/${encodeURIComponent(task.source_id)}`, { timeoutMs: 12000 })
       if (request !== followupRequestSequence.current) return
-      if (!record || String(record.id) !== String(task.source_id) || record.deleted_at) {
+      if (!record || String(record.id) !== String(task.source_id)) {
+        setFollowupDetailError(followupDetailErrorText(null, source))
+      } else if (record.deleted_at) {
         setFollowupDetailError('这条待办已不存在，请刷新列表。')
       } else {
         setFollowupRecord(record)
       }
     } catch (e) {
       if (request !== followupRequestSequence.current) return
-      const status = (e as { status?: number })?.status
-      setFollowupDetailError(status === 403 ? '当前账号没有查看这条记录的权限。'
-        : status === 404 ? '这条待办已不存在，请刷新列表。' : '暂时无法读取详情，请稍后重试。')
+      setFollowupDetailError(followupDetailErrorText(e, source))
     } finally {
       if (request === followupRequestSequence.current) setFollowupDetailLoading(false)
     }
@@ -2822,7 +2823,7 @@ export default function TaskCenterPage() {
             <div className={styles.propertyFollowupHeader}>
               <div>
                 <div className={styles.propertyFollowupTitle}>退房日房源待办</div>
-                <div className={styles.propertyFollowupSubtitle}>维修、深度清洁和日用品更换；显示安排在所选日期的有效待办，未分配项目也可在这里安排执行人。</div>
+                <div className={styles.propertyFollowupSubtitle}>维修、深度清洁和日用品更换；显示安排在所选日期的有效待办，按提交时间从早到晚排列。未分配的项目可在这里安排执行人。</div>
               </div>
               <span className={`${styles.inlineSemanticPill} ${semanticToneClass('normal')}`}>{filteredPropertyFollowups.length} 项</span>
             </div>
@@ -2833,6 +2834,7 @@ export default function TaskCenterPage() {
                 {filteredPropertyFollowups.map((task) => {
                   const meta = propertyFollowupMeta(task)
                   const preview = task.followup_preview
+                  const submittedAt = formatFollowupSubmittedAt(task.followup_submitted_at)
                   const summaryText = preview ? [preview.area, preview.summary || '未填写具体说明'].filter(Boolean).join(' · ') : (task.detail || task.summary || '暂无详情')
                   const statusMeta = displayStatusMetaForTask(task)
                   const executorGate = managementGateForTask(task, 'assign_executor')
@@ -2857,6 +2859,10 @@ export default function TaskCenterPage() {
                       </div>
                       <div className={styles.propertyFollowupProperty}>{task.title}</div>
                       <div className={styles.propertyFollowupDetail} title={summaryText}>{summaryText}</div>
+                      <div className={styles.propertyFollowupPhotoHint}>
+                        <ClockCircleOutlined aria-hidden="true" />
+                        {submittedAt ? <time dateTime={task.followup_submitted_at || undefined}>提交于 {submittedAt}</time> : '提交时间未记录'}
+                      </div>
                       {preview && <div className={styles.propertyFollowupPhotoHint}><PictureOutlined /> {preview.photo_count ? `${preview.photo_count} 张照片` : '暂无照片'}</div>}
 	                      <Select
 	                        allowClear={task.source_type !== 'property_maintenance'}
@@ -2902,6 +2908,7 @@ export default function TaskCenterPage() {
           const status = displayStatusMetaForTask(followupDetailTask)
           const topic = followupDetailTask.followup_preview?.summary || (source === 'property_daily_necessities' ? items.original : '') || meta.label
           const location = items.area || followupDetailTask.followup_preview?.area
+          const submittedAt = formatFollowupSubmittedAt(followupDetailTask.followup_submitted_at)
           return (
             <div className={styles.maintenanceDetailContent}>
               <section className={styles.followupDetailHero}>
@@ -2911,6 +2918,9 @@ export default function TaskCenterPage() {
                 </div>
                 <div className={styles.maintenanceDetailSummary}>{topic}</div>
                 <div className={styles.followupDetailLocation}>{[followupDetailTask.title, location].filter(Boolean).join(' · ')}</div>
+                {submittedAt && <div className={styles.followupDetailLocation}>
+                  <time dateTime={followupDetailTask.followup_submitted_at || undefined}>提交于 {submittedAt}</time>
+                </div>}
               </section>
               <section className={styles.maintenanceDetailInfoCard}>
                 <div className={styles.maintenanceDetailSectionTitle}><FileTextOutlined /> 原始说明</div>
