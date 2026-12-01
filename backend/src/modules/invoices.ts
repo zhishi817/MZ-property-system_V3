@@ -13,7 +13,7 @@ import { v4 as uuid } from 'uuid'
 import { getChromiumBrowser, resetChromiumBrowser } from '../lib/playwright'
 import { pdfTaskLimiter } from '../lib/pdfTaskLimiter'
 import { resizeUploadImage } from '../lib/uploadImageResize'
-import { maintenanceInvoiceLine, maintenanceInvoiceIssueDate, MAINTENANCE_ARCHIVE_METHOD, MAINTENANCE_ARCHIVE_NOTE } from '../lib/maintenanceInvoiceDraft'
+import { maintenanceInvoiceAddress, maintenanceInvoiceLine, maintenanceInvoiceIssueDate, MAINTENANCE_ARCHIVE_METHOD, MAINTENANCE_ARCHIVE_NOTE } from '../lib/maintenanceInvoiceDraft'
  
 export const router = Router()
  
@@ -1000,7 +1000,27 @@ router.get('/:id', requirePerm('invoice.view'), async (req, res) => {
     const files = await pgSelect('invoice_files', '*', { invoice_id: id })
     const comp = invoice.company_id ? await pgSelect('invoice_companies', '*', { id: invoice.company_id }) : null
     const company = Array.isArray(comp) ? comp[0] : null
-    return res.json({ ...invoice, company, line_items: Array.isArray(lines) ? lines : [], sources: sources?.rows || [], files: Array.isArray(files) ? files : [] })
+    // Fill empty historical addresses. A previous automatic comma-form entry
+    // is normalized on read only if it exactly equals the linked property's
+    // generated value; unrelated or manually changed addresses are kept.
+    let billToAddress = invoice.bill_to_address
+    const savedAddress = String(billToAddress ?? '').trim()
+    if (invoice.invoice_type === 'invoice' && invoice.status === 'paid' &&
+        invoice.primary_source_type === 'work_order' && invoice.payment_method === MAINTENANCE_ARCHIVE_METHOD &&
+        invoice.primary_source_id && (!savedAddress || !savedAddress.includes(' / ') && savedAddress.includes(', '))) {
+      const lookup = await pgPool!.query(
+        `SELECT p.code, p.address
+         FROM property_maintenance AS w
+         JOIN properties AS p ON p.id = w.property_id
+         WHERE w.id=$1`,
+        [invoice.primary_source_id],
+      )
+      const property = lookup.rows[0]
+      if (property && (!savedAddress || savedAddress === maintenanceInvoiceAddress(property, ', '))) {
+        billToAddress = maintenanceInvoiceAddress(property)
+      }
+    }
+    return res.json({ ...invoice, bill_to_address: billToAddress, company, line_items: Array.isArray(lines) ? lines : [], sources: sources?.rows || [], files: Array.isArray(files) ? files : [] })
   } catch (e: any) {
     return res.status(500).json({ message: e?.message || 'get_failed' })
   }
@@ -1622,8 +1642,9 @@ router.post('/work-order/:id/archive-invoice', requirePerm('property_maintenance
         [uuid(), invoiceId, MAINTENANCE_ARCHIVE_METHOD, MAINTENANCE_ARCHIVE_NOTE, actor])
       }
       const { rows: [property] } = await client.query(
-        'SELECT id, code, landlord_id FROM properties WHERE id::text=$1', [work.property_id])
+        'SELECT id, code, address, landlord_id FROM properties WHERE id::text=$1', [work.property_id])
       if (!property) return { error: '找不到工单对应房源，请先核对工单', status: 409 }
+      const defaultAddress = maintenanceInvoiceAddress(property)
       const { rows: owners } = await client.query(
         `SELECT name, company_name, email, emails, abn, phone FROM landlords
            WHERE COALESCE(archived,false)=false AND
@@ -1670,6 +1691,7 @@ router.post('/work-order/:id/archive-invoice', requirePerm('property_maintenance
         const invoiceNo = await nextInvoiceNoByType(existing.company_id, 'invoice', issueDate, client)
         await pgUpdate('invoices', existing.id, {
           ...totals, invoice_no: invoiceNo, issue_date: issueDate, due_date: null, status: 'paid',
+          bill_to_address: String(existing.bill_to_address ?? '').trim() ? existing.bill_to_address : defaultAddress,
           issued_at: nowIso(), paid_at: nowIso(), payment_method: MAINTENANCE_ARCHIVE_METHOD,
           payment_method_note: MAINTENANCE_ARCHIVE_NOTE, updated_by: actor, updated_at: nowIso(),
           biz_unique_key: computeBizUniqueKey({ ...existing, ...totals, issue_date: issueDate, line_items: lines }),
@@ -1688,6 +1710,7 @@ router.post('/work-order/:id/archive-invoice', requirePerm('property_maintenance
         invoice_no: invoiceNo, issue_date: issueDate, issued_at: nowIso(), paid_at: nowIso(),
         payment_method: MAINTENANCE_ARCHIVE_METHOD, payment_method_note: MAINTENANCE_ARCHIVE_NOTE,
         bill_to_name: name, bill_to_email: owner.email || (Array.isArray(owner.emails) && owner.emails.length === 1 ? owner.emails[0] : null),
+        bill_to_address: defaultAddress,
         bill_to_phone: owner.phone || null, bill_to_abn: owner.abn || null,
         primary_source_type: 'work_order', primary_source_id: id,
         created_by: actor, updated_by: actor, created_at: nowIso(), updated_at: nowIso(),

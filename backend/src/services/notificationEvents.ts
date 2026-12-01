@@ -327,7 +327,9 @@ async function enrichNotificationData(params: EmitNotificationEventParams, clien
       } catch {}
     }
   }
-  if (params.entity === 'cleaning_task') {
+  // Manager-field events with an explicit target already contain their own dated change.
+  // Do not enrich them from a representative row (even when a field is absent).
+  if (params.entity === 'cleaning_task' && !(enriched.kind === 'cleaning_task_manager_fields_updated' && enriched.changed_task_id)) {
     try {
       const taskResult = await client.query(
         `SELECT COALESCE(p_id.code::text, p_code.code::text, t.property_id::text) AS property_code,

@@ -26,11 +26,12 @@ async function main() {
     assert.equal(fs.realpathSync(result.rows[0].data_directory), fs.realpathSync(dataDir))
     const { router, warmupInvoicesModule } = await import('../../src/modules/invoices')
     pool = (await import('../../src/dbAdapter')).pgPool
-    const web = process.env.MZ_INVOICE_TEST_WEB === 'yes'
+    const propertyOnly = process.env.MZ_INVOICE_TEST_WEB === 'property'
+    const web = process.env.MZ_INVOICE_TEST_WEB === 'yes' || propertyOnly
     if (web) closePdfBrowser = (await import('../../src/lib/playwright')).resetChromiumBrowser
     await warmupInvoicesModule()
     await control.query(`
-      CREATE TABLE properties (id text PRIMARY KEY, code text, landlord_id text);
+      CREATE TABLE properties (id text PRIMARY KEY, code text, landlord_id text, address text);
       CREATE TABLE landlords (id text PRIMARY KEY, name text, archived boolean, company_name text,
         email text, emails text[], abn text, phone text, property_ids text[]);
       CREATE TABLE property_maintenance (id text PRIMARY KEY, status text, pay_method text,
@@ -38,12 +39,13 @@ async function main() {
         has_parts boolean, parts_amount numeric, has_gst boolean, maintenance_amount_includes_gst boolean,
         invoice_description_en text);
       INSERT INTO landlords (id,name,archived) VALUES ('owner','Fixture owner',false);
-      INSERT INTO properties VALUES ('prop','QA-001','owner');
+      INSERT INTO properties VALUES ('prop','QA-001','owner','18 Fixture Avenue, Melbourne VIC 3000'),
+        ('prop-other','QA-002','owner','28 Test Street, Melbourne VIC 3000');
       INSERT INTO invoice_companies (id,code,legal_name,abn,is_default,bank_account_name,payment_note)
         VALUES ('issuer','QA','Fixture issuer','12345678900',true,'Should not display','Please transfer');
       INSERT INTO property_maintenance (id,status,pay_method,property_id,maintenance_amount,has_gst,maintenance_amount_includes_gst,invoice_description_en)
         VALUES ('order-a','closed','landlord_pay','prop',88,true,true,'Replaced damaged blind cord'),
-          ('order-b','closed','landlord_pay','prop',99,true,true,'Resealed shower'),
+          ('order-b','closed','landlord_pay','prop-other',99,true,true,'Resealed shower'),
           ('rent','closed','rent_deduction','prop',33,false,false,'Not eligible'),
           ('review','completed','landlord_pay','prop',33,false,false,'Not reviewed'),
           ('draft','closed','landlord_pay','prop',55,false,false,'Existing draft'),
@@ -130,6 +132,16 @@ async function main() {
     assert.equal(first.sent_at, null)
     assert.equal(first.due_date, null)
     assert.equal(first.sources[0].source_id, 'order-a')
+    const firstAddress = 'QA-001 / 18 Fixture Avenue, Melbourne VIC 3000'
+    const secondAddress = 'QA-002 / 28 Test Street, Melbourne VIC 3000'
+    assert.equal(first.bill_to_address, firstAddress)
+    assert.equal(second.bill_to_address, secondAddress)
+    assert.equal((await control.query('SELECT bill_to_address FROM invoices WHERE id=$1', [a])).rows[0].bill_to_address, firstAddress)
+    const previewCommaAddress = 'QA-001, 18 Fixture Avenue, Melbourne VIC 3000'
+    await control.query('UPDATE invoices SET bill_to_address=$1 WHERE id=$2', [previewCommaAddress, a])
+    assert.equal((await call('/' + a)).payload.bill_to_address, firstAddress)
+    assert.equal((await control.query('SELECT bill_to_address FROM invoices WHERE id=$1', [a])).rows[0].bill_to_address, previewCommaAddress)
+    await control.query('UPDATE invoices SET bill_to_address=$1 WHERE id=$2', [firstAddress, a])
     assert.deepEqual(await generate('draft'), { code: 200, payload: { invoice_id: 'draft-inv' } })
     assert.equal((await call('/draft-inv')).payload.status, 'paid')
     assert.equal((await call('/draft-inv')).payload.line_items[0].description, 'Draft work description')
@@ -138,7 +150,12 @@ async function main() {
     await control.query("UPDATE property_maintenance SET invoice_description_en='Post-issue change' WHERE id='old-fallback'")
     assert.equal((await generate('old-fallback')).code, 200)
     assert.equal((await call('/fallback-inv')).payload.line_items[0].description, 'Latest saved English')
+    assert.equal((await call('/fallback-inv')).payload.bill_to_address, firstAddress)
+    await control.query("UPDATE invoices SET bill_to_address=NULL WHERE id='fallback-inv'")
+    assert.equal((await call('/fallback-inv')).payload.bill_to_address, firstAddress)
+    assert.equal((await control.query("SELECT bill_to_address FROM invoices WHERE id='fallback-inv'")).rows[0].bill_to_address, null)
     assert.equal((await call('/issued-inv')).payload.status, 'issued')
+    assert.equal((await call('/issued-inv')).payload.bill_to_address, null)
     const edited = await call('/' + a, 'PATCH', {
       bill_to_name: 'Corrected fixture owner', payment_method: 'bank_transfer', amount_paid: 0,
       line_items: [{ description: 'Corrected blind cord description', quantity: 1, unit_price: 88, gst_type: 'GST_INCLUDED_10' }],
@@ -161,8 +178,17 @@ async function main() {
     assert.equal(preserved.payment_method, 'maintenance_owner_archive')
     await control.query(`INSERT INTO invoices (id,company_id,bill_to_name,status,invoice_no,total,amount_paid,amount_due,payment_method)
       VALUES ('ordinary','issuer','Ordinary fixture owner','paid','ORDINARY-COLLECTION',50,50,0,'bank_transfer');
+      UPDATE invoices SET primary_source_type='work_order', primary_source_id='order-a' WHERE id='ordinary';
       INSERT INTO invoice_line_items (id,invoice_id,description,quantity,unit_price,gst_type,tax_amount,line_subtotal,line_total,sort_order)
       VALUES ('ordinary-line','ordinary','Regular services',1,50,'GST_FREE',0,50,50,0)`)
+    assert.equal((await call('/ordinary')).payload.bill_to_address, null)
+    assert.equal((await call('/' + a, 'GET', undefined, 'fixture_no_perms')).code, 403)
+    await control.query("UPDATE properties SET address=' ' WHERE id='prop-other'")
+    assert.equal((await call('/' + results[2].payload.invoice_id)).payload.bill_to_address, secondAddress)
+    await control.query('UPDATE invoices SET bill_to_address=NULL WHERE id=$1', [results[2].payload.invoice_id])
+    assert.equal((await call('/' + results[2].payload.invoice_id)).payload.bill_to_address, 'QA-002')
+    await control.query("UPDATE property_maintenance SET property_id='unlinked' WHERE id='order-b'")
+    assert.equal((await call('/' + results[2].payload.invoice_id)).payload.bill_to_address, null)
     const reversible = await call('/ordinary/restore-pending', 'POST', {})
     assert.equal(reversible.code, 200)
     assert.equal(reversible.payload.status, 'issued')
@@ -182,6 +208,48 @@ async function main() {
         await context.addCookies([{ name: 'auth', value: fixtureToken, url: origin }])
         await context.addInitScript(token => localStorage.setItem('token', token), fixtureToken)
         const page = await context.newPage()
+        const preview = page.frameLocator('iframe[title=invoice-preview]')
+        async function assertProperty(address = firstAddress) {
+          await preview.getByText(first.invoice_no, { exact: true }).waitFor({ timeout: 60000 })
+          await preview.locator('.inv-band-left').getByText(address, { exact: true }).waitFor()
+          assert.equal(await preview.getByText('Service Property', { exact: true }).count(), 0)
+        }
+        async function assertPrintAndDownload(address = firstAddress) {
+          const printPage = await context.newPage()
+          await printPage.goto(origin + '/public/invoice-print?invoice_id=' + encodeURIComponent(a))
+          await printPage.locator('[data-invoice-ready="1"]').waitFor()
+          await printPage.emulateMedia({ media: 'print' })
+          await printPage.locator('.inv-band-left').getByText(address, { exact: true }).waitFor()
+          await printPage.close()
+          const download = page.waitForEvent('download', { timeout: 85000 })
+          await page.getByRole('button', { name: '下载 PDF', exact: true }).click()
+          const file = await download
+          const filePath = await file.path()
+          assert.ok(filePath)
+          assert.ok(file.suggestedFilename().includes(first.invoice_no))
+          assert.equal(fs.readFileSync(filePath).subarray(0, 5).toString(), '%PDF-')
+          if (process.env.MZ_INVOICE_TEST_KEEP_PDF === 'yes') fs.copyFileSync(filePath, dataDir + '/../qa-invoice.pdf')
+        }
+        if (propertyOnly) {
+          await page.goto(origin + '/finance/invoices/' + encodeURIComponent(a) + '/preview?from=maintenance', { timeout: 60000 })
+          await assertProperty()
+          await page.getByRole('button', { name: '编辑发票', exact: true }).click()
+          const input = page.getByRole('textbox', { name: '地址', exact: true })
+          await input.waitFor({ timeout: 60000 })
+          assert.equal(await input.inputValue(), firstAddress)
+          const changedAddress = 'QA-001 / 18 Fixture Avenue, Melbourne VIC 3000 (Corrected)'
+          await input.fill(changedAddress)
+          const [changed] = await Promise.all([
+            page.waitForResponse(r => new URL(r.url()).pathname === '/api/invoices/' + a && r.request().method() === 'PATCH'),
+            page.getByRole('button', { name: '保存修改', exact: true }).click(),
+          ])
+          assert.equal(changed.status(), 200, await changed.text())
+          await assertProperty(changedAddress)
+          assert.equal((await call('/' + a)).payload.bill_to_address, changedAddress)
+          await assertPrintAndDownload(changedAddress)
+          console.log('PASS: Bill To contains the property, editor address is prefilled and editable, saved address appears in real preview and downloadable PDF')
+          return
+        }
         await page.goto(origin + '/maintenance/records', { timeout: 60000 })
         await page.getByText('Fixture-rent', { exact: true }).waitFor({ timeout: 60000 })
         assert.equal(await page.getByRole('button', { name: '生成发票', exact: true }).count(), 0)
@@ -189,8 +257,7 @@ async function main() {
         await page.getByText('Fixture-two', { exact: true }).waitFor()
         await page.getByRole('button', { name: '生成发票', exact: true }).click()
         await page.waitForURL('**/preview?from=maintenance&list=*', { timeout: 60000 })
-        const preview = page.frameLocator('iframe[title=invoice-preview]')
-        await preview.getByText(first.invoice_no, { exact: true }).waitFor({ timeout: 60000 })
+        await assertProperty()
         await preview.getByText('No further payment is required.', { exact: true }).waitFor()
         assert.equal(await preview.getByText(/Please transfer|Should not display|Payment Instructions|Due date/).count(), 0)
         assert.match(await preview.locator('.inv-amount-due').innerText(), /Amount Due[\s\S]*\$0\.00[\s\S]*PAID/)
@@ -237,13 +304,7 @@ async function main() {
         await preview.getByText('No further payment is required.', { exact: true }).waitFor()
         assert.equal(await preview.getByText(/Please transfer|Should not display|Payment Instructions|Due date/).count(), 0)
         assert.match(await preview.locator('.inv-amount-due').innerText(), /Amount Due[\s\S]*\$0\.00[\s\S]*PAID/)
-        const download = page.waitForEvent('download', { timeout: 85000 })
-        await page.getByRole('button', { name: '下载 PDF', exact: true }).click()
-        const file = await download
-        const filePath = await file.path()
-        assert.ok(filePath)
-        assert.ok(file.suggestedFilename().includes(first.invoice_no))
-        assert.equal(fs.readFileSync(filePath).subarray(0, 5).toString(), '%PDF-')
+        await assertPrintAndDownload()
         await page.getByRole('button', { name: /返回维修记录/ }).click()
         await page.getByText('Fixture-two', { exact: true }).waitFor()
         assert.equal(await page.locator('.ant-pagination-item-2.ant-pagination-item-active').count(), 1)

@@ -12,6 +12,20 @@ export function maintenanceInvoiceIssueDate(now = new Date()) {
 const text = (v: unknown) => String(v ?? '').trim()
 const money = (v: unknown) => v == null || v === '' ? 0 : Number(v)
 
+export function maintenanceInvoiceAddress(property: { code?: unknown; address?: unknown }, separator = ' / ') {
+  const code = text(property.code).replace(/\s+/g, ' ')
+  const address = text(property.address).replace(/\s+/g, ' ')
+  if (!code || !address) return code || address || null
+  const leading = address.slice(0, code.length)
+  if (leading.toLowerCase() === code.toLowerCase() &&
+      (address.length === code.length || /^[\s,/#-]/.test(address.slice(code.length)))) {
+    const remainder = address.slice(code.length)
+    const afterComma = remainder.match(/^\s*,\s*(.+)$/)
+    return separator !== ', ' && afterComma ? `${leading}${separator}${afterComma[1]}` : address
+  }
+  return `${code}${separator}${address}`
+}
+
 export function maintenanceInvoiceLine(row: Record<string, unknown>, propertyCode: string) {
   const base = money(row.maintenance_amount)
   const parts = row.has_parts === true && row.maintenance_amount_includes_parts !== true ? money(row.parts_amount) : 0

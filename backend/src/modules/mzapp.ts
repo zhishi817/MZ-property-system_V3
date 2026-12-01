@@ -1,7 +1,15 @@
+import { buildManagerFieldNotices, type ManagerFieldNoticeInput } from '../lib/managerFieldNotices'
 import { deepCleaningWorkflowResponse } from '../lib/deepCleaningWorkflow'
 import { recordedCaptureTime } from '../lib/cleaningMediaWatermark'
 import { propertyFeedbackMutationLocked, enrichPropertyFeedbackLocks } from '../lib/propertyFeedbackPolicy'
-import { Router } from 'express'
+import { Router, type Request, type Response } from 'express'
+import { workerDeepCleanIntakeRouter } from './workerDeepCleanIntake'
+import { workerTaskCorrectionRouter } from './workerTaskCorrection'
+import { getWorkerVisitContext } from './workerVisitContext'
+import { REPAIR_BEFORE_PREFIX, workerRepairBeforePhotosRouter } from './workerRepairBeforePhotos'
+import { workerIssueSupplementsRouter } from './workerIssueSupplements'
+import { WORKER_ISSUE_SUPPLEMENT_PREFIX } from '../lib/workerIssueSupplementIdentity'
+import { fieldReplenishmentsRouter } from './fieldReplenishments'
 import { z } from 'zod'
 import { hasPg, pgPool, pgRunInTransaction } from '../dbAdapter'
 import multer from 'multer'
@@ -128,6 +136,7 @@ import {
 import { updatePasswordOnlyTaskSortOrder } from '../services/passwordOnlyTaskReorder'
 
 export const router = Router()
+router.use(fieldReplenishmentsRouter)
 
 const REQUIRED_COMPLETION_PHOTO_AREAS = ['toilet', 'living', 'sofa', 'bedroom', 'kitchen', 'shower_drain', 'remote_tv', 'vacuum_used'] as const
 
@@ -5159,7 +5168,6 @@ async function handleManagerFields(req: any, res: any) {
     )) {
       return res.status(400).json({ message: 'manager_field_items_conflict_with_legacy_fields' })
     }
-    let propertyCode = ''
     let propertyId = ''
     let prevRow: any = null
     try {
@@ -5179,7 +5187,6 @@ async function handleManagerFields(req: any, res: any) {
       )
       prevRow = r?.rows?.[0] || null
       propertyId = String(prevRow?.property_id || '').trim()
-      propertyCode = String(prevRow?.property_code || '').trim()
     } catch {}
     const fields: string[] = []
     const fieldNames: string[] = []
@@ -5192,8 +5199,6 @@ async function handleManagerFields(req: any, res: any) {
     const norm = (v: any) => String(v ?? '').replace(/\s+/g, ' ').trim()
     const eqNorm = (a: any, b: any) => norm(a) === norm(b)
     let nextKeysRequired: number | null = null
-    let prevKeysRequiredMin: number | null = null
-    let prevKeysRequiredMax: number | null = null
     let keysOrderIds: string[] = []
     let keysNullIds: string[] = []
     let keysTargetTaskIds: string[] = []
@@ -5262,10 +5267,7 @@ async function handleManagerFields(req: any, res: any) {
           keysTargetTaskIds = Array.from(new Set(incomingRows.map((x: any) => String(x.id || '').trim()).filter(Boolean))).sort()
           keysOrderIds = Array.from(new Set(incomingRows.map((x: any) => String(x.order_id || '').trim()).filter(Boolean)))
           keysNullIds = Array.from(new Set(incomingRows.filter((x: any) => !String(x.order_id || '').trim()).map((x: any) => String(x.id || '').trim()).filter(Boolean)))
-          if (!keysOrderIds.length && !keysNullIds.length) {
-            prevKeysRequiredMin = 1
-            prevKeysRequiredMax = 1
-          } else {
+          if (keysOrderIds.length || keysNullIds.length) {
             const rrk = await pool.query(
               `WITH target_orders AS (SELECT unnest($1::text[]) AS order_id),
                     i AS (SELECT unnest($2::text[]) AS id)
@@ -5279,18 +5281,10 @@ async function handleManagerFields(req: any, res: any) {
                   OR (t.order_id IS NULL AND t.id::text IN (SELECT id FROM i))`,
               [keysOrderIds, keysNullIds, nextK2],
             )
-            const minK = rrk?.rows?.[0]?.min_k == null ? 1 : Number(rrk.rows[0].min_k)
-            const maxK = rrk?.rows?.[0]?.max_k == null ? 1 : Number(rrk.rows[0].max_k)
             const diffCount = rrk?.rows?.[0]?.diff_count == null ? 0 : Number(rrk.rows[0].diff_count)
-            prevKeysRequiredMin = Number.isFinite(minK) ? Math.max(1, Math.min(2, Math.trunc(minK))) : 1
-            prevKeysRequiredMax = Number.isFinite(maxK) ? Math.max(1, Math.min(2, Math.trunc(maxK))) : 1
             if (Number.isFinite(diffCount)) nextKeysRequired = nextK2
           }
         } catch {
-          const fallback = prevRow?.keys_required == null ? 1 : Number(prevRow.keys_required)
-          const k0 = Number.isFinite(fallback) ? Math.max(1, Math.min(2, Math.trunc(fallback))) : 1
-          prevKeysRequiredMin = k0
-          prevKeysRequiredMax = k0
         }
       }
     }
@@ -5320,7 +5314,8 @@ async function handleManagerFields(req: any, res: any) {
 
     const passwordRequestId = parsed.data.password_verification?.request_id || crypto.randomUUID()
     const transactionResult = await pgRunInTransaction(async (client) => {
-      const passwordNoticeChanges: Array<{ field: string; before: any; after: any }> = [];
+      const passwordNoticeChanges: Array<{ taskId: string; field: 'old_code' | 'new_code'; before: any; after: any }> = []
+      let keyNoticeSnapshots: Array<{ id: string; order_id: string | null; task_date: string; keys_required: number }> = []
       const loadAuthoritativeUpdates = async (taskIds0: string[]) => {
         const taskIds = Array.from(new Set(taskIds0.map((id) => String(id || '').trim()).filter(Boolean))).sort()
         if (!taskIds.length) return []
@@ -5448,7 +5443,8 @@ async function handleManagerFields(req: any, res: any) {
       const lockedResult = await client.query(
         `SELECT id::text AS id, order_id::text AS order_id, status,
                 lower(COALESCE(task_type, type, '')) AS task_type,
-                property_id::text AS property_id, old_code, new_code
+                property_id::text AS property_id, old_code, new_code, checkout_time, checkin_time, guest_special_request,
+                COALESCE(task_date, date)::date::text AS task_date
          FROM cleaning_tasks
          WHERE id::text = ANY($1::text[])
            AND ${activeCleaningTaskWhereSql('')}
@@ -5505,18 +5501,18 @@ async function handleManagerFields(req: any, res: any) {
           `SELECT
              MIN(CASE WHEN t.order_id IS NULL THEN COALESCE(t.keys_required, 1) ELSE COALESCE(o.keys_required, t.keys_required, 1) END) AS min_k,
              MAX(CASE WHEN t.order_id IS NULL THEN COALESCE(t.keys_required, 1) ELSE COALESCE(o.keys_required, t.keys_required, 1) END) AS max_k,
-             SUM(CASE WHEN (CASE WHEN t.order_id IS NULL THEN COALESCE(t.keys_required, 1) ELSE COALESCE(o.keys_required, t.keys_required, 1) END) <> $2 THEN 1 ELSE 0 END) AS diff_count
+             SUM(CASE WHEN (CASE WHEN t.order_id IS NULL THEN COALESCE(t.keys_required, 1) ELSE COALESCE(o.keys_required, t.keys_required, 1) END) <> $2 THEN 1 ELSE 0 END) AS diff_count,
+             json_agg(json_build_object('id', t.id, 'order_id', t.order_id,
+               'task_date', COALESCE(t.task_date, t.date)::date::text,
+               'keys_required', CASE WHEN t.order_id IS NULL THEN COALESCE(t.keys_required, 1) ELSE COALESCE(o.keys_required, t.keys_required, 1) END) ORDER BY t.id) AS notice_snapshots
            FROM cleaning_tasks t
            LEFT JOIN orders o ON o.id::text = t.order_id::text
            WHERE t.id::text = ANY($1::text[])`,
           [keysTargetTaskIds, nextKeysRequired],
         )
         const lockedKeyValues = lockedKeyValuesResult?.rows?.[0] || {}
-        const lockedMin = lockedKeyValues.min_k == null ? 1 : Number(lockedKeyValues.min_k)
-        const lockedMax = lockedKeyValues.max_k == null ? 1 : Number(lockedKeyValues.max_k)
+        keyNoticeSnapshots = lockedKeyValues.notice_snapshots || []
         const lockedDiffCount = lockedKeyValues.diff_count == null ? 0 : Number(lockedKeyValues.diff_count)
-        prevKeysRequiredMin = Number.isFinite(lockedMin) ? Math.max(1, Math.min(2, Math.trunc(lockedMin))) : 1
-        prevKeysRequiredMax = Number.isFinite(lockedMax) ? Math.max(1, Math.min(2, Math.trunc(lockedMax))) : 1
         if (!Number.isFinite(lockedDiffCount) || lockedDiffCount <= 0) nextKeysRequired = null
       }
       if (generalTaskIds.length > 1 && managerItems.length) {
@@ -5623,7 +5619,7 @@ async function handleManagerFields(req: any, res: any) {
           const writtenRow = writtenPassword?.rows?.[0]
           for (const field of passwordWriteFields) {
             if (writtenRow && !eqNorm(row[field], writtenRow[field])) {
-              passwordNoticeChanges.push({ field, before: row[field], after: writtenRow[field] })
+              passwordNoticeChanges.push({ taskId, field, before: row[field], after: writtenRow[field] })
             }
           }
         }
@@ -5804,9 +5800,37 @@ async function handleManagerFields(req: any, res: any) {
       }
       const authoritativeTaskIds = Array.from(affected).sort()
       const authoritativeUpdates = await loadAuthoritativeUpdates(authoritativeTaskIds)
+      const noticeChanges: ManagerFieldNoticeInput[] = []
+      for (const row of lockedTasks) {
+        const patch = eventPatchByTask.get(String(row.id)) || {}
+        for (const field of ['checkout_time', 'checkin_time', 'guest_special_request'] as const) {
+          if (Object.prototype.hasOwnProperty.call(patch, field)) {
+            noticeChanges.push({ task: row, field, before: row[field], after: patch[field] })
+          }
+        }
+      }
+      for (const change of passwordNoticeChanges) {
+        const task = lockedTasks.find((row: any) => String(row.id) === change.taskId)
+        if (task) noticeChanges.push({ ...change, task })
+      }
+      if (nextKeysRequired != null) {
+        const seen = new Set<string>()
+        for (const task of keyNoticeSnapshots) {
+          const key = task.order_id ? 'order:' + task.order_id : 'task:' + task.id
+          if (seen.has(key) || Number(task.keys_required) === nextKeysRequired) continue
+          seen.add(key)
+          noticeChanges.push({ task, field: 'keys_required', before: task.keys_required, after: nextKeysRequired })
+        }
+      }
+      const noticeOperation = operationId || crypto.randomUUID()
+      const notices = buildManagerFieldNotices(noticeChanges).map((notice) => ({
+        ...notice, eventId: `manager_fields:${notice.taskId}:${noticeOperation}`,
+      }))
       const responseBody = {
         ok: true,
         manager_fields_receipt_version: 1,
+        manager_field_notices_version: 1,
+        manager_field_notices: notices.map(({ inboxBody, ...notice }) => notice),
         authoritative_updates: authoritativeUpdates,
         projection_refresh_required: managerItems.some((item) => item.checkin_time !== undefined)
           || parsed.data.checkin_time !== undefined,
@@ -5819,7 +5843,7 @@ async function handleManagerFields(req: any, res: any) {
           authoritative_task_ids: authoritativeTaskIds,
         })
       }
-      return { replayed: false, responseBody, affectedTaskIds: affected, passwordNoticeChanges }
+      return { replayed: false, responseBody, affectedTaskIds: affected, notices }
     })
     if (!transactionResult) throw new Error('pg not available')
     if (transactionResult.replayed) {
@@ -5829,16 +5853,6 @@ async function handleManagerFields(req: any, res: any) {
       })
     }
     const affectedTaskIds = transactionResult.affectedTaskIds
-    const checkoutTimeInput = parsed.data.checkout_time !== undefined
-      ? parsed.data.checkout_time
-      : managerItems.find((item) => item.checkout_time !== undefined)?.checkout_time
-    const checkinTimeInput = parsed.data.checkin_time !== undefined
-      ? parsed.data.checkin_time
-      : managerItems.find((item) => item.checkin_time !== undefined)?.checkin_time
-    const guestRequestInput = parsed.data.guest_special_request !== undefined
-      ? parsed.data.guest_special_request
-      : managerItems.find((item) => item.guest_special_request !== undefined)?.guest_special_request
-
     setImmediate(() => {
       ;(async () => {
         try {
@@ -5849,109 +5863,52 @@ async function handleManagerFields(req: any, res: any) {
         // the operation receipt. This block intentionally retains only broadcasts and
         // external notifications, which are best-effort post-commit side effects.
         try {
-          const { listCleaningTaskUserIdsBulk, listManagerUserIds } = require('./notifications')
-          const fmt = (label: string, next: any, prev: any) => `${label}：${norm(next) || '-'}（原：${norm(prev) || '-'}）`
-          const lines: string[] = []
-          if (checkoutTimeInput !== undefined && !eqNorm(checkoutTimeInput, prevRow?.checkout_time)) lines.push(fmt('退房时间', checkoutTimeInput, prevRow?.checkout_time))
-          if (checkinTimeInput !== undefined && !eqNorm(checkinTimeInput, prevRow?.checkin_time)) lines.push(fmt('入住时间', checkinTimeInput, prevRow?.checkin_time))
-          if ((transactionResult.passwordNoticeChanges || []).some((change) => change.field === 'old_code')) lines.push('旧密码：已更新（值已隐藏）')
-          if ((transactionResult.passwordNoticeChanges || []).some((change) => change.field === 'new_code')) lines.push('新密码：已更新（值已隐藏）')
-          if (guestRequestInput !== undefined && !eqNorm(guestRequestInput, prevRow?.guest_special_request)) lines.push(fmt('客人需求', guestRequestInput, prevRow?.guest_special_request))
-          if (parsed.data.keys_required !== undefined) {
-            const nextK = parsed.data.keys_required == null ? 1 : Number(parsed.data.keys_required)
-            if (Number.isFinite(nextK) && nextKeysRequired != null) {
-              const prevLabel =
-                prevKeysRequiredMin != null && prevKeysRequiredMax != null && prevKeysRequiredMin !== prevKeysRequiredMax
-                  ? `${prevKeysRequiredMin}/${prevKeysRequiredMax}`
-                  : (prevKeysRequiredMax != null ? String(prevKeysRequiredMax) : (prevRow?.keys_required == null ? '1' : String(prevRow.keys_required)))
-              lines.push(fmt('需挂钥匙套数', nextKeysRequired, prevLabel))
-            }
-          }
-          if (!lines.length) return
-          const hashText = (s: string) => {
-            let h = 0
-            for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
-            return String(h)
-          }
-          let afterRow: any = null
-          try {
-            const rAfter = await pool.query(
-              `SELECT t.property_id::text AS property_id, t.checkout_time, t.checkin_time, t.guest_special_request,
-                      CASE
-                        WHEN t.order_id IS NULL THEN COALESCE(t.keys_required, 1)
-                        ELSE COALESCE(o.keys_required, t.keys_required, 1)
-                      END AS keys_required,
-                      COALESCE(p_id.code, p_code.code, t.property_id::text) AS property_code
-               FROM cleaning_tasks t
-               LEFT JOIN orders o ON o.id::text = t.order_id::text
-               LEFT JOIN properties p_id ON (p_id.id::text) = (t.property_id::text)
-               LEFT JOIN properties p_code ON upper(p_code.code) = upper(t.property_id::text)
-               WHERE t.id=$1 LIMIT 1`,
-              [repId],
-            )
-            afterRow = rAfter?.rows?.[0] || null
-            if (!propertyId) propertyId = String(afterRow?.property_id || '').trim()
-            if (!propertyCode) propertyCode = String(afterRow?.property_code || '').trim()
-          } catch {}
-          const keyObj = {
-            checkout_time: afterRow?.checkout_time == null ? null : String(afterRow.checkout_time),
-            checkin_time: afterRow?.checkin_time == null ? null : String(afterRow.checkin_time),
-            old_code_changed: (transactionResult.passwordNoticeChanges || []).some((change) => change.field === 'old_code'),
-            new_code_changed: (transactionResult.passwordNoticeChanges || []).some((change) => change.field === 'new_code'),
-            password_request_id: verificationFields.length ? passwordRequestId : null,
-            guest_special_request: afterRow?.guest_special_request == null ? null : String(afterRow.guest_special_request),
-            keys_required: nextKeysRequired != null ? nextKeysRequired : (afterRow?.keys_required == null ? 1 : Number(afterRow.keys_required)),
-          }
-          const fieldsKey = hashText(JSON.stringify(keyObj))
-          const to = Array.from(new Set([...(await listCleaningTaskUserIdsBulk(Array.from(affectedTaskIds))), ...(await listManagerUserIds())]))
-          const changes: string[] = []
-          if (checkoutTimeInput !== undefined && !eqNorm(checkoutTimeInput, prevRow?.checkout_time)) changes.push('time')
-          if (checkinTimeInput !== undefined && !eqNorm(checkinTimeInput, prevRow?.checkin_time)) changes.push('time')
-          if ((transactionResult.passwordNoticeChanges || []).some((change) => change.field === 'old_code')) changes.push('password')
-          if ((transactionResult.passwordNoticeChanges || []).some((change) => change.field === 'new_code')) changes.push('password')
-          if (guestRequestInput !== undefined && !eqNorm(guestRequestInput, prevRow?.guest_special_request)) changes.push('note')
-          if (parsed.data.keys_required !== undefined && nextKeysRequired != null) changes.push('keys')
-          const title = propertyCode ? `任务信息更新：${propertyCode}` : '任务信息更新'
-          const body = lines.join('\n')
-          const inboxBody = lines.flatMap((line) => {
-            const field = line === '旧密码：已更新（值已隐藏）' ? 'old_code' : line === '新密码：已更新（值已隐藏）' ? 'new_code' : null
-            if (!field) return [line]
-            const saved = (transactionResult.passwordNoticeChanges || []).filter((change) => change.field === field)
-            return saved.length ? saved.map((change) => fmt(field === 'old_code' ? '旧密码' : '新密码', change.after, change.before)) : [line]
-          }).join('\n')
-          const eventId = `manager_fields:${propertyCode || repId}:${fieldsKey}`
-          const dedupeKey = nextKeysRequired != null
-            ? `manager_fields:${propertyCode || repId}:keys_required:${nextKeysRequired}`
-            : eventId
-          const data = {
-            entity: 'cleaning_task',
-            entityId: String(repId),
-            action: 'open_task',
-            kind: 'cleaning_task_manager_fields_updated',
-            task_ids: Array.from(affectedTaskIds),
-            property_code: propertyCode,
-            fields_key: fieldsKey,
-            event_id: eventId,
-            keys_required: nextKeysRequired,
-            dedupe_key: dedupeKey,
-          }
-          if (propertyId) {
-            const { emitNotificationEvent } = require('../services/notificationEvents')
-            await emitNotificationEvent({
-              type: 'CLEANING_TASK_UPDATED',
-              policyKey: 'task_requirements_changed',
-              entity: 'cleaning_task',
-              entityId: String(repId),
-              propertyId,
-              eventId,
-              updatedAt: new Date().toISOString(),
-              changes,
-              title,
-              body,
-              inboxBody,
-              data,
-              actorUserId: String(user?.sub || ''),
-            })
+          for (const notice of transactionResult.notices || []) {
+            const eventId = notice.eventId
+            try {
+              // Use the changed task's property for notification scope, not the
+              // representative request task's property. Recheck booking identity
+              // before sending if the task was relinked after the transaction.
+              const target = await pool.query(
+                `SELECT COALESCE(p_id.id::text, p_code.id::text, t.property_id::text) AS property_id,
+                        COALESCE(p_id.code, p_code.code, t.property_id::text) AS property_code
+                 FROM cleaning_tasks t
+                 LEFT JOIN properties p_id ON p_id.id::text = t.property_id::text
+                 LEFT JOIN properties p_code ON upper(p_code.code) = upper(t.property_id::text)
+                 WHERE t.id::text = $1 AND t.order_id::text IS NOT DISTINCT FROM $2::text
+                 LIMIT 1`,
+                [notice.taskId, notice.orderId],
+              )
+              const targetProperty = target.rows?.[0]
+              if (!targetProperty?.property_id) continue
+              const targetCode = String(targetProperty.property_code || '').trim()
+              await emitNotificationEvent({
+                type: 'CLEANING_TASK_UPDATED',
+                policyKey: 'task_requirements_changed',
+                entity: 'cleaning_task',
+                entityId: notice.taskId,
+                propertyId: String(targetProperty.property_id),
+                eventId,
+                updatedAt: new Date().toISOString(),
+                changes: notice.changes,
+                title: targetCode ? `任务信息更新：${targetCode}` : '任务信息更新',
+                body: notice.body,
+                inboxBody: notice.inboxBody,
+                data: {
+                  entity: 'cleaning_task',
+                  entityId: notice.taskId,
+                  action: 'open_task',
+                  kind: 'cleaning_task_manager_fields_updated',
+                  task_ids: [notice.taskId],
+                  changed_task_id: notice.taskId,
+                  changed_order_id: notice.orderId,
+                  task_date: notice.taskDate,
+                  property_code: targetCode,
+                  event_id: eventId,
+                },
+                actorUserId: String(user?.sub || ''),
+              })
+            } catch {}
           }
         } catch {}
       })().catch(() => {})
@@ -7948,6 +7905,11 @@ router.patch('/work-tasks/:id/photos', requireR5TaskRuntimeSchema, async (req, r
     if (isOfflineTask && photoUrls.length !== normalizeWorkTaskPhotoUrls(parsed.data.photo_urls).length) {
       return res.status(400).json({ code: 'invalid_task_photo_reference', message: 'invalid_task_photo_reference' })
     }
+    // The legacy provider replaces the entire photo set. Once append-only
+    // repair evidence is present, it must not be removed or imported here.
+    if (photoUrls.some(reference => reference.includes(REPAIR_BEFORE_PREFIX) || reference.includes(WORKER_ISSUE_SUPPLEMENT_PREFIX))) {
+      return res.status(409).json({ code: 'repair_before_append_only' })
+    }
 
     const client = await pgPool.connect()
     try {
@@ -7959,8 +7921,13 @@ router.patch('/work-tasks/:id/photos', requireR5TaskRuntimeSchema, async (req, r
          WHERE id=$1
            AND lower(COALESCE(status, '')) NOT IN ('done', 'completed', 'ready', 'cancelled', 'canceled', 'closed')
            AND ($3::boolean OR COALESCE(assignee_id::text, '') = $4::text)
+           AND (source_type <> 'external_maintenance_orders' OR NOT EXISTS (
+             SELECT 1 FROM jsonb_array_elements_text(
+               CASE WHEN jsonb_typeof(work_tasks.photo_urls)='array' THEN work_tasks.photo_urls ELSE '[]'::jsonb END
+             ) AS before_ref(value) WHERE left(before_ref.value, length($5::text))=$5::text
+           ))
          RETURNING id, source_type, source_id, assignee_id, property_id, photo_urls`,
-        [id, JSON.stringify(photoUrls), canViewAll(user), userId],
+        [id, JSON.stringify(photoUrls), canViewAll(user), userId, REPAIR_BEFORE_PREFIX],
       )
       const out = updated?.rows?.[0] || null
       if (!out) {
@@ -8178,7 +8145,15 @@ router.post('/work-task-participants/set', requireR5TaskRuntimeSchema, async (re
   }
 })
 
-router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
+router.use(workerTaskCorrectionRouter)
+router.use(workerRepairBeforePhotosRouter)
+router.use(workerIssueSupplementsRouter)
+router.use(workerDeepCleanIntakeRouter)
+router.get('/work-tasks/:id/worker-visit-context', getWorkerVisitContext)
+
+const exactFollowupSources = ['property_deep_cleaning', 'property_maintenance', 'external_maintenance_orders', 'property_daily_necessities']
+
+async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
   const workTasksStartedAt = Date.now()
   let workTasksLastStepAt = workTasksStartedAt
   const workTasksTimings: string[] = []
@@ -8187,11 +8162,11 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
     workTasksTimings.push(`${name}:${now - workTasksLastStepAt}`)
     workTasksLastStepAt = now
   }
-  const dateFrom = dayOnly((req.query as any)?.date_from)
-  const dateTo = dayOnly((req.query as any)?.date_to)
+  const dateFrom = exactId ? '1970-01-01' : dayOnly((req.query as any)?.date_from)
+  const dateTo = exactId ? '1970-01-01' : dayOnly((req.query as any)?.date_to)
   const view = String((req.query as any)?.view || 'mine').trim().toLowerCase() === 'all' ? 'all' : 'mine'
   if (!dateFrom || !dateTo) return res.status(400).json({ message: 'invalid date range' })
-  const rangeDays = inclusiveDateRangeDays(dateFrom, dateTo)
+  const rangeDays = exactId ? 1 : inclusiveDateRangeDays(dateFrom, dateTo)
   if (!rangeDays) return res.status(400).json({ message: 'invalid date range' })
   const logSlowWorkTasks = (status: string, extra = '') => {
     const totalMs = Date.now() - workTasksStartedAt
@@ -8240,7 +8215,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
   markWorkTasksStep('permissions')
 
   try {
-    if (!hasPg || !pgPool) return res.json([])
+    if (!hasPg || !pgPool) return exactId ? res.status(503).json({ code: 'work_task_detail_unavailable' }) : res.json([])
     await assertWorkTasksSchemaReady()
     assertR5TaskRuntimeSchemaReady()
     markWorkTasksStep('schema')
@@ -8255,8 +8230,8 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
       // the same SQL shape can project prior-executor history.  That history is
       // enabled only for a scoped (non-manager-pool) request; managers keep the
       // canonical task row and do not get a viewer-specific duplicate.
-      const vals: any[] = [dateFrom, dateTo, userId, !allowAll]
-      where.push(`(
+      const vals: any[] = [exactId ? null : dateFrom, exactId ? null : dateTo, userId, !allowAll]
+      if (!exactId) where.push(`(
         (w.is_work_record AND COALESCE(
           w.work_record_date,
           CASE
@@ -8332,6 +8307,20 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
             )
           )
         )`)
+      }
+      // Apply the same eligibility as a dated list, without a date window.
+      // Prior-executor history is projected by the existing permission SQL.
+      if (exactId) where.push(`(
+        (w.is_work_record AND COALESCE(w.work_record_date,
+          CASE WHEN lower(COALESCE(w.source_record_status, '')) IN ('cancelled', 'canceled') THEN w.scheduled_date END
+        ) IS NOT NULL)
+        OR (NOT w.is_work_record AND w.scheduled_date IS NOT NULL)
+      )`)
+      let exactPredicate = ''
+      if (exactId) {
+        vals.push(exactId, exactFollowupSources)
+        exactPredicate = `WHERE $1::date IS NULL AND $2::date IS NULL
+          AND base.id = $${vals.length - 1} AND base.source_type = ANY($${vals.length}::text[])`
       }
       const sql = `
         WITH work_pool AS (
@@ -8595,6 +8584,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
             THEN base.assignee_id
           ELSE COALESCE(maintenance_record_event.actor_user_id, work_record_event.caused_by_user_id)
         END
+        ${exactPredicate}
         )
         SELECT w.*
         FROM work_pool w
@@ -8702,7 +8692,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
         })
       }
 
-      if (managerCanSeeAllTaskPool) {
+      if (!exactId && managerCanSeeAllTaskPool) {
         const historyResult = await pgPool.query(
           `WITH execution_evidence AS (
              SELECT
@@ -8826,7 +8816,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
     // event keeps a read-only placeholder on every former date.  Existing
     // tasks without such an event are intentionally not backfilled here: this
     // endpoint must not invent history.
-    {
+    if (!exactId) {
       const vals: any[] = [dateFrom, dateTo]
       const accessWhere: string[] = []
       if (managerCanSeeAllTaskPool) {
@@ -8926,7 +8916,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
         })
       }
     }
-    markWorkTasksStep('rescheduled_records')
+    if (!exactId) markWorkTasksStep('rescheduled_records')
 
     const cleaningPoolStartedAt = Date.now()
     let cleaningPoolLastStepAt = cleaningPoolStartedAt
@@ -8935,7 +8925,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
       workTasksTimings.push(`cleaning_${name}:${now - cleaningPoolLastStepAt}`)
       cleaningPoolLastStepAt = now
     }
-    {
+    if (!exactId) {
       const isCleanerView = isCleanerRole(user) || isCleanerInspectorRole(user)
       const isInspectorView = isInspectorRole(user) || isCleanerInspectorRole(user)
       const wantCleaner = allowAllCleaningTasks || isCleanerView
@@ -11261,7 +11251,7 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
       }
     }
 
-    if (allowAllCleaningTasks) {
+    if (!exactId && allowAllCleaningTasks) {
       const merged: any[] = []
       const byKey = new Map<string, any[]>()
       for (const it of out) {
@@ -11672,9 +11662,11 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
       out.length = 0
       out.push(...merged)
     }
-    markCleaningPoolStep('assembly')
-    workTasksTimings.push(`cleaning_pool:${Date.now() - cleaningPoolStartedAt}`)
-    workTasksLastStepAt = Date.now()
+    if (!exactId) {
+      markCleaningPoolStep('assembly')
+      workTasksTimings.push(`cleaning_pool:${Date.now() - cleaningPoolStartedAt}`)
+      workTasksLastStepAt = Date.now()
+    }
 
     const visibleOut = projectDailyTaskListItems(out, {
       includeManagerUnassignedOffline: managerCanSeeAllTaskPool,
@@ -12003,6 +11995,12 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
     markWorkTasksStep('response_map')
     setWorkTasksTimingHeaders()
     logSlowWorkTasks('success', `tasks=${responseOut.length}`)
+    if (exactId) {
+      res.setHeader('Cache-Control', 'private, no-store')
+      const task = responseOut.find((item) => item.id === exactId)
+      if (!task) return res.status(404).json({ code: 'work_task_detail_not_found' })
+      return res.json({ task })
+    }
     return res.json(responseOut)
   } catch (e: any) {
     markWorkTasksStep('error')
@@ -12014,6 +12012,21 @@ router.get('/work-tasks', requireR5TaskRuntimeSchema, async (req, res) => {
     }
     return res.status(500).json({ message: e?.message || 'mzapp_work_tasks_failed' })
   }
+}
+
+router.get('/work-tasks', requireR5TaskRuntimeSchema, (req, res) => projectWorkTasks(req, res))
+router.get('/work-tasks/detail/:id', (req, res, next) => {
+  if ((req as any).session_unverified) {
+    res.set('Cache-Control', 'private, no-store')
+    return res.status(503).json({ code: 'work_task_detail_unavailable' })
+  }
+  return next()
+}, requireR5TaskRuntimeSchema, (req, res) => {
+  const id = String(req.params.id || '').trim()
+  if (!id || id.length > 200 || !/^[A-Za-z0-9:_-]+$/.test(id)) {
+    return res.status(400).json({ code: 'invalid_work_task_id' })
+  }
+  return projectWorkTasks(req, res, id)
 })
 
 const guestReadyNotificationMutationSchema = z.object({

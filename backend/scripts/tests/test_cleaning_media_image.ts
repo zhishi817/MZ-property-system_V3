@@ -33,7 +33,7 @@ async function main() {
   assert.match(route, /hasGuestLuggageSourceConflict/, 'a temporary-notice key that collides with another recorded source must fail closed')
   assert.match(route, /!hasTaskOrDayEndMedia \|\| \(matchingMediaRows\.length > 0 && hasTaskContextMismatch\)\s*\? await findPropertyFeedbackMediaRows\(pgPool, key, workTaskId\)/, 'feedback-only keys and mismatched historical task contexts must resolve exact feedback history with canonical work-task context without slowing the ordinary task/day-end path')
   assert.match(route, /hasTaskOrDayEndMedia \|\| feedbackMediaRows\.length > 0/, 'a temporary-notice key colliding with task, day-end, feedback, or external-maintenance media must fail closed')
-  assert.match(route, /const canView = hasGuestLuggageContext\s*\?\s*!hasGuestLuggageSourceConflict/, 'a supplied temporary-notice id must be authorized only through its exact notice association')
+  assert.match(route, /const canView = key\.startsWith\(FIELD_REPLENISHMENT_PROOF_PREFIX\)\s*\? !hasGuestLuggageContext[^?]*?&& await canViewFieldReplenishmentProof\([^\n]*\)\s*:\s*hasGuestLuggageContext\s*\?\s*!hasGuestLuggageSourceConflict/, 'a supplied temporary-notice id must be authorized only through its exact notice association')
   assert.match(route, /FROM cleaning_day_end_media/, 'media proxy must resolve recorded day-end handover photos')
   assert.match(route, /isExclusiveDayEndHandoverMedia\(/, 'the owner/date day-end branch must reject a key recorded by any other private-media source before reading R2')
   assert.match(route, /findPropertyFeedbackMediaRows\(pgPool, dayEndKey\)/, 'the owner/date day-end branch must include feedback and external-maintenance records in cross-source collision detection')

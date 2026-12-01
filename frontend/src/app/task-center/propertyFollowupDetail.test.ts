@@ -1,7 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
-import { followupDetailModel, followupPhotoUrl, followupSource, loadFollowupPhoto } from './propertyFollowupDetail'
+import { followupDetailErrorText, followupDetailModel, followupPhotoUrl, followupSource, formatFollowupSubmittedAt, loadFollowupPhoto } from './propertyFollowupDetail'
 
 describe('property follow-up details', () => {
+  it('formats original submission time in Melbourne in both daylight and standard time', () => {
+    expect(formatFollowupSubmittedAt('2026-11-15T23:11:17.417Z')).toBe('2026-11-16 10:11')
+    expect(formatFollowupSubmittedAt('2026-07-15T23:11:17.417Z')).toBe('2026-07-16 09:11')
+    expect(formatFollowupSubmittedAt(null)).toBeNull()
+    expect(formatFollowupSubmittedAt('invalid')).toBeNull()
+  })
+
+  it('distinguishes a confirmed missing daily record from missing routes and other failures', () => {
+    const source = 'property_daily_necessities'
+    expect(followupDetailErrorText({ status: 404, code: 'daily_necessity_not_found' }, source)).toContain('已不存在')
+    expect(followupDetailErrorText({ status: 404 }, source)).toContain('暂时')
+    expect(followupDetailErrorText({ status: 500 }, source)).toContain('暂时')
+    expect(followupDetailErrorText({ status: 403 }, source)).toContain('权限')
+  })
+
   it('keeps two issues in the same bathroom separate and combines only that record’s photos', () => {
     const base = { id: 'deep-fixture-a', project_desc: '浴室', category: '浴室' }
     const first = followupDetailModel('property_deep_cleaning', {

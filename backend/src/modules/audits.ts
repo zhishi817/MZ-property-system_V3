@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from '../store'
 import { hasPg, pgPool } from '../dbAdapter'
+import { WORKER_ISSUE_SUPPLEMENT_ENTITY } from '../lib/workerIssueSupplementIdentity'
 
 export const router = Router()
 
@@ -10,8 +11,8 @@ router.get('/', (req, res) => {
     try {
       if (hasPg && pgPool) {
         const limit = Math.max(1, Math.min(500, Number(limitRaw || 200)))
-        const params: any[] = []
-        const where: string[] = []
+        const params: any[] = [WORKER_ISSUE_SUPPLEMENT_ENTITY]
+        const where: string[] = ['a.entity <> $1']
         if (entity) { params.push(String(entity)); where.push(`a.entity=$${params.length}`) }
         if (entity_id) { params.push(String(entity_id)); where.push(`a.entity_id=$${params.length}`) }
         const beforeTs = String(before || '').trim() || String(cursor || '').trim()
@@ -48,9 +49,10 @@ router.get('/', (req, res) => {
     }
     const limit = Math.max(1, Math.min(500, Number(limitRaw || 200)))
     const byId: Record<string, any> = Object.fromEntries((db.users || []).map((u: any) => [String(u.id), u]))
+    const privateExcluded = db.audits.filter(a => a.entity !== WORKER_ISSUE_SUPPLEMENT_ENTITY)
     const list = entity
-      ? db.audits.filter(a => a.entity === entity && (!entity_id || a.entity_id === entity_id))
-      : db.audits
+      ? privateExcluded.filter(a => a.entity === entity && (!entity_id || a.entity_id === entity_id))
+      : privateExcluded
     const sliced = list.slice(-limit)
     const items = sliced.map((a: any) => {
       const u = a.actor_id ? byId[String(a.actor_id)] : null

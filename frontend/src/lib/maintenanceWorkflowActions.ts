@@ -82,6 +82,26 @@ export function internalMaintenanceHasNewCompletionPhoto(currentPhotoUrls?: stri
   })
 }
 
+// The drawer and submit handler must agree on when a newly uploaded photo
+// triggers completion, otherwise the server can reject the hidden repairer.
+export function internalMaintenanceCompletionPlan(input: {
+  canManageWorkflow: boolean
+  currentStatus: string
+  targetStatus: string
+  photoCount: number
+  hasNewPhoto: boolean
+  selectedAssigneeId?: string | null
+  currentAssigneeId?: string | null
+}) {
+  const active = ['pending_assignment', 'assigned', 'in_progress'].includes(input.currentStatus)
+  const implicit = input.canManageWorkflow && active && input.targetStatus === input.currentStatus
+    && input.photoCount > 0 && input.hasNewPhoto
+  const targetStatus = implicit ? 'pending_review' : input.targetStatus
+  const completing = input.canManageWorkflow && active && ['pending_review', 'closed'].includes(targetStatus)
+  const actualAssigneeId = String(input.selectedAssigneeId || '').trim() || String(input.currentAssigneeId || '').trim()
+  return { targetStatus, completing, actualAssigneeId }
+}
+
 export function shouldUpdateInternalMaintenanceRecordViaCrud(input: {
   assignmentChanged: boolean
   recordActualRepairerWithCompletion: boolean

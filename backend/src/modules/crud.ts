@@ -1286,8 +1286,30 @@ router.get('/:resource', requireResourcePerm('view'), async (req, res) => {
   }
 });
 
-router.get('/:resource/:id', requireResourcePerm('view'), async (req, res) => {
+router.get('/:resource/:id', (req, res, next) => {
+  if (req.params.resource === 'property_daily_necessities' && (req as any).session_unverified) {
+    res.set('Cache-Control', 'private, no-store')
+    return res.status(503).json({ code: 'daily_necessity_detail_unavailable' })
+  }
+  return next()
+}, requireResourcePerm('view'), async (req, res) => {
   const { resource, id } = req.params
+  // Task Center needs single-record evidence, not generic list or mutation access.
+  if (resource === 'property_daily_necessities') {
+    try {
+      const row = hasPg ? (await pgPool!.query(
+        `SELECT id, item_name, quantity, note, photo_urls, before_photo_urls, after_photo_urls
+           FROM property_daily_necessities
+          WHERE id = $1 AND deleted_at IS NULL`,
+        [id],
+      )).rows[0] : ((db as any).propertyDailyNecessities || []).find((item: any) => item.id === id && !item.deleted_at)
+      if (!row) return res.status(404).json({ code: 'daily_necessity_not_found' })
+      const { item_name, quantity, note, photo_urls, before_photo_urls, after_photo_urls } = row
+      return res.json({ id: row.id, item_name, quantity, note, photo_urls, before_photo_urls, after_photo_urls })
+    } catch {
+      return res.status(500).json({ code: 'daily_necessity_detail_unavailable' })
+    }
+  }
   if (!okResource(resource)) return res.status(404).json({ message: 'resource not allowed' })
   if (hasPg && resource === 'property_maintenance' && !isMaintenanceRuntimeSchemaReady()) {
     return res.status(503).json({ code: 'maintenance_runtime_schema_not_ready' })

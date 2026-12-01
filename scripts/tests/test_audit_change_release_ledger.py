@@ -1455,5 +1455,176 @@ This prose mentions `src/unrecorded.ts` — it is not a file-list bullet.
         self.assertIn("NOT VERIFIED", coverage_output.getvalue())
 
 
+class LayeredHunkScopeTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        git(self.root, "init", "-q")
+        git(self.root, "config", "user.name", "Fixture")
+        git(self.root, "config", "user.email", "fixture@example.invalid")
+        self.base = self.commit({"docs/change-release-ledger.md": "# Change Release Ledger\n"})
+        self.first = self.commit({"src/feature.txt": "initial text\n"})
+        self.receipt_end = self.commit({"docs/change-release-ledger.md": "receipt\n"})
+        self.second = self.commit({"src/feature.txt": "corrected text\n"})
+        self.head = self.commit({"docs/change-release-ledger.md": "updated receipt\n"})
+        self.sections = AUDITOR.parse_crl_sections_text(
+            self.scope(1, self.base, self.receipt_end, include_ledger=True)
+            + self.scope(2, self.receipt_end, self.second)
+        )
+        self.layers = [
+            self.layer(1, self.base, self.receipt_end),
+            self.layer(2, self.receipt_end, self.second),
+        ]
+
+    def commit(self, paths):
+        for path, content in paths.items():
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(content)
+            git(self.root, "add", "--", path)
+        git(self.root, "commit", "-qm", "fixture")
+        return git(self.root, "rev-parse", "HEAD")
+
+    def scope(self, n, start, end, *, include_ledger=False):
+        path, digest = next(iter(AUDITOR.diff_hunk_fingerprints(
+            self.root, "src/feature.txt", f"{start}...{end}"
+        )))
+        ledger = "- `docs/change-release-ledger.md` — receipt\n" if include_ledger else ""
+        return (
+            f"## CRL-20261201-{n:03d} — fixture\n"
+            f"- **Repository:** `{EXPECTED_REPOSITORY}`\n"
+            f"### Files / Areas\n- `{path}` — fixture\n{ledger}"
+            f"### Staged Commit Scope\n- **Repository:** `{EXPECTED_REPOSITORY}`\n"
+            f"- **Status:** prepared\n- **Untracked review:** none\n"
+            f"- `{path}` — SHA-256: `{digest}`\n"
+        )
+
+    def layer(self, n, start, end):
+        return {
+            "end": end,
+            "crls": [f"{EXPECTED_REPOSITORY}/CRL-20261201-{n:03d}"],
+            "patch_sha256": AUDITOR.content_patch_sha256(self.root, start, end),
+        }
+
+    def issues(self, *, head=None, candidate=None):
+        return AUDITOR.layered_hunk_scope_issues(
+            self.root, self.base, head or self.head, candidate or self.second,
+            list(self.sections.values()), json.dumps(self.layers), EXPECTED_REPOSITORY,
+        )
+
+    def test_reconciles_coalesced_file_addition_without_rewriting_historical_scopes(self):
+        self.assertNotEqual(
+            AUDITOR.diff_hunk_fingerprints(self.root, "src/feature.txt", f"{self.base}...{self.head}"),
+            AUDITOR.selected_scope_hunks(list(self.sections.values())),
+        )
+        self.assertEqual(self.issues(), [])
+
+    def test_rejects_wrong_patch_even_on_exact_ancestry(self):
+        self.layers[1]["patch_sha256"] = "0" * 64
+        self.assertIn("patch fingerprint differs", self.issues()[0])
+
+    def test_rejects_reused_crl_and_unconsumed_crl(self):
+        self.layers[1]["crls"] = self.layers[0]["crls"]
+        self.assertIn("previously unused", self.issues()[0])
+
+    def test_rejects_ref_alias_instead_of_immutable_commit_id(self):
+        self.layers[1]["end"] = "HEAD"
+        self.assertIn("full commit SHA", self.issues()[0])
+
+    def test_rejects_non_ledger_tail(self):
+        git(self.root, "checkout", "-q", "--detach", self.second)
+        tail = self.commit({"src/extra.txt": "unreviewed\n"})
+        self.assertIn("ledger-only receipt", self.issues(head=tail)[0])
+
+    def test_rejects_unselected_file_in_layer_even_with_updated_patch_fingerprint(self):
+        git(self.root, "checkout", "-q", "--detach", self.receipt_end)
+        extra = self.commit({"src/feature.txt": "corrected text\n", "src/extra.txt": "unreviewed\n"})
+        self.layers[1] = self.layer(2, self.receipt_end, extra)
+        self.assertIn("outside its own selected CRLs", self.issues(head=extra, candidate=extra)[0])
+
+    def test_rejects_unreviewed_hunk_even_with_updated_patch_fingerprint(self):
+        git(self.root, "checkout", "-q", "--detach", self.receipt_end)
+        changed = self.commit({"src/feature.txt": "unreviewed\n"})
+        self.layers[1] = self.layer(2, self.receipt_end, changed)
+        self.assertIn("committed hunk fingerprints", self.issues(head=changed, candidate=changed)[0])
+
+    def test_rejects_hidden_extra_content_commit_in_one_layer(self):
+        git(self.root, "checkout", "-q", "--detach", self.receipt_end)
+        self.commit({"src/feature.txt": "hidden intermediate change\n"})
+        changed = self.commit({"src/feature.txt": "corrected text\n"})
+        self.layers[1] = self.layer(2, self.receipt_end, changed)
+        self.assertIn("exactly one content commit", self.issues(head=changed, candidate=changed)[0])
+
+    def test_rejects_sensitive_marker_removed_in_a_later_receipt(self):
+        git(self.root, "checkout", "-q", "--detach", self.first)
+        ledger = "docs/change-release-ledger.md"
+        self.commit({ledger: "-----BEGIN " + "PRIVATE KEY-----\n"})
+        end = self.commit({ledger: "receipt\n"})
+        candidate = self.commit({"src/feature.txt": "corrected text\n"})
+        self.layers = [self.layer(1, self.base, end), self.layer(2, end, candidate)]
+        self.assertEqual(AUDITOR.sensitive_categories(self.root, self.base, end, [ledger]), [])
+        self.assertIn("sensitive information in a commit", self.issues(head=candidate, candidate=candidate)[0])
+
+    def test_rejects_generated_metadata_path_removed_in_a_later_receipt(self):
+        git(self.root, "checkout", "-q", "--detach", self.first)
+        path = "docs/change-release-ledger.d/coverage/hidden.js"
+        self.commit({path: "generated fixture\n"})
+        git(self.root, "rm", "--", path)
+        end = self.commit({"docs/change-release-ledger.md": "receipt\n"})
+        candidate = self.commit({"src/feature.txt": "corrected text\n"})
+        self.layers = [self.layer(1, self.base, end), self.layer(2, end, candidate)]
+        self.assertNotIn(path, AUDITOR.range_paths(self.root, self.base, candidate))
+        self.assertIn("generated paths hidden", self.issues(head=candidate, candidate=candidate)[0])
+
+    def test_release_report_keeps_independent_review_and_authorization_required(self):
+        git(self.root, "update-ref", "refs/remotes/origin/Dev", self.base)
+        core = (
+            self.scope(1, self.base, self.receipt_end, include_ledger=True)
+            + self.scope(2, self.receipt_end, self.second)
+            + f"""
+### Release Attempts
+
+#### RA-20261201-001
+
+- Repository: {EXPECTED_REPOSITORY}
+- Selected CRLs: CRL-20261201-001, CRL-20261201-002
+- Selected CRL identities: {EXPECTED_REPOSITORY}/CRL-20261201-001, {EXPECTED_REPOSITORY}/CRL-20261201-002
+- Intended action: push
+- Branch: codex/layered-fixture
+- Base: origin/Dev@{self.base}; fetched at fixture-time
+- Commit SHA: {self.second}
+- Candidate patch SHA-256: {AUDITOR.content_patch_sha256(self.root, self.base, self.second)}
+- Dependencies: none
+- Required validation: PASS
+- Shared-hunk review: PASS
+- Generated-file review: not applicable
+- Technical state: committed
+- Action conclusion: GO; blockers: none
+- Hunk layers: {json.dumps(self.layers)}
+"""
+        )
+        for auth, review, expected in [
+            ("approved-for-push", "GO", "GO"),
+            ("selected-for-commit", "GO", "NOT VERIFIED"),
+            ("approved-for-push", "NO-GO", "BLOCKED"),
+        ]:
+            with self.subTest(auth=auth, review=review):
+                git(self.root, "checkout", "-q", "--detach", self.second)
+                head = self.commit({
+                    "docs/change-release-ledger.md":
+                    f"{core}- User authorization: {auth}\n- Independent review: {review}\n"
+                })
+                report = AUDITOR.build_release_report(
+                    self.root, EXPECTED_REPOSITORY, EXPECTED_REPOSITORY, self.base, head,
+                    ["CRL-20261201-001", "CRL-20261201-002"],
+                )
+                self.assertEqual(report["conclusion"], expected, report)
+                self.assertIn(
+                    ("committed hunk fingerprints", "PASS"),
+                    [(c["gate"], c["result"]) for c in report["checks"]],
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
