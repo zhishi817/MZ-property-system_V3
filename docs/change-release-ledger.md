@@ -60,6 +60,45 @@
 - Independent review: `GO` for local commit only; rereview on this exact non-ledger patch fingerprint closed the earlier P1 with no new findings.
 - Action conclusion: `GO`; blockers: none for local commit. No push, PR, merge, deploy or production validation authorized.
 
+#### RA-20261201-213
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-006`, `CRL-20261201-007`, `CRL-20261201-008`, `CRL-20261201-009`, `CRL-20261201-010`, `CRL-20261201-011`, `CRL-20261201-012`, `CRL-20261201-013`, `CRL-20261201-014`
+- Selected CRL identities: `root/CRL-20261201-006`, `root/CRL-20261201-007`, `root/CRL-20261201-008`, `root/CRL-20261201-009`, `root/CRL-20261201-010`, `root/CRL-20261201-011`, `root/CRL-20261201-012`, `root/CRL-20261201-013`, `root/CRL-20261201-014`
+- Intended action: `commit` (ledger-only receipt for the complete #466 candidate; not push).
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T11:24:47Z`.
+- Candidate patch SHA-256: `15941c8aca711f98d15059e0666c8ca5e446cf04dabafd6543baa77be835f782`.
+- Commit SHA: `9e25a464b55b5fd4132e11c54aac71b964c0a04b`; exact content. The final audit head adds only this receipt.
+- Dependencies: `mobile/CRL-20261201-004@5dffffca2ff3ef1655fac923c55f2a40871aa4ba`
+- Required validation: `PASS`; independently rechecked backend TypeScript, scoped API and media tests, 63 handover cases, 395 web tests, and 64 auditor tests. Earlier App CI is unchanged. GitHub checks for a future new PR head and device verification remain pending.
+- Shared-hunk review: `PASS`; exact, independently reconciled ranges of 196, 13 and 3 hunks. No changes to older scope records.
+- Generated-file review: `PASS`; no generated outputs or sensitive files in reviewed ranges.
+- Technical state: `committed` (candidate content).
+- User authorization: `selected-for-commit`; the owner approved only this ledger-only local receipt. The resulting audit head needs separate explicit push approval.
+- Independent review: `GO` for the exact content and preparation of the local receipt; independent Git and paired-content review found no P0/P1/P2 issue. It is not push authorization.
+- Action conclusion: `GO`; blockers: none for the local receipt commit. Final head audit and exact push approval are separate.
+- Hunk layers: [{"end":"5b432ea403dcd414e4d4969e85a7c01ac429b5c7","crls":["root/CRL-20261201-006","root/CRL-20261201-007","root/CRL-20261201-008","root/CRL-20261201-009","root/CRL-20261201-010","root/CRL-20261201-011","root/CRL-20261201-012"],"patch_sha256":"72a14920112cbf787691d3c37f2df05b6fa0b1d16364dd8d15adf6aedf86e3c4"},{"end":"d83a2f9cc2dbbf899694921c62d743c50bb67ef6","crls":["root/CRL-20261201-013"],"patch_sha256":"4ff8a147236950e1122804a479fc78ae1c5e65958cd3d61f13dd35a193c2ba75"},{"end":"9e25a464b55b5fd4132e11c54aac71b964c0a04b","crls":["root/CRL-20261201-014"],"patch_sha256":"5534addb2cbad688fad665f441980cbdb1e84eea89349d2897ebb31822b7e7cb"}]
+
+#### RA-20261201-214
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-014`
+- Selected CRL identities: `root/CRL-20261201-014`
+- Intended action: `commit` (host section for the ledger-only append; the whole PR uses RA-20261201-213).
+- Branch: `codex/mz-selected-dec01`
+- Base: `d83a2f9cc2dbbf899694921c62d743c50bb67ef6`; already reviewed local content parent; see RA-20261201-213 for fetched Dev.
+- Candidate patch SHA-256: `5534addb2cbad688fad665f441980cbdb1e84eea89349d2897ebb31822b7e7cb`.
+- Commit SHA: `9e25a464b55b5fd4132e11c54aac71b964c0a04b`; existing locally reviewed tooling content.
+- Dependencies: none for the host-section append; complete paired dependency is in RA-20261201-213.
+- Required validation: `PASS`; tooling tests and the exact scope are recorded above.
+- Shared-hunk review: `PASS`; only append receipt lines within the host CRL Release Attempts.
+- Generated-file review: `PASS`; no generated files.
+- Technical state: `committed` (unchanged content).
+- User authorization: `selected-for-commit`; ledger-only local append explicitly authorized.
+- Independent review: `GO`; exact tooling content separately reviewed, whole content independently reviewed for receipt preparation.
+- Action conclusion: `GO`; blockers: none for the append only. Do not use this as the whole PR range audit or push permission.
+
 ### Risks / Release Notes
 
 - Do not treat a layered match as a push decision. Fail closed on mismatches; use the original approved audit policy until independent review clears the tooling candidate.
