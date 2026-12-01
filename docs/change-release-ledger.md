@@ -1,5 +1,69 @@
 # Change Release Ledger
 
+## CRL-20261201-014 — 按提交层核对重叠的发布范围
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-135
+- **Request:** Local-only improvement of the release auditor and its tests for overlapping work in PR #466; do not push, merge or deploy.
+- **Outcome:** An explicit Release Attempt can preserve separate prior hunk receipts and verify their ordered composition without changing application or regression behavior.
+
+### Implementation
+
+- The standard exact final-range scope check remains the default. An optional `Hunk layers` JSON array in the exact Release Attempt can partition selected CRLs into ordered, linear layers, each containing exactly one content commit and optional ledger receipts.
+- Every layer must use full object IDs and match its own scoped paths, patch SHA-256 and textual hunk fingerprints. Every ancestor commit in the selected range is scanned for sensitive information and generated paths hidden from final review. Only the main ledger can change in a receipt-only commit; one designated ledger-only tail may follow the exact candidate.
+- Final-range coverage, whole-patch fingerprint, candidate, authorization, independent review, generated files and sensitive information checks remain in place. Related: root/CRL-20261201-006 through root/CRL-20261201-013; originals unchanged.
+
+### Files / Areas
+
+- `scripts/audit_change_release_ledger.py` — explicit layered verification for committed-range reports.
+- `scripts/tests/test_audit_change_release_ledger.py` — isolated Git regression cases for coalesced scopes and rejected drift.
+- `docs/change-release-ledger.md` — record this exact tooling scope; no other entry edited.
+
+### Impact / Dependencies
+
+- Local release tooling only. No runtime, UI, API, database, workflow configuration, permission, dependency or App change. Does not authorize use of the revised auditor to push itself; obtain independent review before relying on it for the existing PR.
+
+### Validation
+
+- Read-only replay of the existing #466 Dev→published→local layers using their original 196 and 13 hunk declarations: PASS. No remote checks run for this candidate.
+- Standalone ledger regression includes overlapping scopes, wrong hashes, and hidden intermediate changes, including synthetic sensitive content and generated output subsequently removed. Full report fixtures confirm independent review and authorization still gate layered attempts.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `scripts/audit_change_release_ledger.py` — SHA-256: `82b6d35b29055bea4e7f74e859c03fc8e9eeb8e06bee87e588301751c2c4a8a6`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `8a91e840fc876ba45f4392ff2bdc034a7d1d82e101f89d3e544ccd3c2da83a9d`
+- `scripts/tests/test_audit_change_release_ledger.py` — SHA-256: `7394a2fab848e871e8dcaa211b773ba2e4c9f1bbe917cd8f6ba2b8c63dbf8ff8`
+
+### Release Attempts
+
+#### RA-20261201-212
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-014`
+- Selected CRL identities: `root/CRL-20261201-014`
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T10:48:22Z`.
+- Local continuation parent: `d83a2f9cc2dbbf899694921c62d743c50bb67ef6`.
+- Candidate patch SHA-256: `5534addb2cbad688fad665f441980cbdb1e84eea89349d2897ebb31822b7e7cb`, parent-to-candidate excluding the ledger; not the full PR range.
+- Commit SHA: not committed (pre-commit receipt; the resulting SHA is verified separately).
+- Dependencies: none
+- Required validation: `PASS`; 64 isolated ledger tests, read-only verification of the two existing PR layers, and original pre-commit gate.
+- Shared-hunk review: `PASS`; three non-ledger hunks in two authorized files, original CRLs unchanged.
+- Generated-file review: `PASS`; no generated files.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; owner explicitly approved the local-only tooling, test, and ledger commit on 2026-12-01. No push approval for this scope.
+- Independent review: `GO` for local commit only; rereview on this exact non-ledger patch fingerprint closed the earlier P1 with no new findings.
+- Action conclusion: `GO`; blockers: none for local commit. No push, PR, merge, deploy or production validation authorized.
+
+### Risks / Release Notes
+
+- Do not treat a layered match as a push decision. Fail closed on mismatches; use the original approved audit policy until independent review clears the tooling candidate.
+
 ## CRL-20261201-013 — #466 后端回归测试校正
 
 - **Repository:** `root`

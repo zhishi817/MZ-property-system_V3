@@ -1179,6 +1179,100 @@ def selected_scope_hunks(sections: list[CrlSection]) -> set[tuple[str, str]]:
     return set().union(*(parse_staged_commit_scope(section).hunk_fingerprints for section in sections))
 
 
+def layered_hunk_scope_issues(
+    root: Path,
+    base: str,
+    head: str,
+    candidate: str | None,
+    sections: list[CrlSection],
+    receipt: str,
+    repository: str,
+) -> list[str]:
+    """Check an opt-in partition of an exact range without rewriting earlier CRL hunks."""
+    try:
+        layers = json.loads(receipt)
+    except ValueError:
+        return ["Hunk layers must be a valid JSON array."]
+    if not isinstance(layers, list) or not 2 <= len(layers) <= len(sections):
+        return ["Hunk layers must partition the selected CRLs into at least two ranges."]
+    if not candidate:
+        return ["Hunk layers require an exact candidate content commit."]
+    remaining = {canonical_crl_identity(repository, s.identifier): s for s in sections}
+    start = base
+    try:
+        final_generated = set(generated_paths(range_paths(root, base, head)))
+        for index, layer in enumerate(layers, 1):
+            label = f"Hunk layer {index}"
+            if not isinstance(layer, dict) or set(layer) != {"end", "crls", "patch_sha256"}:
+                return [f"{label} has invalid fields."]
+            end, ids, patch = layer["end"], layer["crls"], layer["patch_sha256"]
+            if not isinstance(end, str) or not re.fullmatch(r"[0-9a-f]{40}", end):
+                return [f"{label} requires a full commit SHA."]
+            if not isinstance(patch, str) or not re.fullmatch(r"[0-9a-f]{64}", patch):
+                return [f"{label} requires a full patch SHA-256."]
+            if (
+                not isinstance(ids, list) or not ids
+                or any(not isinstance(identity, str) or identity not in remaining for identity in ids)
+                or len(set(ids)) != len(ids)
+            ):
+                return [f"{label} must use only previously unused selected CRL identities."]
+            if end == start or not is_ancestor(root, start, end) or not is_ancestor(root, end, candidate):
+                return [f"{label} is not on the ordered base-to-candidate ancestry."]
+            chain = run_git(root, "rev-list", "--reverse", "--parents", f"{start}..{end}")
+            assert isinstance(chain, str)
+            previous = start
+            content_commits = 0
+            for line in chain.splitlines():
+                parts = line.split()
+                if len(parts) != 2 or parts[1] != previous:
+                    return [f"{label} is not a linear commit range."]
+                commit = parts[0]
+                paths = range_paths(root, previous, commit)
+                # Git publishes ancestors, not just the final tree. Check every commit.
+                if sensitive_categories(root, previous, commit, paths):
+                    return [f"{label} contains sensitive information in a commit."]
+                if set(generated_paths(paths)) - final_generated:
+                    return [f"{label} contains generated paths hidden from the final range."]
+                if any(not is_ledger_metadata_path(path) for path in paths):
+                    content_commits += 1
+                elif paths != [LEDGER_RELATIVE_PATH.as_posix()]:
+                    return [f"{label} contains an unsupported ledger receipt commit."]
+                previous = commit
+            if previous != end or content_commits != 1:
+                return [f"{label} must have exactly one content commit plus optional ledger receipts."]
+            layer_sections = [remaining.pop(identity) for identity in ids]
+            changed = range_paths(root, start, end)
+            selected = set().union(*(s.files for s in layer_sections))
+            if set(changed) - selected:
+                return [f"{label} contains paths outside its own selected CRLs."]
+            if content_patch_sha256(root, start, end) != patch:
+                return [f"{label} patch fingerprint differs from its exact range."]
+            actual: set[tuple[str, str]] = set()
+            for path in changed:
+                if is_ledger_metadata_path(path):
+                    continue
+                fingerprints = diff_hunk_fingerprints(root, path, f"{start}...{end}")
+                if not fingerprints:
+                    return [f"{label} contains a path without a textual hunk fingerprint."]
+                actual.update(fingerprints)
+            if actual != selected_scope_hunks(layer_sections):
+                return [f"{label} committed hunk fingerprints do not match its selected CRLs."]
+            start = end
+        if remaining or start != candidate:
+            return ["Hunk layers do not cover all selected CRLs and end at the exact candidate."]
+        if candidate != head:
+            tail = run_git(root, "rev-list", "--parents", f"{candidate}..{head}")
+            if tail.split() != [head, candidate] or range_paths(root, candidate, head) != [
+                LEDGER_RELATIVE_PATH.as_posix()
+            ]:
+                return ["Only one ledger-only receipt commit may follow the final hunk layer."]
+            if sensitive_categories(root, candidate, head, [LEDGER_RELATIVE_PATH.as_posix()]):
+                return ["The final ledger receipt contains sensitive information."]
+    except GitError:
+        return ["Unable to verify exact Git evidence for the hunk layers."]
+    return []
+
+
 def selected_identity_issues(
     sections: list[CrlSection], expected_repository: str
 ) -> tuple[list[str], list[str]]:
@@ -2279,6 +2373,17 @@ def build_release_report(
         elif non_text_hunk_paths:
             errors.append("Exact range contains a path without a textual hunk fingerprint.")
             checks.append(check_item("committed hunk fingerprints", "FAIL", ", ".join(non_text_hunk_paths)))
+        elif "hunk_layers" in attempt.fields:
+            layer_errors = layered_hunk_scope_issues(
+                root, base, head, report["candidate_content_commit_sha"], selected_sections,
+                field_value(attempt, "Hunk layers"), expected_repository,
+            )
+            errors.extend(layer_errors)
+            checks.append(check_item(
+                "committed hunk fingerprints", "FAIL" if layer_errors else "PASS",
+                "; ".join(layer_errors)
+                or f"All ordered layers match their selected CRLs; final range has {len(actual_hunks)} textual hunks.",
+            ))
         else:
             declared_hunks = selected_scope_hunks(selected_sections)
             unexpected_hunks = sorted(actual_hunks - declared_hunks)
