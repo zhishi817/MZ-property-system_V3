@@ -61,6 +61,25 @@
 - Independent review: `GO` for commit only (2026-12-02, Codex review 6b10994e-cc04-83ec-bded-ba13d1e0b01f). Exact non-ledger fingerprint matched; no P0/P1/P2 findings. Hosted replay and full regression were not run.
 - Action conclusion: `GO` for commit only; no remote action authorized.
 
+#### RA-20261202-005
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-008`
+- Selected CRL identities: `root/CRL-20261202-008`
+- Intended action: `push`
+- Branch: `codex/mz124-root-sync-ci-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T22:14:10Z`.
+- Candidate patch SHA-256: `9c9b3ca630ac1ca1843a292b840b073bf4c68822f37e4ca5833b2a3564fc2536`.
+- Commit SHA: `9f749d1b5dea59aa794383f5cdb160910f9953a2`; content commit; the audit head adds only this authorization record.
+- Dependencies: none
+- Required validation: `PASS`; 16 workflow tests, Bash syntax, old/new resolver replay, feature-registry audit with App Dev snapshot 26629a168becd76959bfa12603d29e3cc078ca5f, and ledger pre-commit gate. Hosted PR checks and #468 replay have not run on this candidate.
+- Shared-hunk review: `PASS`; 7 non-ledger hunks match the independently reviewed scope; other CRL identities unchanged.
+- Generated-file review: `PASS`; no generated assets, cache, dependency changes or secrets.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Sentinel_9224777797bc81919e5676486d73b056 confirms the exact Root content commit plus one ledger-only record, the stated temporary branch and opening a Dev PR. No merge, #468 action, planned deployment, OTA or production changes.
+- Independent review: `GO`; independent read-only review 6b10994e-cc04-83ec-bded-ba13d1e0b01f approved the exact content plus only this ledger record, conditional on full range audit and remote preflight passing.
+- Action conclusion: `GO`; blockers: none after exact range audit and remote preflight; ordinary push and opening Dev PR only.
+
 ## CRL-20261201-014 — 按提交层核对重叠的发布范围
 
 - **Repository:** `root`
