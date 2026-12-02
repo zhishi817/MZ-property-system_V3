@@ -76,6 +76,25 @@
 - Independent review: `GO` for local commit only, 6b10a7ea-da9c-83ec-8590-6796d3b7a0b1; pinned staged patch verified, 17 non-ledger hunks matched, MZ-091 and MZ-100 pure checks rerun, no P0/P1/P2 findings. No new approval to push.
 - Action conclusion: `GO`; blockers: none for the exact local commit. Hosted CI, device and production validation are not performed.
 
+#### RA-20261202-007
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-009`
+- Selected CRL identities: `root/CRL-20261202-009`
+- Intended action: `push`
+- Branch: `codex/mz091-notice-regression-dec02`
+- Base: `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812`; fetched at `2026-12-02T23:08:01Z`.
+- Candidate patch SHA-256: `4deb600f0813eba25ccbba96d686ac7824247d92c88fb6ff420de0a7cfe152e4`; excludes ledger.
+- Commit SHA: `4b31317760754f76f14cd56e4df657917b079caa`; content commit; audit head only appends this receipt.
+- Dependencies: none
+- Required validation: `PASS`; MZ-091/100/130 checks, isolated HTTP and PostgreSQL integration, backend and Web full stages, and pinned App Dev full run separately. Not a single combined or hosted CI pass.
+- Shared-hunk review: `PASS`; 17 independently reviewed non-ledger hunks in three test files; existing CRL identities retained.
+- Generated-file review: `PASS`; no build outputs, credentials or dependency changes in range.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Sentinel_21565c0940e88191b50f357ac0c36485 permits this exact Root content plus only this ledger receipt, pushing to the stated temporary branch and opening its Dev PR. No merge, #471 changes, deployment, database operation, production or OTA.
+- Independent review: `GO`; read-only push review 6b10a7ea-da9c-83ec-8590-6796d3b7a0b1, conditional on matching final range and fresh remote preflight.
+- Action conclusion: `GO`; blockers: none after full exact-range and remote preflight; regular push and opening Dev PR only.
+
 ## CRL-20261202-008 — Fix App test branch selection for Root main-to-Dev sync
 
 - **Repository:** `root`
