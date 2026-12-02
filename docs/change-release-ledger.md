@@ -1,5 +1,81 @@
 # Change Release Ledger
 
+## CRL-20261202-009 — Verify manager-field password notification deduplication
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-091 / MZ-100 / MZ-130 / MZ-124
+- **Request:** Diagnose and correct the full-regression blocker seen on Dev after #466, without weakening notification privacy or retry coverage, merging #471, or touching production.
+- **Outcome:** The regression suite protects the current task-scoped notification identity and exercises real HTTP save and notification queue behavior in an isolated synthetic database.
+
+### Implementation
+
+- Replace the obsolete source-shape assertion for the removed `keyObj` with assertions for task plus operation event identity and the receipt-replay early return.
+- Exercise MZ-100 against the actual per-task formatter and saved-change collector; preserve private inbox, redacted push, and task boundaries.
+- Add isolated HTTP/PostgreSQL cases for old and current client payloads, a distinct second save, no duplicate delivery queue row, no synthetic password in the client notice or push envelope, and exact task and booking association. Existing same-day turnover and key quantity checks remain intact.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_mz091_password_authority_contract.ts` — match the current safe notification identity and replay boundary.
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — add synthetic password notification cases to the existing guarded local PostgreSQL test.
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — update integration hooks and exercise channel behavior with the current builder.
+- `docs/change-release-ledger.md` — audit and validation evidence.
+
+### Impact / Dependencies
+
+- Tests only. No application, dependency, API, database schema, branch protection, mobile, notification-delivery, deployment or OTA changes. Synthetic writes stay in a disposable loopback database. Does not establish production compatibility or real device delivery.
+
+### Validation
+
+- Baseline `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812` reproduced the MZ-091 authority assertion at line 69; the revised one-shot check passes.
+- Local isolated PostgreSQL 16 / Node 22: full MZ-091 HTTP and database integration plus MZ-130 notice-only run passed. Three request formats (operation ID, password request ID only, and legacy without IDs) each persisted one notice and queue row after retry. Verified the actual stored private inbox and redacted push envelope; synthetic data only, delivery worker not started.
+- MZ-100 synthetic notification-channel suite passed. Negative controls that copied synthetic private text into push or substituted a wrong booking identity failed as expected. The original Dev check next failed at a second obsolete MZ-100 source assertion during the first rerun.
+- Root check:full ran the entire backend gate and Web lint, 395 tests across 67 files, and production-mode Web build successfully. Its App step failed to verify Git lineage because the temporary App copy was a Git archive; separate App check:full against the exact detached Git checkout of App Dev 26629a168becd76959bfa12603d29e3cc078ca5f passed (90 suites, 1,017 tests). The combined invocation was not a single successful run. Hosted GitHub checks remain pending.
+- No commit, push, PR, merge, deployment, OTA, real-device or production verification.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_mz091_password_authority_contract.ts` — SHA-256: `5858587209c9f09aa8da1f99ebae3670d9bdd3ce0f81eecc5b9eb4e74664a2e8`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `3d8eff827022c4b70a3a8847f20a559e4c5cbd3d7e570e971e6647bf5024f12c`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `5a254c07ba55f21270a336676f535e0481dd20bd360b2cadaab7e713829966e2`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `878810b659d089a4ea21575ca429c1c482c7a821bec5134cdf35c03aab2c301e`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `9f7dd2ede8adf484293fd4b8fc9ad7c3c21ede60360c138fae5fe6de9adb6870`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `0a8e9f73665009ba32cd8ce69e9b03dd9c4b33847312cd55ebe847caa5a9e876`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `1cb34b01cd25c638a1639a325a8cf17eb4b7a1b247dc61f9cf953d4778a883c1`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `2061b40720af4c3fba372bdb59a6951ccef0d5d27f9d1c747b34ae6f4e2d9402`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `24e3c541f4571275c92507dddc246dc65f983d6bc8116b43486894f256c07181`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `3e537a9f1ffadda65ea4318a7d8ddf7c1fd43d95aad89d5b4c5448e8411bede0`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `4c8ca0ff91a7c28b1f04d85bc2d37945874efc363296fe7587ea23ec5764ed63`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `8b6d70a1b3bab0f229a1afaba69ad2aafae59c8b9f266cc19b6cd68102403626`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `bda6431057065ed2c0cfc0f096dd10407921f0bfdbd4e66c93a8021a78c8791f`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `bef146f826c7b9938adfc4f6d83c97089f5a20b9fbaaee1682a2f269156f7685`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `df9339ac3fc82e59adbd570e37185b2304a7f45f97e3fc4aa940f8e374e63462`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `e7aff7f8dcdb55eb0fa83817091880c573bc3ea0758b4c9289c06285f992918f`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `f1c5a9a3d0a6e38cfbb7a62e64e5ec87d2c0abdf1498820a4efca2dc03f8df8c`
+
+### Release Attempts
+
+#### RA-20261202-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-009`
+- Selected CRL identities: `root/CRL-20261202-009`
+- Intended action: `commit`
+- Branch: `codex/mz091-notice-regression-dec02`
+- Base: `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812`; fetched at `2026-12-02T23:08:01Z`; remote ref confirmed unchanged before review.
+- Candidate patch SHA-256: `4deb600f0813eba25ccbba96d686ac7824247d92c88fb6ff420de0a7cfe152e4`; excludes ledger.
+- Commit SHA: not committed.
+- Dependencies: none
+- Required validation: `PASS` for targeted test-only scope; MZ-091/MZ-100/MZ-130, isolated PG real HTTP, Root backend and Web, separate pinned App Dev full check. No hosted candidate run.
+- Shared-hunk review: only the three stated test files and this new CRL section.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; Sentinel_072cdac1a7b081919112d8016346fd09 approves independent review and local commit if it passes. No remote action.
+- Independent review: `GO` for local commit only, 6b10a7ea-da9c-83ec-8590-6796d3b7a0b1; pinned staged patch verified, 17 non-ledger hunks matched, MZ-091 and MZ-100 pure checks rerun, no P0/P1/P2 findings. No new approval to push.
+- Action conclusion: `GO`; blockers: none for the exact local commit. Hosted CI, device and production validation are not performed.
+
 ## CRL-20261202-008 — Fix App test branch selection for Root main-to-Dev sync
 
 - **Repository:** `root`
