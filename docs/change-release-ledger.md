@@ -41126,3 +41126,480 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Unverified deployment scope: physical iOS/Android, deployed auth/R2, production data, OTA and merge not run.
 - Cross-repository dependency verification: exact companion mobile content `69f3a6718d1c3d2e8147fc07fdeed2fed4e3090e`; both content fingerprints, actual paired full/source contracts, canonical CRL bindings and independent reviews are available. Read-only paired exact-range verifier must validate both committed heads before push; original raw reports retained without rewriting their NOT VERIFIED result.
 - Supplemental native verification: final mobile modules iOS simulator 13/13 PASS (116 identity/timezone/native AsyncStorage9 plus118 native downloader cache/account isolation4 against local HTTP fixture). Final118 real-PG native pair could not start due exhausted SysV shared-memory slots; mmap did not resolve. No unknown segments deleted or system settings changed. Previous25-case118 report is historical only and is not counted as this integration rerun. Actual R2/login, full app UI, physical/Android camera/gallery and video playback remain not run.
+## CRL-20261202-002 — MZ-004 property stay enquiry in guest website
+
+- **Repository:** `root`
+- **Status:** `in-progress`; isolated preview validation only.
+- **Request:** Complete the guest enquiry step after date and guest selection without creating reservations or taking payments.
+- **Outcome:** Public property details offer Send enquiry after valid dates, collect contact details, and acknowledge the existing enquiry reference. Failed submissions retain entered details. Draft previews do not offer enquiry submission.
+
+### Implementation
+
+- Reuse the dates dialog and the existing public inquiry POST. Carry the selected property, dates and guest count into the form, validate required guest details, and lock in-flight submission. Known blocked dates and draft previews cannot initiate the send flow.
+
+### Files / Areas
+
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css`
+- `booking-frontend/tests/property-detail-contracts.test.cjs`
+- `booking-frontend/tests/stay-enquiry-browser-qa.cjs`
+- `docs/change-release-ledger.md` — exact release scope and evidence for the shared attempt.
+
+### Impact / Dependencies
+
+- Frontend only. Depends on existing guest-site availability and enquiry APIs and the existing staff inbox. No database migration, role change, checkout integration, booking creation, or new dependency.
+
+### Validation
+
+- Booking frontend typecheck, lint (existing image warnings), property-detail, homepage and property-listing tests passed. Local browser QA with synthetic fixtures passed at 390 and 1280 px. Live development inbox UI still requires acceptance.
+- Protected Vercel Preview dpl_AF1X8PXRGgCY5YZ9rpgYCNizttUU was Ready. One synthetic Chrome enquiry received a receipt, and the exact new enquiry was read back on the development branch. The existing contact test was also present. Authenticated Dev inbox UI is not yet verified.
+- Baseline: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`. No commit, push, PR, merge, or production deploy. Do not treat preview testing as approval to release.
+- Rollback: remove these four feature changes; no data migration to roll back. No credentials, personal data, generated files, or local config included.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `60f3a60d633d3b762a42e8ffabb9887b285a1e53b2613aa5dcc1c61602b55921`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `5dfc461672d9272b0da1dffacacf418ae6a3d85bd997ec3d03b1f9d5f875ff8f`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `986c8f806371699e4d2794819374e678aa52941c2ea1e7e9763d91592f81c348`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `8f3d4a15344393721ca2238ab9eb3390d61b9e7a6242c9513ed8a5631ce53e27`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `bd792fc634be0616f4d2ac02eea0046eed9cfa9865a86e1f54bcca0d3d7979f6`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `fa6a06815e36dfea5da12a00d1b76f58ca45d164f727bf3c748926e2be3adf00`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `16ef96603bbeb2629885cc5843b658821f3faec77ba11dc61062569f5ef5f0eb`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6bab2c9e7204773566e2fb90fc23591848f7cddf2e4956351c807ed8f2563aaf`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `033e9d83dda990817269f8cc58214788a025474e4dce94e15a818e1e48e16949`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `743f3e678fbdd7d873b306b43faa44e53248935093f7bfe34e5c004d5b6773a1`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `9173979a1314d368759f121f111fe90ec7f642a2baa26e4a1f831cabd8c7c38b`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `36b911581d56cf6a714cde00cffd2564f63bdaac1ecfbe5c5e48feffb0b3095c`
+- `booking-frontend/tests/stay-enquiry-browser-qa.cjs` — SHA-256: `ffb3e1e38129014216b30b1731f1ad085b38a1b26101c85c7ff4801491f1a4f4`
+
+### Release Attempts
+
+#### RA-20261202-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-002`, `CRL-20261202-003`, `CRL-20261202-004`, `CRL-20261202-005`, `CRL-20261202-006`
+- Selected CRL identities: `root/CRL-20261202-002`, `root/CRL-20261202-003`, `root/CRL-20261202-004`, `root/CRL-20261202-005`, `root/CRL-20261202-006`
+- Intended action: `commit`
+- Branch: `codex/mz-guest-first-launch-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T09:36:10Z`
+- Candidate patch SHA-256: `24902b709a53d8ff67e11a33f8935edc609bd4f7513f35edbad21c85b08fbe9d`
+- Commit SHA: `not committed`
+- Dependencies: selected together; shared blocks are marked in each unit. Existing APIs and schema prerequisites at the Dev base; migration before New Listing enablement.
+- Required validation: `NOT VERIFIED`; targeted storefront contracts (47), admin unit checks (16), mock backend route regression, storefront/backend typecheck and disposable PostgreSQL 16 pass. Standalone admin typecheck reports two baseline-test typing errors in unchanged files. Full regression, integrated Dev acceptance and independent review not run.
+- Shared-hunk review: `PASS`; selected joint hunks are recorded against the applicable release units.
+- Generated-file review: `PASS`; 30 reviewed non-ledger source and test paths. No dependency lockfiles, local config, logs, build output or caches staged.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; owner confirmed the five-item Dev batch (MZ-004/MZ-141); no push authorization.
+- Independent review: `NO-GO` for commit; report in Codex review conversation. Two P1 findings: migration marker incompatible with standard tool, and automated CI lacks first-release website coverage. One P2: legacy free text can mimic a structured contact topic.
+- Action conclusion: `BLOCKED` for this exact original patch. No commit, push, PR, merge, deployment or shared database changes.
+
+#### RA-20261202-002
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-002`, `CRL-20261202-003`, `CRL-20261202-004`, `CRL-20261202-005`, `CRL-20261202-006`
+- Selected CRL identities: `root/CRL-20261202-002`, `root/CRL-20261202-003`, `root/CRL-20261202-004`, `root/CRL-20261202-005`, `root/CRL-20261202-006`
+- Intended action: `commit`
+- Branch: `codex/mz-guest-first-launch-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T09:36:10Z`
+- Candidate patch SHA-256: `3a49be49c2425bef2acd96400af646f29e0670b3d21f3963419297b8e3dd2596`
+- Commit SHA: `not committed`
+- Dependencies: same five units as RA-20261202-001. Migration marker now uses the standard unqualified form with a transaction-local public search path.
+- Required validation: `NOT VERIFIED`; exact migration-tool guards pass without database access, and SQL fixture/rerun pass in a fresh local PostgreSQL 16 cluster; earlier targeted regressions unchanged. No automated CI evidence.
+- Shared-hunk review: `PASS`; no shared hunk changed by this repair.
+- Generated-file review: `PASS`; staged paths unchanged.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; unchanged five-item functional scope. No push authorization.
+- Independent review: `NEEDS OWNER`; revised fingerprint not reviewed.
+- Action conclusion: `BLOCKED`; CI coverage P1 unresolved, legacy text P2 undecided, re-review needed. No hosted database migration or production operation.
+
+## CRL-20261202-003 — MZ-004 distinguish same-address properties in the staff enquiry inbox
+
+- **Repository:** `root`
+- **Status:** ready for local review; not released.
+- **Request:** Show which specific property a booking enquiry refers to when several apartments share the same building address.
+- **Outcome:** The booking enquiries list and detail show the internal property code prominently, with the address underneath. When a code is unavailable, show the address and the linked ID when available.
+
+### Implementation
+
+- Previously, the staff inbox preferred the street address and hid the linked property code whenever the address existed. Reproduced in Dev with two records linked to different properties at the same address.
+- Use one shared label formatter and component for the list and the detail drawer; do not change website contact enquiries or the stored link.
+
+### Files / Areas
+
+- `frontend/src/app/guest-site/inquiries/page.tsx` — booking enquiry list and drawer.
+- `frontend/src/lib/guestSite.ts` — property identity formatter.
+- `frontend/src/lib/guestSiteInquiryProperty.test.ts` — same-address and missing-field regression tests.
+
+### Impact / Dependencies
+
+- Frontend only; uses the existing staff inquiry API's property code, address and ID. No database changes, config, permissions, jobs, or dependency changes.
+- Related: `root/CRL-20261202-002`; this inbox display fix is independently selectable.
+
+### Validation
+
+- Dev inquiry/property join confirmed different property IDs and codes with the same address. This was a read-only verification.
+- Targeted Vitest: 16 tests passed, including 3 new cases; scoped ESLint passed. Deployed UI verification not run.
+- Standalone frontend typecheck remains blocked by unchanged baseline test errors in `profileDocumentPreview.test.ts` and `recurringPaymentRules.test.ts`; no new type errors were reported. Ledger audit and `git diff --check` passed.
+
+### Risks / Release Notes
+
+- Rollback: revert the three identified frontend source/test changes; no migration or data cleanup.
+- Exact baseline: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`. No credentials or guest contacts added.
+- Not committed or pushed, no PR or merge, not deployed; no production verification.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `8f7c89d150cf7a0b10dbf369142c131758395be1536a45795d5fa1b9247567fd`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `881e2ee1cd7645bcf23e62f9469cc7295da9acc74ccf94a6fde5da37a318cd50`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `0dd69ddb0c458561b047113cc6ef9e0f4ea25a05fc4bc59facb300fa5b5644d4`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `59f537eaab96bc62ec8ad9e99ef0a652feb08b7ea97bda41c9a7fea75d1abec0`
+- `frontend/src/lib/guestSite.ts` — SHA-256: `02181df879ddb45eab0f39f8789891e9d72ec3d475aa00a712d6c78df5e3013f`
+- `frontend/src/lib/guestSiteInquiryProperty.test.ts` — SHA-256: `bfc4361ef2346aeccc1ff9ca4d112ca54b1a5ef950c932bbd8e9faff998e5210`
+
+### Release Attempts
+
+- Shared attempt `RA-20261202-001` is recorded under `root/CRL-20261202-002`.
+
+
+## CRL-20261202-004 — MZ-004 category choices for website contact enquiries
+
+- **Repository:** `root`
+- **Status:** ready for local review; not released.
+- **Request:** Show the company's main services in the Contact Us form and identify the enquiry intent in the staff inbox.
+- **Outcome:** Contact Us and the homepage contact form offer five categories: bookings, short-term rental management, short-term rental while selling, staging and styling, and other. On Contact Us, property details are required only for the two management pathways; the booking choice links to the listings without affecting direct booking enquiries. The staff contact inbox shows the selected category separately.
+
+### Implementation
+
+- Add accessible radio choices and plain-English service descriptions, shared across the dedicated page and homepage. The dedicated page still collects owner context for management topics and provides general contact for other topics.
+- Validate the topic server-side and persist it with the existing contact message. Preserve the original API message field; add the category and plain message body for the staff inbox. Prior standalone management enquiries are classified from their known format; other prior untagged messages display as unclassified.
+- Keep submission idempotency and rate limits, and leave the property-specific booking enquiry route unchanged.
+
+### Files / Areas
+
+- `booking-frontend/src/app/contact/ContactPage.tsx` — contact flow.
+- `booking-frontend/src/app/contact/EnquiryTopics.tsx` — shared topic choices.
+- `booking-frontend/src/app/contact/enquiryTopics.module.css` — responsive topic styles.
+- `booking-frontend/src/app/contact/page.tsx` — metadata.
+- `booking-frontend/src/app/home/ContactForm.tsx` — homepage contact flow.
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — form and viewport regressions.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — select topic in existing browser test.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — contact route assertions.
+- `backend/src/modules/guest_site.ts` — validation, stored topic and additive staff response.
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — mock contact persistence and staff readback.
+- `frontend/src/app/guest-site/inquiries/page.tsx` — website contact list and details, topic-only hunks.
+- `frontend/src/lib/guestSite.ts` — contact message type additions only.
+
+### Impact / Dependencies
+
+- Deploy compatible backend first, then the public and staff frontends for this unit. No dependency, permission, production-data, or schema changes; no new email or booking automation.
+- Shared staff files also contain independent `root/CRL-20261202-003` changes. Use only the contact-topic hunks for this unit if released alone. `root/CRL-20261202-002` is separate.
+
+### Validation
+
+- Homepage contracts: 16 passed. Booking frontend and backend TypeScript checks passed. Scoped ESLint passed with one pre-existing image warning on ContactPage. Staff scoped ESLint passed; earlier inbox property-label regression (3 cases) passed.
+- Backend contact suite passed with mock persistence and inbox readback for all five categories, homeowner detail checks, unknown topic rejection and legacy fallback.
+- Local Chrome browser automation passed at 320, 390 and 1440 px with fixture responses: no horizontal overflow; booking without owner details, owner path, error retention and duplicate submission/retry checked. No actual contact records were created.
+
+### 2026-12-02 preview feedback
+
+- The dedicated Contact Us form now renders Phone, enquiry topic, then the message field; the conditional property-owner questions follow the topic so they are not shown before the user chooses it. Validation follows the same order. Homepage and submission behavior are unchanged.
+- Added browser regression assertions for both the standard and property-owner field order.
+
+### Risks / Release Notes
+
+- Rollback public frontend first if rolling back the API; existing contact rows remain readable in the raw message, with an extra topic header on rows from this version.
+- Baseline `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`. No secrets or fixture artifacts included. Not committed, pushed, merged, or deployed; no PR, real-device or production checks.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `2b0d39c490600b665aa32d195ab945896bd02f303082db9c1b275391b30fbc73`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `d70561bfbd552a90b7c6a2a3c3319399105e3cce62ff5a2fcd6deea0c9d7f3fa`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `a3be65f871c7c924c9675cb0d3f61ac824c78c63dd3bc6aea2e3c32fe89aeb44`
+- `backend/src/modules/guest_site.ts` — SHA-256: `84fabdf95deb69d8da3ab7a048c13567d771af8fac7ccc1a1250b10d077f8ced`
+- `backend/src/modules/guest_site.ts` — SHA-256: `2e98352be48f2f6a6f5172d70f985fa1979c997e2b025976c616ddb48767526d`
+- `backend/src/modules/guest_site.ts` — SHA-256: `3be066d9a42652c5ff764a56303f136755535f598bdf921932545b84e8698660`
+- `backend/src/modules/guest_site.ts` — SHA-256: `5ea66e999e7bc42d13fd59610ce0f5bd7421c16beac817e7b7b759973c56a276`
+- `backend/src/modules/guest_site.ts` — SHA-256: `9de6dd9032d8bd05add9d18478b426c3de1ff25c22b19a86985630f1c7cc16f4`
+- `backend/src/modules/guest_site.ts` — SHA-256: `95c0b826864c213fe256ed471b70a95017c0d30b543b30d8a73fd9cbd334917d`
+- `backend/src/modules/guest_site.ts` — SHA-256: `c33303d990a3100d3245e5f3bfaeb404b671f066e63fd3f87838ac01666e682d`
+- `backend/src/modules/guest_site.ts` — SHA-256: `825f3317ae6470699af23f8b151809eee8df5eea7b3c07845af0b1f1489431d3`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `17a5f6e5a81d21545d03af5329eb1d7c46c6a580e4e0c345a7bcb385350cdbaf`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `23fb4dfcaf9191f76f52b98bdaea6775152971bc597df8e8345a8db18650dd8f`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `d33e552f79dc6e920896f698af41a1be8c6f90121f9aa603bafb5f8e3687e806`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `a0d08f8f6a3b71da3863b7b5557dfa6befe04cbd04e047578758481f54199fd8`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `593ce4acf260677902b5718d8718a9330a56e6b5d335aee41c8a1f8bf5641fdf`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `05fb80b6d2562f7de3708c7ce126cfc1b9b3372690be2179a32ec16eeb6717e8`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `92b05472b34289cb45cb4d23cad270e015b58fd72779475ff308b368bb9159fc`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `8a8c86e016ac159c922d78f5c83fa2ef9ad5897796df912a544a6477eb8b6585`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `4747c6f263fdd3eaaa10bba737bd3c9474d6a328ae4098902f7e743017038b02`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `92a4882bac8b4399d8d5f387e4072e9dfccf1e47ae4cc568eb9f7216a4e238b8`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `522d5c761beb166d734a6986ca9b0df08bff71f9d8e61b2f7077c0d5ea659a2e`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `9c118601822fcd9a81646bb845d07b7f557619fd777a25f571ee37697cf3d8d4`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `cec860acd69b4667c773dfd65c1dbcca6cd2f3a750a98704c2020ce16d0066c2`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `36878bcfe9e557f4e470e2f1c2abf1238282887abd162e0afb34feb50cc0bcf8`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `319fc4dc76829d75de84a0e0cf96e3dd97fa5c2830342c8e1d03ead8a7ef4c9f`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `1707ae3250badd9e7502047bc19bbeb2254d10815750794975ed325119e3ac0e`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `7d6274f8da46ac22b67d4fdfb6d3d468e58c17e1fec8a899d4a39671b421afdf`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `9b25a8533da565713c129e772ef815efbdd13a11742abc7c4605ba2366d282fc`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `e3253de605f797836689faf3f410672860acd18f1bc9b546f609061ee6e30b42`
+- `booking-frontend/src/app/contact/EnquiryTopics.tsx` — SHA-256: `47057639aaad021ea95a314dd42c6ebf91d6a5b237f45e5b8fbf85b77b00e254`
+- `booking-frontend/src/app/contact/enquiryTopics.module.css` — SHA-256: `fa48db22a58c11d330d3811e3d0031881bdad14d5e3287dd00e7daf3c109a3bb`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `a4d26aa6f36bb6dc735a40b6cea2d181916d6efe797196c279ca85275383e44d`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `e0cca189fb1f44394e4731824fb06f8af4b2a318469fb911b4fe5971687f2274`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `d12958a09fd308c11bb7f6936c2e9a00e0d97275249838f328aad8421456a609`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `ab4d5d26f37d930864608edb285a78c7b7568af2c876d7c257a627fddd1cae3e`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `379e0d196aeadf36e4edf99072e1b461a02f8901708b9a8745063915db853c88`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `a5111d2c07d8eeb223acd62280b7fcc897b46bc93e1351f0181614293c01c4c3`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `7794a658e45be46f0d7557d04370801516786242e3fc2598e975a366c77528e4`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `c626f4875546773882bd4d18bad83c4f5ae28e85e93105f4c895aa1c9f2fe25e`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `cc601e1870a958a03a3c44f7b34dcea6e6fe3bca63db968b63606a0ed5b2f20c`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `f3c3ccf37af783f5618c77df1d108c6fa48d419767bfff60dd241fbaa7260955`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `8922fc480b90d2c7f4ae551ae56627d4c7e721ff3a4773cc5beadcde44d7c231`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `e70577a4131904e008ca6651af4fe46753b4a41554f33fcd5bc6fc68c9ba44d3`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `4b71eba6c367b9cb6f742bcfa92ab5ff90ac2bb32b94d3246adc6be5693b2875`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `543b4294d0c9693102e1265f148880d538781c82dde41b4269e5812a5ed7fa41`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `0eae0eeae26f9616df4fa3086b0b918fc4daacb9a85be24fc195c72ca9da25c7`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `f9ce67682947176f372ffe3bd8b17c23903de13fe53c15b60d5f5f6dd7b060c1`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `74e894829a5a3f1324ac5296132ff688dcd5fa2fd7904fa884cb76b4b10ef0dd`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `e362f13470ac5f3159d8aa46785151769752ea15a108f92c0e5b3b7f427bcc89`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `746e1fb54262513fd4761c4259d4050cc9cf47a58340684deeddc380b1fd2f97`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `901ee88b92d1d76801b485493626e50726c68451bac60424a2c1c9a38b534883`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `6fbbe9f4250dd995debb2eb4900c0f3dc4f5d4b7ab773db90291f5b0d1a748c7`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `f74cc6388e2cf5b905e869f6b283b5391f62ecf6c9631279bfeafd12fc88567d`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `85188845fcd81d9c61b4b6b0bc79a955aac8f9e307085346ca8bb80ea5523061`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `b60ddf257a8940e068d91b85a62baf645e7dd0f811a7389705b0b4b29ae82600`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `05fc6055708298d52d737bce1d57522d94cf138624335a446701081e74bb719c`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `b9e01f66558c7649f0160d6c6c9b7aa84419328bad6de301c00cd676d8f47643`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `bb2403f60055d38291ec8fce1a3bd15d38a236a69826c3fea41688249c482d4e`
+- `frontend/src/app/guest-site/inquiries/page.tsx` — SHA-256: `83c0fedac20a6bfcc449dbbd53fe9dfcf9447328cbeb410f14c9b5e932d689d5`
+- `frontend/src/lib/guestSite.ts` — SHA-256: `5383ad5ab1a6b6687987783f3bd9ab14b7f6779f20c54261e9cf3e2838d70fa0`
+
+### Release Attempts
+
+- Shared attempt `RA-20261202-001` is recorded under `root/CRL-20261202-002`.
+
+
+## CRL-20261202-005 — MZ-141 choose up to six homepage featured properties
+
+- **Repository:** `root`
+- **Status:** ready for local review; not released.
+- **Request:** Let staff select which published properties appear on the booking homepage without changing the All Properties sort order.
+- **Outcome:** The Property Display admin can select up to six published properties, put them in display order, or return to automatic ranking. Selected rows that become unpublished or archived never appear; automatic ranking shows the original top three when no valid manual picks remain.
+
+### Implementation
+
+- Add a dedicated homepage recommendation setting, persisted as a separate JSON record in the existing configuration table. Authorized writes validate at most six distinct published and nonarchived IDs.
+- Only the homepage feed reads this setting and returns ranks. The full listings route and original sort values are unchanged. Manual mode renders only the chosen live properties, up to six, while automatic mode remains at up to three.
+
+### Files / Areas
+
+- `backend/src/modules/guest_site.ts` — featured record endpoints and homepage public feed only.
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — local fixture coverage for featured endpoints and public feed only.
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — dedicated selector, reorder controls and save.
+- `frontend/src/app/guest-site/properties/page.tsx` — mount selector in Property Display.
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — fixture-only browser verification.
+- `booking-frontend/src/lib/homepage.ts` — sanitize and honor feature ranks.
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — raise rendered cap to six.
+- `booking-frontend/src/app/home/home.module.css` — keep the final tablet card full-width only when the row would otherwise be incomplete.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — feature rank and privacy assertions.
+
+### Impact / Dependencies
+
+- Backend and two web frontends; deploy backend before the admin control. Existing property view/write permissions remain in use. No schema migration, dependencies, property writes, or production changes. New Listing is independently tracked in `root/CRL-20261202-006`; shared homepage UI and backend tests require hunk scoping for selective release.
+- Shared backend files and homepage tests also include the independent `root/CRL-20261202-004` contact-category change; only the featured-property hunks belong to this unit.
+
+### Validation
+
+- Homepage contracts (18 tests), backend mock persistence/permissions/feature-order/fallback suite, backend/public TypeScript checks and scoped admin lint passed. Standalone admin TypeScript reports only the two existing unrelated baseline-test typing errors.
+- Local mock browser: admin search/reorder/save/reset passed at 390 and 1440 px. Six ranked homepage cards and unchanged full listing passed at 390, 768 and 1440 px.
+
+### Risks / Release Notes
+
+- Rollback by reverting this three-surface implementation; the dedicated config record, if present, becomes unused and the homepage returns to normal ordering.
+- `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`. No credentials, real property records, or fixture outputs added. Not committed, pushed, deployed, or merged; no PR and no real-device/production verification.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `d9c0a26f67a6f26027abb75a6aaf7ee2108656ddf660828b994df47d107f3aaa`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `f2820ee107b3f2145b37905670707b4489bdd86bc8346d2d524adf616b62f1fd`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `24e73f2680004b8952556272a50706659eb1b9a00af4b4c3cf350cc73cd79255`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `a33cbcbbe36fab1d1a4be56483b5b5a61ab397e9b27d8792668e3c05bfce6154`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `455ccce8a9789da372a33bc06b2db9d2671701c92718ea25fbedd54d6c2a87a6`
+- `backend/src/modules/guest_site.ts` — SHA-256: `f360dab463a9d9a8f171722ae1ef94355a0612142b36c22671ee0f9d597bfac1`
+- `backend/src/modules/guest_site.ts` — SHA-256: `50ad0e287f7d86ae46eeefe5008a4d97fd458be5781ef0b61b8eaa23acbab177`
+- `backend/src/modules/guest_site.ts` — SHA-256: `22b6d3f41e9afb203e7a9644f9862a71bdf80278a6c90121a2e97594489c3df7`
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — SHA-256: `58135511e9f41b192d9b1c1f3a78131a63eff3b0a050ee5a0b765a07529a46ed`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `c339dac238692a895713d0732b7cee4eed2e7e391976fb8821a75ab27ccc77dc`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `68c879c3ed2d7ae005c315f9d09ca8ecea0f8dc316b53463fdbfb1ad79b588c7`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `5cf95e667b96f3b77b301a168fec36c3a1ae0f31b2f880b589d67d5d274c3e61`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `c1473bb626fa4df4d5f9423c8b244a02ce7ca8f140021a5fec7aa3f7998d6f74`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `b3df8c4d59f2fa7997ea5749f86e7f90f0243c447a448dea80c35bd93d121730`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `aff45d665c1c634184c8250742b4a2881a8f031cc854f438209ace26580dd3e1`
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — SHA-256: `bbf79df69122998b4a58aa1391ddb7a74afcf32a19d270738954fd1ff58cc71f`
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — SHA-256: `24a2eafab4003be643b040cd24a5ef8614f35b8c1736f65e4effaf918b07cc92`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `805289fbae7377f9466cfde2c16a69f095c5e8ac3c38ad12dd781c8a3b5680b6`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `01bae4c86b6e92c4cf67264c82819cb63f87e94c4bf26269ea547637fed95fb5`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `03be9230989156e88440b5b83056430cb694fe5b5d607d79f77b737b3a907eb9`
+
+### Release Attempts
+
+- Shared attempt `RA-20261202-001` is recorded under `root/CRL-20261202-002`.
+
+
+## CRL-20261202-006 — MZ-141 mark newly published listings for 30 days
+
+- **Repository:** `root`
+- **Status:** local migration and code candidate; not released.
+- **Request:** Mark rooms as New Listing for 30 days after first website publication, without resetting the window when rooms are published again.
+- **Outcome:** Home and All Properties cards show New Listing during the first 30 days of a recorded initial publication. Legacy display rows with unknown prior publication histories are not marked new.
+
+### Implementation
+
+- A controlled migration adds a nullable first-publication timestamp. Existing display rows receive a nonfinite legacy marker rather than an invented recent timestamp; new drafts start NULL. The write trigger records the first real publication in the same transaction and preserves it through edits, unpublishing and republishing.
+- Backend uses the standard migration marker so existing unmigrated environments continue to serve property feeds. Only the public boolean is exposed; no timestamp or private publication metadata is returned.
+
+### Files / Areas
+
+- `backend/scripts/migrations/20261202_guest_site_first_publication.sql` and `backend/scripts/tests/test_guest_site_first_publication.sql` — migration and disposable PostgreSQL regression.
+- `backend/src/lib/guestSiteSchema.ts`, `backend/src/lib/guestSitePropertyDisplay.ts`, `backend/src/modules/guest_site.ts`, `backend/scripts/tests/test_guest_site_contact_messages.ts` — schema gating, 30-day check and additive public flag.
+- `booking-frontend/src/lib/guestSite.ts`, `booking-frontend/src/lib/homepage.ts`, `booking-frontend/src/lib/propertyListing.ts` — typed and sanitized client flag.
+- `booking-frontend/src/app/home/PropertyShowcase.tsx`, `booking-frontend/src/app/home/home.module.css`, `booking-frontend/src/app/properties/PropertiesClient.tsx` — badge in both feeds.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — badge propagation contract.
+
+### Impact / Dependencies
+
+- Database change prepared for Dev only with owner approval; applied only in a disposable local PostgreSQL instance. Never apply to production without exact action confirmation. No backfill of inferred publication dates, new permissions, or third-party calls.
+- Shared files with `root/CRL-20261202-005` and `root/CRL-20261202-004` require selective hunk review if released separately.
+
+### Validation
+
+- Disposable PostgreSQL 16 test passed for first insert, draft publication via upsert, repeated publication, legacy rows and rerunning the migration. Scoped tests verify exact 30-day cutoff, future dates and unpublish behavior.
+- Backend and guest storefront typechecks, 18 homepage and 10 listing tests, and local Chrome rendering of exactly one badge on each surface at 390, 768 and 1440 px passed. Scoped lint emitted only existing image warnings.
+
+### Risks / Release Notes
+
+- Deploy migration before enabling the feature in the backend; verify the warmup marker. App rollback leaves migration metadata intact; removing the column would forfeit captured audit history.
+- No real Dev database or production data changed. Not committed, pushed, merged, or deployed; no PR, real-device or production verification.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `backend/scripts/migrations/20261202_guest_site_first_publication.sql` — SHA-256: `27ac78c165be9bd3f44758462a7780a1fad7a2377c94d39054c3d72e4b1a0c95`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `24e73f2680004b8952556272a50706659eb1b9a00af4b4c3cf350cc73cd79255`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `b7c3be4ddf35d8648e7239d2f04433a2252369f8ae2efb40beede82325690ede`
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `455ccce8a9789da372a33bc06b2db9d2671701c92718ea25fbedd54d6c2a87a6`
+- `backend/scripts/tests/test_guest_site_first_publication.sql` — SHA-256: `d0efc54eda492b41ebbb664fd32edeadd701f28af102fe98b1c8f146ffd0bfe4`
+- `backend/src/lib/guestSitePropertyDisplay.ts` — SHA-256: `d925e47e802a88472f30586d1ea4e726702190b5b9734ff30d60eb0c8d07ecf8`
+- `backend/src/lib/guestSiteSchema.ts` — SHA-256: `327c45d06ac2c13cb1f3c9d186179305e9d630af3087dfd6380f438a78488d0c`
+- `backend/src/lib/guestSiteSchema.ts` — SHA-256: `1ed1901807fe31506ec75a65c0a70c79394a33c95b0c57dce3bb04ea1ae4c858`
+- `backend/src/lib/guestSiteSchema.ts` — SHA-256: `069b4665a8c7c3dd002fda88688c6f817e00a5d3c835a332c65a2d5a376aa7a1`
+- `backend/src/lib/guestSiteSchema.ts` — SHA-256: `70d1305c30efce03d3fb046b8f3867ad5726806ff0b4e82af05bcae48ccafc07`
+- `backend/src/lib/guestSiteSchema.ts` — SHA-256: `4fa7f166f08d53990e5fb8457ee091c439e34283a4fc9b2a8866938ab0e37c7c`
+- `backend/src/lib/guestSiteSchema.ts` — SHA-256: `a83bcf4ce6bb78c7bc67bebccdcb95b8b5a8918edc84ba670c16be0e18c878d9`
+- `backend/src/modules/guest_site.ts` — SHA-256: `e633703a47ee7e14cff82d7f9a789be3ff4425c5710f05e03fc92cc40a115da0`
+- `backend/src/modules/guest_site.ts` — SHA-256: `3b11f1cf1667ed318d8f7b9d037d12e7c7c66eaf9a4b6786490ee7014234bc8c`
+- `backend/src/modules/guest_site.ts` — SHA-256: `36ee465b07561c8b677fc637cd3fa30e3a1b4838ef07a38022912b3d4a495553`
+- `backend/src/modules/guest_site.ts` — SHA-256: `1b8ea8684fd04dbdd281283c1a29727a482db2132df18d0fafb452002e2f9c8f`
+- `backend/src/modules/guest_site.ts` — SHA-256: `6ac7b307474cd4f4057426726cf370f41a3e0e6541029d17e34c443c32d508b0`
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — SHA-256: `26b3228f526c207e7123e70d602b291be4f6708efbdbf1fe04923696f5549ded`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `5fad0c27f7d3347fa74657ca4a3b2546fe042cd8598aeba5c45fa8978687f992`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `0f4258bbd0052b28a851cc06cfd08d3d06d8c41b9bc38383b68f0a205844c8be`
+- `booking-frontend/src/lib/guestSite.ts` — SHA-256: `ca185f742be0e6642f788819f8e18ce223e17793664e580a8efd13038ebbaea9`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `795b9529cdb02faa6c549e290e8cffdbf9957b22130a879c468d9286b828df80`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `54e92979f6b159f55032b423703dee69d6472d7124205f85392bf3322551f8a6`
+- `booking-frontend/src/lib/propertyListing.ts` — SHA-256: `65762fce7a9b0d173737ac968d7487c1a2050ece1751f83d1eb293a661e28a39`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `aff45d665c1c634184c8250742b4a2881a8f031cc854f438209ace26580dd3e1`
+
+### Release Attempts
+
+- Shared attempt `RA-20261202-001` is recorded under `root/CRL-20261202-002`.
+
+## CRL-20261202-007 — MZ-004 / MZ-141 required guest-site regression in GitHub
+
+- **Repository:** `root`
+- **Status:** local candidate; independent review pending.
+- **Request:** Add focused automated coverage for the five guest-site changes without changing the broader release process.
+- **Outcome:** Guest-site-impact changes must pass the website regression for the actual merge revision before the existing Root Quality Check can pass.
+
+### Implementation
+
+- Use the existing required Fast Regression job and its final always-run gate. Preserve the required check name, dependency list, existing Property Bills/Root/mobile flows, and the ledger-only no-install path.
+- Use Node 22.18.0 only for guest-site checks that import TypeScript directly. Run the website typecheck and contract suites, two admin feature suites, backend typecheck and three guest-site fixture suites, the standard migrator guard check, and the New Listing migration with a private disposable PG16 cluster. No hosted credentials required.
+- Relevant Dev PR diffs trigger the website check. Integration pushes use their known before/after diff, with conservative fallback when the base is unavailable or manually dispatched. Fail closed if required classification or merge-revision evidence is missing.
+
+### Files / Areas
+
+- `.github/workflows/quality.yml` — run the focused checks inside existing Fast Regression and require exact merge SHA evidence.
+- `scripts/ci/classify_pr_risk.sh` — classify affected guest-site routes, API, test and CI paths.
+- `scripts/ci/require_guest_site.sh` — reject failed, missing, skipped, cancelled or wrong-SHA runs.
+- `scripts/ci/run_guest_site.sh` — run targeted guest-site suites and the PostgreSQL 16 migration on a disposable socket-only cluster.
+- `scripts/tests/test_root_quality_workflow_contract.py` — test relevant paths, stable aggregation, conditional dependencies and failure/skip outcomes.
+
+### Impact / Dependencies
+
+- CI only; no application behavior, permission, release trigger, production data, DNS or dependency lockfile changes. Intended to travel with `root/CRL-20261202-002` through `root/CRL-20261202-006`.
+- Requires Ubuntu 24.04 with the PG16 binaries. Tests never use a hosted database.
+
+### Validation
+
+- Full focused script passed locally at exact Node 22.18.0: 47 storefront and 16 admin tests, three backend suites, two typechecks, migration guards, migration and idempotency on isolated PG16.
+- Python workflow contract: 16 passed, including stable aggregate, website-only paths, migration-only paths, ledger-only no-install behavior and invalid evidence. Ruby YAML syntax, Bash syntax and Git whitespace checks passed. GitHub Actions execution and actual Dev acceptance not run.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `.github/workflows/quality.yml` — SHA-256: `b65834ca4018154b97be792e26b157180b870ee8a6b594ad168f10e8077984a8`
+- `.github/workflows/quality.yml` — SHA-256: `7752927f6d65dae6b2d6ce83b953f1ccaee83347b6ebb7da30b465611b705196`
+- `.github/workflows/quality.yml` — SHA-256: `7b0dab5664a40034ac3a3dc2d32590763889c56e46ab9ba837934ac7fa97da56`
+- `.github/workflows/quality.yml` — SHA-256: `b522c92b952eae83a11373a6a8d3abbe82d7831c99c82db1169ee6a794b5b5f7`
+- `.github/workflows/quality.yml` — SHA-256: `569efc694e02ee5d628b37e4fc05f489c80aa2ac4a9ea9ebf46c7aaa2f76f060`
+- `.github/workflows/quality.yml` — SHA-256: `c5ebbfca5ce3515312f23d8aabbdf75960b7f487ed4b61829ad667f435362010`
+- `.github/workflows/quality.yml` — SHA-256: `e25c057d443eab3aa739cd7e825030535bcbf1298fabb410cfbab4462be0a19e`
+- `.github/workflows/quality.yml` — SHA-256: `646d2aeaa1cecc8fa169fc7bd0e4652d568759fe471d21f03ae6266bedc9a19c`
+- `scripts/ci/classify_pr_risk.sh` — SHA-256: `f5f8c8cf38ccb1f38c9d5c97b753fffc5ba78c9333d77b1744c2f5a82a95f887`
+- `scripts/ci/classify_pr_risk.sh` — SHA-256: `702287e55e4053152959ab697ab84e4286ce01da2f1cc6e8fe15e983c1ba973a`
+- `scripts/ci/classify_pr_risk.sh` — SHA-256: `34bff932f38db2457709e2ba4e23aff9154542f433b8675559942223f0980e1e`
+- `scripts/ci/require_guest_site.sh` — SHA-256: `b950670ac4637c20e5d261fda956fcd8bbf00792a66dc0aeaa27ced1a3e788f9`
+- `scripts/ci/run_guest_site.sh` — SHA-256: `7fe4e3875f5a0d473ce9f9a245623286f924a23a63425902033c3e9d8edd3f98`
+- `scripts/tests/test_root_quality_workflow_contract.py` — SHA-256: `773bb0467046216b26434e08f30cc5a6d2e14a656d19e8c5d61e7edc583cd863`
+
+### Release Attempts
+
+#### RA-20261202-003
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-002`, `CRL-20261202-003`, `CRL-20261202-004`, `CRL-20261202-005`, `CRL-20261202-006`, `CRL-20261202-007`
+- Selected CRL identities: `root/CRL-20261202-002`, `root/CRL-20261202-003`, `root/CRL-20261202-004`, `root/CRL-20261202-005`, `root/CRL-20261202-006`, `root/CRL-20261202-007`
+- Intended action: `commit`
+- Branch: `codex/mz-guest-first-launch-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T10:57:18Z`
+- Candidate patch SHA-256: `421fa17315089b176691ab9cae9a9e3a4082a21649f90f42622072b55802dfeb`
+- Commit SHA: `not committed`
+- Dependencies: five previously selected guest-site units, the migration marker correction and GitHub-only validation unit. Preserve deploy order; none applied to hosted environments.
+- Required validation: `PASS`; focused local script with pinned Node, workflow contract, migration and relevant approval scope checked. Full integration CI and hosted Dev acceptance pending.
+- Shared-hunk review: `PASS`; existing joint feature hunks unchanged; new paths belong only to the CI unit.
+- Generated-file review: `PASS`; no generated files, credentials, lockfiles or database files staged.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; owner first selected the five Dev features, then approved adding only the focused website CI. No push authorization.
+- Independent review: `GO` for local commit only; exact candidate independently re-hashed, all scope checks passed; no P0/P1. Existing P2 (atypical legacy free-text category ambiguity) remains unresolved and is not owner-accepted; non-blocking for this local commit, to be resolved or accepted before production.
+- Action conclusion: `GO` for local commit of this reviewed content only. Push, PR, merge, hosted Dev and production are not authorized by this conclusion.
+
+### Risks / Release Notes
+
+- Rollback can remove the isolated CI hook and tests without changing business behavior; never bypass test evidence on an impacted change. No commit, push, PR, merge, deployment, production verification or hosted database operation.

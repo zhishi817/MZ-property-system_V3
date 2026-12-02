@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       property_bills_required: ${{ steps.classify.outputs.property_bills_required }}
+      guest_site_required: ${{ steps.classify.outputs.guest_site_required }}
       full_required: ${{ steps.classify.outputs.full_required }}
       ledger_only: ${{ steps.classify.outputs.ledger_only }}
 
@@ -42,11 +43,18 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           if [[ "$EVENT_NAME" != 'pull_request' ]]; then
             echo 'full_required=true' >> "$GITHUB_OUTPUT"
             echo 'property_bills_required=false' >> "$GITHUB_OUTPUT"
             echo 'ledger_only=false' >> "$GITHUB_OUTPUT"
+            if [[ "$EVENT_NAME" == push && -n "$PUSH_BEFORE" ]] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              classification="$(bash scripts/ci/classify_pr_risk.sh "$PUSH_BEFORE" "$GITHUB_SHA")"
+              grep '^guest_site_required=' <<< "$classification" >> "$GITHUB_OUTPUT"
+            else
+              echo 'guest_site_required=true' >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
           bash scripts/ci/classify_pr_risk.sh "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
@@ -122,6 +130,7 @@ jobs:
       RUN_FAST: ${{ needs.risk.outputs.ledger_only != 'true' }}
       RISK_RESULT: ${{ needs.risk.result }}
       BILLS_REQUIRED: ${{ needs.risk.outputs.property_bills_required }}
+      GUEST_SITE_REQUIRED: ${{ needs.risk.outputs.guest_site_required }}
 
     steps:
       - name: Verify regression classification ran
@@ -129,7 +138,8 @@ jobs:
         run: |
           test "$RISK_RESULT" = success
           case "$BILLS_REQUIRED" in true|false) ;; *) exit 1 ;; esac
-          if [ "$BILLS_REQUIRED" = true ]; then test "$RUN_FAST" = true; fi
+          case "$GUEST_SITE_REQUIRED" in true|false) ;; *) exit 1 ;; esac
+          if [ "$BILLS_REQUIRED" = true ] || [ "$GUEST_SITE_REQUIRED" = true ]; then test "$RUN_FAST" = true; fi
 
       - name: Fast regression not required for a ledger-only pull request
         if: env.RUN_FAST != 'true'
@@ -204,18 +214,49 @@ jobs:
           bash scripts/mz124-bills-pilot-run.sh "$PWD" "$GITHUB_SHA"
           echo "verified_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Require the Property Bills run when applicable
+      # Guest-site node:test suites import .ts directly; keep Node 20 for existing checks.
+      - name: Setup Node for guest site
+        if: env.GUEST_SITE_REQUIRED == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: booking-frontend/package-lock.json
+
+      - name: Install guest site dependencies
+        if: env.GUEST_SITE_REQUIRED == 'true'
+        run: npm ci --prefix booking-frontend
+
+      - name: Run Guest Site regression on the checked out merge revision
+        id: guest-site
+        if: env.GUEST_SITE_REQUIRED == 'true'
+        shell: bash
+        env:
+          GUEST_SITE_PG_BIN: /usr/lib/postgresql/16/bin
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/ci/run_guest_site.sh
+          echo "verified_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Require the focused regression runs when applicable
         if: ${{ always() }}
         shell: bash
         env:
           BILLS_OUTCOME: ${{ steps.bills-pilot.outcome }}
           BILLS_VERIFIED_SHA: ${{ steps.bills-pilot.outputs.verified_sha }}
+          GUEST_SITE_OUTCOME: ${{ steps.guest-site.outcome }}
+          GUEST_SITE_VERIFIED_SHA: ${{ steps.guest-site.outputs.verified_sha }}
         run: |
           test "$RISK_RESULT" = success
           case "$BILLS_REQUIRED" in
             false) echo 'No Property Bills impact on this event.' ;;
             true) bash scripts/ci/require_property_bills_pilot.sh "$BILLS_OUTCOME" "$BILLS_VERIFIED_SHA" "$GITHUB_SHA" ;;
             *) echo 'Requiredness is unknown; cannot count as passed.' >&2; exit 1 ;;
+          esac
+          case "$GUEST_SITE_REQUIRED" in
+            false) echo 'No Guest Site impact on this event.' ;;
+            true) bash scripts/ci/require_guest_site.sh "$GUEST_SITE_OUTCOME" "$GUEST_SITE_VERIFIED_SHA" "$GITHUB_SHA" ;;
+            *) echo 'Guest Site requiredness is unknown; cannot count as passed.' >&2; exit 1 ;;
           esac
 
   full:

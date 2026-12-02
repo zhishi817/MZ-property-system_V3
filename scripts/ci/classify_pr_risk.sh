@@ -3,6 +3,7 @@ set -euo pipefail
 
 # Print GitHub Actions output lines:
 #   full_required=true|false
+#   guest_site_required=true|false
 #   ledger_only=true|false
 # Usage: classify_pr_risk.sh <base-sha> <head-sha>
 #        printf '%s\n' path ... | classify_pr_risk.sh --stdin
@@ -24,6 +25,9 @@ readonly HIGH_RISK_PATTERN='^(\.github/workflows/|package(-lock)?\.json$|shared/
 # Relevant bill pages and shared dependencies, including the gate itself.
 readonly PROPERTY_BILLS_PATTERN='^([.]github/workflows/|package(-lock)?[.]json$|shared/|frontend/(package(-lock)?[.]json$|middleware[.]ts$|next[.]config[.]|postcss[.]config[.]|src/(app/(finance/|layout[.]tsx$|globals[.]css$)|components/|lib/))|backend/(package(-lock)?[.]json$|src/|scripts/(migrations/|tests/test_property_bill)|migrations/)|scripts/(ci/|mz124-bills-pilot-|tests/test_root_quality_workflow_contract)|docs/feature-regression-registry[.]md$)'
 
+# Website, staff inbox/display, guest API dependencies and their validation.
+readonly GUEST_SITE_PATTERN='^(booking-frontend/|frontend/(src/app/guest-site/|src/lib/guestSite|src/lib/(api|auth)[.]|scripts/guest-site-|package(-lock)?[.]json$)|backend/(src/(modules/guest_site[.]|lib/guestSite|index[.]|auth[.]|dbAdapter[.])|scripts/(migrations/[^/]*guest_site|tests/test_guest_site)|package(-lock)?[.]json$)|shared/|[.]github/workflows/quality[.]yml$|scripts/(ci/(classify_pr_risk|require_guest_site|run_guest_site)[.]sh$|dev-preview-db[.]mjs$|tests/test_root_quality_workflow_contract[.]py$))'
+
 normalized_paths="$(printf '%s\n' "$changed_paths" | sed '/^[[:space:]]*$/d')"
 
 if [[ -n "$normalized_paths" ]] && ! printf '%s\n' "$normalized_paths" | grep -Evq '^docs/change-release-ledger\.md$'; then
@@ -42,4 +46,10 @@ if printf '%s\n' "$normalized_paths" | grep -Eq "$PROPERTY_BILLS_PATTERN"; then
   echo 'property_bills_required=true'
 else
   echo 'property_bills_required=false'
+fi
+
+if printf '%s\n' "$normalized_paths" | grep -Eq "$GUEST_SITE_PATTERN"; then
+  echo 'guest_site_required=true'
+else
+  echo 'guest_site_required=false'
 fi

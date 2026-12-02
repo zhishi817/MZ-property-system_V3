@@ -5,6 +5,7 @@ export const GUEST_SITE_CONTACT_MESSAGES_SCHEMA_MIGRATION = '20261001_guest_site
 export const GUEST_SITE_AMENITY_SELECTIONS_SCHEMA_MIGRATION = '20261002_guest_site_amenity_selections'
 export const GUEST_SITE_AMENITY_TEMPLATES_SCHEMA_MIGRATION = '20261002_guest_site_amenity_templates'
 export const GUEST_SITE_STAY_POLICIES_SCHEMA_MIGRATION = '20261003_guest_site_stay_policies'
+export const GUEST_SITE_FIRST_PUBLICATION_SCHEMA_MIGRATION = '20261202_guest_site_first_publication'
 
 type GuestSiteSchemaStatus = 'pending' | 'ready' | 'not_ready'
 
@@ -13,6 +14,7 @@ let guestSiteContactMessagesReady = !hasPg
 let guestSiteAmenitySelectionsReady = !hasPg
 let guestSiteAmenityTemplatesReady = !hasPg
 let guestSiteStayPoliciesReady = !hasPg
+let guestSiteFirstPublicationReady = false
 
 export class GuestSiteSchemaNotReady extends Error {
   readonly code = 'guest_site_schema_not_ready'
@@ -80,7 +82,7 @@ export async function warmupGuestSiteSchema() {
   try {
     const result = await pgPool.query(
       'SELECT version FROM schema_migrations WHERE version = ANY($1::text[])',
-      [[GUEST_SITE_PUBLIC_CONTENT_SCHEMA_MIGRATION, GUEST_SITE_CONTACT_MESSAGES_SCHEMA_MIGRATION, GUEST_SITE_AMENITY_SELECTIONS_SCHEMA_MIGRATION, GUEST_SITE_AMENITY_TEMPLATES_SCHEMA_MIGRATION, GUEST_SITE_STAY_POLICIES_SCHEMA_MIGRATION]],
+      [[GUEST_SITE_PUBLIC_CONTENT_SCHEMA_MIGRATION, GUEST_SITE_CONTACT_MESSAGES_SCHEMA_MIGRATION, GUEST_SITE_AMENITY_SELECTIONS_SCHEMA_MIGRATION, GUEST_SITE_AMENITY_TEMPLATES_SCHEMA_MIGRATION, GUEST_SITE_STAY_POLICIES_SCHEMA_MIGRATION, GUEST_SITE_FIRST_PUBLICATION_SCHEMA_MIGRATION]],
     )
     const markers = new Set((result?.rows || []).map((row: any) => String(row?.version || '')))
     if (!markers.has(GUEST_SITE_PUBLIC_CONTENT_SCHEMA_MIGRATION)) throw new GuestSiteSchemaNotReady()
@@ -88,6 +90,7 @@ export async function warmupGuestSiteSchema() {
     guestSiteAmenitySelectionsReady = markers.has(GUEST_SITE_AMENITY_SELECTIONS_SCHEMA_MIGRATION)
     guestSiteAmenityTemplatesReady = markers.has(GUEST_SITE_AMENITY_TEMPLATES_SCHEMA_MIGRATION)
     guestSiteStayPoliciesReady = markers.has(GUEST_SITE_STAY_POLICIES_SCHEMA_MIGRATION)
+    guestSiteFirstPublicationReady = markers.has(GUEST_SITE_FIRST_PUBLICATION_SCHEMA_MIGRATION)
     guestSiteSchemaStatus = 'ready'
   } catch (error) {
     guestSiteSchemaStatus = 'not_ready'
@@ -95,6 +98,7 @@ export async function warmupGuestSiteSchema() {
     guestSiteAmenitySelectionsReady = false
     guestSiteAmenityTemplatesReady = false
     guestSiteStayPoliciesReady = false
+    guestSiteFirstPublicationReady = false
     if (error instanceof GuestSiteSchemaNotReady) throw error
     throw new GuestSiteSchemaNotReady()
   }
@@ -138,6 +142,10 @@ export function assertGuestSiteAmenityTemplatesSchemaReady() {
 
 export function isGuestSiteStayPoliciesSchemaReady() {
   return !hasPg || guestSiteStayPoliciesReady
+}
+
+export function isGuestSiteFirstPublicationSchemaReady() {
+  return hasPg && guestSiteFirstPublicationReady
 }
 
 export function assertGuestSiteStayPoliciesSchemaReady() {

@@ -97,6 +97,45 @@ class RootQualityWorkflowContractTests(unittest.TestCase):
                                        text=True, capture_output=True)
             self.assertEqual(passed, completed.returncode == 0, (status, observed))
 
+    def test_guest_site_changes_require_focused_regression_without_changing_other_layers(self) -> None:
+        for file, required in (
+            ("booking-frontend/src/app/contact/ContactPage.tsx", True),
+            ("frontend/src/app/guest-site/inquiries/page.tsx", True),
+            ("frontend/src/lib/guestSiteInquiryProperty.test.ts", True),
+            ("backend/src/modules/guest_site.ts", True),
+            ("backend/scripts/migrations/20261202_guest_site_first_publication.sql", True),
+            ("scripts/dev-preview-db.mjs", True),
+            ("scripts/ci/run_guest_site.sh", True),
+            ("docs/change-release-ledger.md", False),
+            ("frontend/src/app/finance/index.tsx", False),
+        ):
+            classified = subprocess.run(["bash", str(RISK_CLASSIFIER), "--stdin"],
+                                        input=file + "\n", text=True, capture_output=True, check=True)
+            self.assertIn(f"guest_site_required={str(required).lower()}", classified.stdout, file)
+        fast = job_section(WORKFLOW.read_text(encoding="utf-8"), "fast", "full")
+        self.assertIn("GUEST_SITE_REQUIRED: ${{ needs.risk.outputs.guest_site_required }}", fast)
+        self.assertIn("if: env.GUEST_SITE_REQUIRED == 'true'\n        run: npm ci --prefix booking-frontend", fast)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"\n          bash scripts/ci/run_guest_site.sh', fast)
+        self.assertIn("GUEST_SITE_OUTCOME: ${{ steps.guest-site.outcome }}", fast)
+        self.assertIn("GUEST_SITE_VERIFIED_SHA: ${{ steps.guest-site.outputs.verified_sha }}", fast)
+        self.assertIn('true) bash scripts/ci/require_guest_site.sh "$GUEST_SITE_OUTCOME" "$GUEST_SITE_VERIFIED_SHA" "$GITHUB_SHA"', fast)
+        self.assertIn("GUEST_SITE_PG_BIN: /usr/lib/postgresql/16/bin", fast)
+        guest_node = fast[fast.index("name: Setup Node for guest site"):fast.index("name: Install guest site dependencies")]
+        self.assertIn("node-version: '22.18.0'", guest_node)
+        self.assertIn("env.GUEST_SITE_REQUIRED == 'true'", guest_node)
+
+    def test_required_guest_site_result_rejects_failure_skip_and_wrong_revision(self) -> None:
+        gate = ROOT / "scripts/ci/require_guest_site.sh"
+        expected = "a" * 40
+        for status, observed, passed in (
+            ("success", expected, True), ("failure", expected, False),
+            ("skipped", "", False), ("cancelled", expected, False),
+            ("success", "", False), ("success", "b" * 40, False),
+        ):
+            result = subprocess.run(["bash", str(gate), status, observed, expected],
+                                    text=True, capture_output=True)
+            self.assertEqual(passed, result.returncode == 0, (status, observed))
+
     def test_mz034_sql_uses_only_an_ephemeral_postgres_service(self) -> None:
         workflow = WORKFLOW.read_text(encoding="utf-8")
         sql = job_section(workflow, "mz034_sql", "check")

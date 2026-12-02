@@ -371,3 +371,10 @@ export function publishReadiness(input: PublishReadinessInput) {
   ]
   return { ready: items.every((item) => item.ready), items }
 }
+export function isGuestSiteNewListing(published: boolean, firstPublishedAt: unknown, now = Date.now()) {
+  if (!published) return false
+  const stamp = firstPublishedAt instanceof Date ? firstPublishedAt.getTime()
+    : typeof firstPublishedAt === 'string' ? Date.parse(firstPublishedAt) : NaN
+  const age = now - stamp
+  return age >= 0 && age < 30 * 24 * 60 * 60 * 1000
+}

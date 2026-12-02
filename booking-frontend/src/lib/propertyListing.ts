@@ -137,6 +137,7 @@ export function sanitizeGuestSiteProperties(payload: unknown): GuestSiteProperty
       house_rules: stringList(source.house_rules, 100),
       sort_order: Math.max(0, Math.round(finiteNumber(source.sort_order, 99999))),
       is_published: true,
+      ...(source.is_new_listing === true ? { is_new_listing: true as const } : {}),
       bedroom_count: optionalCount(source.bedroom_count),
       bathroom_count: optionalCount(source.bathroom_count),
       bed_count: optionalCount(source.bed_count),

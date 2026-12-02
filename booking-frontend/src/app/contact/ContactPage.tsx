@@ -7,11 +7,13 @@ import HomeHeader from '../home/HomeHeader'
 import SiteFooter from '../home/SiteFooter'
 import home from '../home/home.module.css'
 import s from './contact.module.css'
+import EnquiryTopics, { needsOwnerDetails, type EnquiryTopic } from './EnquiryTopics'
 
-type FieldName = 'name' | 'email' | 'phone' | 'suburb' | 'propertyType' | 'currentUse' | 'message'
-type FormValues = Record<FieldName, string>
+type FieldName = 'topic' | 'name' | 'email' | 'phone' | 'suburb' | 'propertyType' | 'currentUse' | 'message'
+type FormValues = Record<Exclude<FieldName, 'topic'>, string> & { topic: EnquiryTopic | '' }
 
 const EMPTY_VALUES: FormValues = {
+  topic: '',
   name: '',
   email: '',
   phone: '',
@@ -219,10 +221,13 @@ function validate(values: FormValues) {
   else if (name.length > 161) errors.name = 'Name must be 161 characters or fewer.'
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180) errors.email = 'Enter a valid email address.'
   if (phone && (phone.length < 7 || phone.length > 60)) errors.phone = 'Enter a valid phone number or leave this field blank.'
-  if (!suburb) errors.suburb = 'Enter the property area or suburb.'
-  else if (suburb.length > 120) errors.suburb = 'Property area must be 120 characters or fewer.'
-  if (!values.propertyType) errors.propertyType = 'Choose a property type.'
-  if (!values.currentUse) errors.currentUse = 'Choose the current use.'
+  if (!values.topic) errors.topic = 'Choose what you are enquiring about.'
+  if (needsOwnerDetails(values.topic)) {
+    if (!suburb) errors.suburb = 'Enter the property area or suburb.'
+    else if (suburb.length > 120) errors.suburb = 'Property area must be 120 characters or fewer.'
+    if (!values.propertyType) errors.propertyType = 'Choose a property type.'
+    if (!values.currentUse) errors.currentUse = 'Choose the current use.'
+  }
   if (message.length < 10) errors.message = 'Share at least 10 characters about what you would like to explore.'
   else if (message.length > 1500) errors.message = 'Your note must be 1,500 characters or fewer.'
   return errors
@@ -241,11 +246,16 @@ export default function ContactPage() {
   const currentUseRef = useRef<HTMLButtonElement | null>(null)
   const content = DEFAULT_HOMEPAGE_CONTENT
 
-  function update(field: FieldName, value: string) {
+  function update<K extends FieldName>(field: K, value: FormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }))
     setErrors((current) => {
       const next = { ...current }
       delete next[field]
+      if (field === 'topic') {
+        delete next.suburb
+        delete next.propertyType
+        delete next.currentUse
+      }
       return next
     })
     setFeedback(null)
@@ -284,20 +294,23 @@ export default function ContactPage() {
     try {
       const response = await postJSON<{ ok?: boolean; id?: string; duplicate?: boolean }>('/public/guest-site/contact-messages', {
         submission_id: submissionId,
-        inquiry_type: 'property_management',
+        inquiry_type: 'website_contact',
+        contact_topic: values.topic,
         name: values.name.trim(),
         email: values.email.trim().toLowerCase(),
         phone: values.phone.trim(),
-        property_area: values.suburb.trim(),
-        property_type: values.propertyType,
-        current_use: values.currentUse,
+        ...(needsOwnerDetails(values.topic) ? {
+          property_area: values.suburb.trim(),
+          property_type: values.propertyType,
+          current_use: values.currentUse,
+        } : {}),
         message: values.message.trim(),
       })
       if (!response?.ok || !response.id) throw new Error('property_enquiry_not_saved')
       setValues(EMPTY_VALUES)
       setErrors({})
       submissionIdRef.current = null
-      setFeedback({ kind: 'success', message: 'Thank you — we’ve received your property enquiry and the MZ Property team can now review it.' })
+      setFeedback({ kind: 'success', message: 'Thank you. We’ve received your enquiry and the MZ Property team can now review it.' })
     } catch {
       setFeedback({ kind: 'error', message: 'We couldn’t receive your enquiry right now. Your details are still here, so you can try again.' })
     } finally {
@@ -306,7 +319,7 @@ export default function ContactPage() {
     }
   }
 
-  function field(name: FieldName, label: string, options: { type?: string; optional?: boolean; autoComplete?: string; placeholder?: string; maxLength?: number } = {}) {
+  function field(name: Exclude<FieldName, 'topic'>, label: string, options: { type?: string; optional?: boolean; autoComplete?: string; placeholder?: string; maxLength?: number } = {}) {
     const error = errors[name]
     return (
       <label className={s.field} htmlFor={`contact-preview-${name}`}>
@@ -332,17 +345,17 @@ export default function ContactPage() {
 
   return (
     <div className={`${home.page} ${s.page}`}>
-      <a className={home.skipLink} href="#contact-design">Skip to the property partnership enquiry</a>
+      <a className={home.skipLink} href="#contact-design">Skip to contact options</a>
       <HomeHeader />
       <main id="contact-design">
         <section className={s.hero} aria-labelledby="contact-page-title">
           <div>
-            <p className={s.eyebrow}>Property management partnerships</p>
-            <h1 id="contact-page-title">Let’s talk about your property.</h1>
+            <p className={s.eyebrow}>Contact MZ Property</p>
+            <h1 id="contact-page-title">How can we help?</h1>
           </div>
           <div className={s.heroIntro}>
-            <p>Tell us about your property, what you need from a management partner, and how you would like to work together.</p>
-            <p className={s.previewNotice}>Begin the conversation below so the MZ team can understand your property and the partnership you have in mind. Your enquiry goes only to our enquiries inbox—not to email.</p>
+            <p>Planning a stay, looking for someone to manage your short-term rental, or getting your property ready for guests or sale? Tell us what you need.</p>
+            <p className={s.previewNotice}>Use the form below to reach the MZ Property team.</p>
             <a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a>
             <a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a>
           </div>
@@ -350,16 +363,16 @@ export default function ContactPage() {
 
         <section className={s.enquirySection} aria-labelledby="enquiry-title">
           <div className={s.sectionHeading}>
-            <p className={s.eyebrow}>For property owners</p>
-            <h2 id="enquiry-title">Start a conversation about your property.</h2>
-            <p>A few practical details will help us understand the property, its current use, and the management support you are looking for.</p>
+          <p className={s.eyebrow}>For guests and property owners</p>
+            <h2 id="enquiry-title">Send us an enquiry.</h2>
+            <p>Choose the option that best matches your enquiry so the team knows how to help.</p>
           </div>
 
           <div className={s.formShell} data-contact-form-shell>
             <aside className={s.formAside}>
-              <p className={s.eyebrow}>Property management</p>
-              <h3>A considered start.</h3>
-              <p>Every property and owner has different priorities. Start with the essentials, then the MZ team can understand your goals and the way you would like to work.</p>
+              <p className={s.eyebrow}>MZ Property</p>
+              <h3>Talk to our team.</h3>
+              <p>For booking questions, property management or staging, start with the form or contact us directly.</p>
               <dl>
                 <div><dt>Email</dt><dd><a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a></dd></div>
                 <div><dt>Phone</dt><dd><a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a></dd></div>
@@ -380,15 +393,19 @@ export default function ContactPage() {
               </div>
               <div className={s.twoColumn}>
                 {field('phone', 'Phone', { type: 'tel', optional: true, autoComplete: 'tel', maxLength: 60 })}
-                {field('suburb', 'Property area / suburb', { placeholder: 'South Melbourne', maxLength: 120 })}
               </div>
-              <div className={s.twoColumn}>
+              <EnquiryTopics id="contact-preview-topic" value={values.topic} error={errors.topic} onChange={(value) => {
+                setOpenSelect(null)
+                update('topic', value)
+              }} />
+              {needsOwnerDetails(values.topic) ? <div className={s.twoColumn}>
+                {field('suburb', 'Property area / suburb', { placeholder: 'South Melbourne', maxLength: 120 })}
                 <ContactSelect name="propertyType" label="Property type" options={['Apartment', 'Townhouse', 'House', 'Other']} value={values.propertyType} error={errors.propertyType} open={openSelect === 'propertyType'} triggerRef={propertyTypeRef} onOpenChange={(open) => setOpenSelect(open ? 'propertyType' : null)} onChange={(value) => update('propertyType', value)} onBlur={() => validateField('propertyType')} />
                 <ContactSelect name="currentUse" label="Current use" options={['Short-term rental', 'Long-term rental', 'Owner-occupied', 'Vacant or preparing', 'Other']} value={values.currentUse} error={errors.currentUse} open={openSelect === 'currentUse'} triggerRef={currentUseRef} onOpenChange={(open) => setOpenSelect(open ? 'currentUse' : null)} onChange={(value) => update('currentUse', value)} onBlur={() => validateField('currentUse')} />
-              </div>
+              </div> : null}
 
               <label className={s.field} htmlFor="contact-preview-message">
-                <span>What would you like to explore together? <b aria-hidden="true">*</b></span>
+                <span>Tell us a little more <b aria-hidden="true">*</b></span>
                 <textarea id="contact-preview-message" name="message" rows={6} maxLength={1500} value={values.message} onChange={(event) => update('message', event.target.value)} onBlur={() => validateField('message')} aria-invalid={errors.message ? 'true' : 'false'} aria-describedby={errors.message ? 'contact-preview-message-error' : undefined} required />
                 {errors.message ? <em id="contact-preview-message-error">{errors.message}</em> : null}
               </label>

@@ -16,8 +16,8 @@ const availabilityRoute = fs.readFileSync(availabilityRoutePath, 'utf8')
 const previewPage = fs.readFileSync(previewPagePath, 'utf8')
 const previewClient = fs.readFileSync(previewClientPath, 'utf8')
 
-test('property detail is read-only and does not expose booking or inquiry writes', () => {
-  assert.doesNotMatch(client, /postJSON|\/public\/guest-site\/inquiries|Request Booking|Submit request/)
+test('property detail never creates a booking or collects payment', () => {
+  assert.doesNotMatch(client, /Request Booking|Submit request|postJSON[^\n]+(?:bookings|payments)/)
   assert.match(client, /Selecting dates does not make a reservation/)
   assert.match(client, /Selecting dates does not create a booking/)
   assert.match(client, /Availability and all requests need confirmation/)
@@ -167,4 +167,15 @@ test('admin draft preview reuses the detail renderer without a public draft fetc
 test('homepage search no-id route preserves its honest placeholder contract', () => {
   assert.match(placeholder, /Property details are coming soon\./)
   assert.match(placeholder, /No availability search, reservation or payment has been performed\./)
+})
+
+test('guest enquiry preserves the selected stay, guards repeat submits and stays unavailable in admin draft', () => {
+  assert.match(client, /const canEnquire = !previewMode/)
+  assert.match(client, /availability\?\.available !== false/)
+  assert.match(client, /dialog === 'enquiry' && !previewMode/)
+  assert.match(client, /if \(!canEnquire \|\| enquiryInFlight\.current \|\| enquirySent\) return/)
+  assert.match(client, /enquiryInFlight\.current = true[\s\S]*postJSON<[^>]+>\('\/public\/guest-site\/inquiries'/)
+  for (const pair of ['property_id: propertyId', 'checkin: form.checkin', 'checkout: form.checkout', 'guest_count: Number(form.guests)', 'guest_name: name', 'guest_phone: phone', 'guest_email: email']) assert.ok(client.includes(pair), pair)
+  assert.match(client, /setEnquiryReceipt\(\{ key: enquiryKey, id: response\.id \}\)/)
+  assert.match(client, /No booking or payment has been made/)
 })

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import TableRowActions from '../../../components/TableRowActions'
 import { getApiFailureKind, getJSON, patchJSON } from '../../../lib/api'
 import { hasPerm } from '../../../lib/auth'
-import type { GuestSiteContactMessage, GuestSiteInquiry } from '../../../lib/guestSite'
+import { getGuestSiteInquiryPropertyLabel, type GuestSiteContactMessage, type GuestSiteInquiry } from '../../../lib/guestSite'
 
 const INQUIRY_STATUS_OPTIONS = [
   { value: '', label: '全部状态' },
@@ -21,6 +21,18 @@ const CONTACT_STATUS_OPTIONS = [
   { value: 'contacted', label: '已联系' },
   { value: 'closed', label: '已关闭' },
 ]
+
+const CONTACT_TOPIC_LABELS = {
+  booking: '订房咨询',
+  property_management: '短租托管',
+  rent_while_selling: '边租边卖',
+  staging: '室内布置（Staging）',
+  other: '其他咨询',
+} as const
+
+function contactTopicLabel(topic: GuestSiteContactMessage['contact_topic']) {
+  return topic ? CONTACT_TOPIC_LABELS[topic] || '未分类' : '未分类'
+}
 
 function renderStatusTag(status: string, contact = false) {
   const map: Record<string, { color: string; label: string }> = {
@@ -74,6 +86,16 @@ function MessageBlock({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ padding: 16, border: '1px solid #e5e7eb', borderRadius: 8, background: '#f8fafc', color: '#334155', fontSize: 14, lineHeight: 1.75, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
       {children || '-'}
+    </div>
+  )
+}
+
+function InquiryProperty({ row }: { row: GuestSiteInquiry }) {
+  const { primary, secondary } = getGuestSiteInquiryPropertyLabel(row)
+  return (
+    <div>
+      <Typography.Text strong>{primary}</Typography.Text>
+      {secondary ? <div><Typography.Text type="secondary">{secondary}</Typography.Text></div> : null}
     </div>
   )
 }
@@ -229,7 +251,7 @@ export default function Page() {
         pagination={{ defaultPageSize: 20, showSizeChanger: true }}
         scroll={{ x: 'max-content' }}
         columns={[
-          { title: '房源', dataIndex: 'property_address', render: (_: unknown, row: GuestSiteInquiry) => row.property_address || row.property_code || row.property_id },
+          { title: '房源', dataIndex: 'property_code', render: (_: unknown, row: GuestSiteInquiry) => <InquiryProperty row={row} /> },
           { title: '客人', dataIndex: 'guest_name' },
           { title: '电话', dataIndex: 'guest_phone' },
           { title: '邮箱', dataIndex: 'guest_email' },
@@ -280,7 +302,8 @@ export default function Page() {
         columns={[
           { title: '姓名', dataIndex: 'guest_name', width: 160 },
           { title: '邮箱', dataIndex: 'guest_email', width: 220 },
-          { title: '留言', dataIndex: 'message', ellipsis: true, width: 360 },
+          { title: '咨询类型', dataIndex: 'contact_topic', width: 155, render: (value: GuestSiteContactMessage['contact_topic']) => contactTopicLabel(value) },
+          { title: '留言', dataIndex: 'message', ellipsis: true, width: 360, render: (value: string, row: GuestSiteContactMessage) => row.message_body ?? value },
           { title: '提交时间', dataIndex: 'created_at', width: 180, render: (value: string) => formatDateTime(value) },
           { title: '状态', dataIndex: 'status', width: 120, render: (status: string) => renderStatusTag(status, true) },
           {
@@ -333,7 +356,7 @@ export default function Page() {
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>客人与行程</Typography.Title>
               <Descriptions bordered column={1} styles={{ label: { width: 128 } }}>
-                <Descriptions.Item label="房源">{editingInquiry.property_address || editingInquiry.property_code || editingInquiry.property_id}</Descriptions.Item>
+                <Descriptions.Item label="房源"><InquiryProperty row={editingInquiry} /></Descriptions.Item>
                 <Descriptions.Item label="客人">{editingInquiry.guest_name || '-'}</Descriptions.Item>
                 <Descriptions.Item label="电话">{editingInquiry.guest_phone || '-'}</Descriptions.Item>
                 <Descriptions.Item label="邮箱">{editingInquiry.guest_email || '-'}</Descriptions.Item>
@@ -376,6 +399,7 @@ export default function Page() {
               <Typography.Title level={5} style={{ marginTop: 0 }}>访客信息</Typography.Title>
               <Descriptions bordered column={1} styles={{ label: { width: 128 } }}>
                 <Descriptions.Item label="姓名">{editingContact.guest_name || '-'}</Descriptions.Item>
+                <Descriptions.Item label="咨询类型">{contactTopicLabel(editingContact.contact_topic)}</Descriptions.Item>
                 <Descriptions.Item label="邮箱"><Typography.Link href={`mailto:${editingContact.guest_email}`}>{editingContact.guest_email}</Typography.Link></Descriptions.Item>
                 <Descriptions.Item label="提交时间">{formatDateTime(editingContact.created_at)}</Descriptions.Item>
                 <Descriptions.Item label="当前状态">{renderStatusTag(editingContact.status, true)}</Descriptions.Item>
@@ -384,7 +408,7 @@ export default function Page() {
             </div>
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>留言内容</Typography.Title>
-              <MessageBlock>{editingContact.message}</MessageBlock>
+              <MessageBlock>{editingContact.message_body ?? editingContact.message}</MessageBlock>
             </div>
             <Divider orientation="left" style={{ margin: 0 }}>处理信息</Divider>
             <Form form={contactForm} layout="vertical" disabled={!canWrite}>
