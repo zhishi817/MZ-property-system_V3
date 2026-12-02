@@ -62,11 +62,15 @@ assert.ok(mzappModule.includes('password_task_ids: z.array') && managerFields.in
 assert.ok(mzappModule.includes("old_code_status: hasCheckoutSide") && mzappModule.includes('mergedTurnoverDisplay?.old_code_source_task_id'), 'manager role-card merges must keep old-code value, status and provenance from the same turnover projection')
 assert.ok(mzappModule.includes("new_code_status: hasCheckinSide") && mzappModule.includes('mergedTurnoverDisplay?.new_code_authority_status'), 'manager role-card merges must keep new-code value and authority from the same check-in projection')
 assert.ok(mzappModule.includes("old_code_status: p.kind === 'checkout' || p.kind === 'turnover'") && mzappModule.includes("new_code_status: p.kind === 'checkin' || p.kind === 'turnover' || nextCheckinsForCheckout.length > 0"), 'first-stage role projections must mark absent sides not applicable and use the linked check-in authority')
-const notificationKeyStart = managerFields.indexOf('const keyObj = {')
-const notificationKeyEnd = managerFields.indexOf('const fieldsKey', notificationKeyStart)
-const notificationKey = managerFields.slice(notificationKeyStart, notificationKeyEnd)
-assert.ok(!notificationKey.includes('old_code:') && !notificationKey.includes('new_code:'), 'notification dedupe metadata must not contain password values')
-assert.ok(notificationKey.includes('old_code_changed') && notificationKey.includes('password_request_id'), 'password notifications must dedupe from safe change metadata')
+// Manager notices now use a task-scoped operation identity, not a hash of field values.
+assert.match(managerFields, /const noticeOperation = operationId \|\| crypto\.randomUUID\(\)/,
+  'legacy saves without an operation ID must use an opaque fallback')
+assert.match(managerFields, /eventId: `manager_fields:\$\{notice\.taskId\}:\$\{noticeOperation\}`/,
+  'password notification identity must use only task and operation metadata')
+assert.match(managerFields, /if \(transactionResult\.replayed\) \{\s*return res\.status/,
+  'a saved operation replay must return before dispatching notifications')
+assert.ok(managerFields.indexOf('if (transactionResult.replayed) {') < managerFields.indexOf('const eventId = notice.eventId'),
+  'notification dispatch must be downstream of the replay short circuit')
 assert.ok(mzappModule.includes("manager-fields/password-preview"), 'mobile needs a read-only impact preview before explicit verification')
 
 assert.ok(cleaningModule.includes('password_verification'), 'web and API task patches must accept explicit same-value verification')
