@@ -1,5 +1,66 @@
 # Change Release Ledger
 
+## CRL-20261202-008 — Fix App test branch selection for Root main-to-Dev sync
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-124
+- **Request:** Open a Root CI-only PR against Dev to fix the App test version selected in #468. Do not merge, deploy, or ship OTA.
+- **Outcome:** Same-repository Root main-to-Dev synchronization uses App Dev for existing regression checks. No required check is removed.
+
+### Implementation
+
+- Pass the same-repository PR base ref to both PR resolver steps. Use the App Dev branch for the exact Root main-to-Dev pair. Feature branches, fork behavior, lookup errors and non-PR behavior retain current selection.
+- Add regression coverage for the affected branch pair, both callers, and unchanged selection paths.
+
+### Files / Areas
+
+- `.github/workflows/quality.yml` — pass the sync target into both PR resolver steps.
+- `scripts/ci/resolve_mobile_ci_ref.sh` — use App Dev for the exact sync pair.
+- `scripts/tests/test_root_quality_workflow_contract.py` — contract and selection regressions.
+- `docs/change-release-ledger.md` — release evidence.
+
+### Impact / Dependencies
+
+- CI only; requires existing App Dev. No production or Dev runtime, permissions, API, database, external sync, mobile code, required check policy or OTA changes. Revert this isolated release to undo it. Does not establish production app compatibility.
+
+### Validation
+
+- Bash syntax and whitespace checks passed; 16 workflow tests passed. Controlled same-name lookup selects App main before and App Dev after.
+- Registry audit against the tracked snapshot of GitHub App Dev `26629a168becd76959bfa12603d29e3cc078ca5f`: passed (48 features, 370 mappings).
+- No hosted PR replay, full regression, independent review, device test, or production validation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `.github/workflows/quality.yml` — SHA-256: `2316cc4a947a1565052c0004e9cef0b5da666c00de97f3864e9dc5fbfef2ce39`
+- `.github/workflows/quality.yml` — SHA-256: `2fa3053e9bf1fa91c021c36e6fb0e24415d2c9abb91c95df0e98df356340a6d0`
+- `.github/workflows/quality.yml` — SHA-256: `cf5a646944db96bcc2f25c7dda5eb563fcd15776e312f0c7d7059118b44d515e`
+- `.github/workflows/quality.yml` — SHA-256: `f4e51b95024a4afdbc44941dc11014c360aae772d41d7b63825bbd10981c092b`
+- `scripts/ci/resolve_mobile_ci_ref.sh` — SHA-256: `9443929cef9c05dba4bbb552acb63cb4c5400cd16586c278440746072d7bb286`
+- `scripts/ci/resolve_mobile_ci_ref.sh` — SHA-256: `b8d7269cc2cf7fd969c2633cb3a4a3e8942a34596c32b729155b5b484004db59`
+- `scripts/tests/test_root_quality_workflow_contract.py` — SHA-256: `98f7fc1ae49bc08eafa555f0ae7a2aa252818c4f2df6436c1e755accfaf3281e`
+
+### Release Attempts
+
+#### RA-20261202-004
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-008`
+- Selected CRL identities: `root/CRL-20261202-008`
+- Intended action: `commit`
+- Branch: `codex/mz124-root-sync-ci-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T22:14:10Z`.
+- Candidate patch SHA-256: `9c9b3ca630ac1ca1843a292b840b073bf4c68822f37e4ca5833b2a3564fc2536`; excludes ledger.
+- Commit SHA: not committed.
+- Dependencies: App Dev checkout; test snapshot above.
+- Technical state: `verified` for targeted local checks only.
+- User authorization: `selected-for-commit`; owner requested the CI-only PR. Exact push SHA not yet approved.
+- Independent review: `GO` for commit only (2026-12-02, Codex review 6b10994e-cc04-83ec-bded-ba13d1e0b01f). Exact non-ledger fingerprint matched; no P0/P1/P2 findings. Hosted replay and full regression were not run.
+- Action conclusion: `GO` for commit only; no remote action authorized.
+
 ## CRL-20261201-014 — 按提交层核对重叠的发布范围
 
 - **Repository:** `root`
