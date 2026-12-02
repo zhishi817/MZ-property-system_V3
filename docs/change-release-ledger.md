@@ -41590,12 +41590,12 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-guest-first-launch-dec02`
 - Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T10:57:18Z`
 - Candidate patch SHA-256: `421fa17315089b176691ab9cae9a9e3a4082a21649f90f42622072b55802dfeb`
-- Commit SHA: `not committed`
+- Commit SHA: `94ef0acbaffe4cc1724c7a9c7dc158bc6d429a80`
 - Dependencies: five previously selected guest-site units, the migration marker correction and GitHub-only validation unit. Preserve deploy order; none applied to hosted environments.
 - Required validation: `PASS`; focused local script with pinned Node, workflow contract, migration and relevant approval scope checked. Full integration CI and hosted Dev acceptance pending.
 - Shared-hunk review: `PASS`; existing joint feature hunks unchanged; new paths belong only to the CI unit.
 - Generated-file review: `PASS`; no generated files, credentials, lockfiles or database files staged.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; owner first selected the five Dev features, then approved adding only the focused website CI. No push authorization.
 - Independent review: `GO` for local commit only; exact candidate independently re-hashed, all scope checks passed; no P0/P1. Existing P2 (atypical legacy free-text category ambiguity) remains unresolved and is not owner-accepted; non-blocking for this local commit, to be resolved or accepted before production.
 - Action conclusion: `GO` for local commit of this reviewed content only. Push, PR, merge, hosted Dev and production are not authorized by this conclusion.
