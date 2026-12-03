@@ -7,7 +7,7 @@ import { workerDeepCleanIntakeRouter } from './workerDeepCleanIntake'
 import { workerTaskCorrectionRouter } from './workerTaskCorrection'
 import { getWorkerVisitContext } from './workerVisitContext'
 import { REPAIR_BEFORE_PREFIX, workerRepairBeforePhotosRouter } from './workerRepairBeforePhotos'
-import { workerIssueSupplementsRouter } from './workerIssueSupplements'
+import { workerIssueCardDisplay, workerIssueSupplementsRouter } from './workerIssueSupplements'
 import { WORKER_ISSUE_SUPPLEMENT_PREFIX } from '../lib/workerIssueSupplementIdentity'
 import { fieldReplenishmentsRouter } from './fieldReplenishments'
 import { z } from 'zod'
@@ -8337,6 +8337,23 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
           pdc.photo_urls AS deep_cleaning_before_photo_urls,
           pdc.repair_photo_urls AS deep_cleaning_after_photo_urls,
           pdc.assignee_id AS deep_cleaning_assignee_id,
+          CASE
+            WHEN pm.id IS NOT NULL AND pm.property_id::text = base.property_id::text AND pm.deleted_at IS NULL THEN true
+            WHEN pdc.id IS NOT NULL AND pdc.property_id::text = base.property_id::text AND pdc.deleted_at IS NULL THEN true
+            ELSE false
+          END AS followup_issue_source_matches,
+          CASE base.source_type
+            WHEN 'property_maintenance' THEN pm.assignee_id::text
+            WHEN 'property_deep_cleaning' THEN pdc.assignee_id::text
+          END AS followup_issue_source_assignee_id,
+          CASE base.source_type
+            WHEN 'property_maintenance' THEN pm.area::text
+            WHEN 'property_deep_cleaning' THEN pdc.project_desc::text
+          END AS followup_issue_area,
+          CASE base.source_type
+            WHEN 'property_maintenance' THEN pm.details::text
+            WHEN 'property_deep_cleaning' THEN pdc.details::text
+          END AS followup_issue_details,
           pm.photo_urls AS maintenance_before_photo_urls,
           pm.status AS maintenance_source_status,
           pm.review_status AS maintenance_source_review_status,
@@ -8633,6 +8650,15 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
           summary: String(x.source_type || '') === 'property_maintenance'
             ? maintenanceTaskSummaryFromDetails(x.summary)
             : (x.summary !== undefined && x.summary !== null ? String(x.summary || '') : null),
+          // Do not give original source text to prior executors or manual
+          // participants merely because they can see a work card.
+          ...(['property_maintenance', 'property_deep_cleaning'].includes(String(x.source_type || '')) ? {
+            followup_issue: x.followup_issue_source_matches === true && userId
+              && (managerCanSeeAllTaskPool || (!isReassignedRecord
+                && String(x.assignee_id || '') === userId
+                && String(x.followup_issue_source_assignee_id || '') === userId))
+              ? workerIssueCardDisplay(x.followup_issue_area, x.followup_issue_details) : null,
+          } : {}),
           scheduled_date: x.scheduled_date ? String(x.scheduled_date).slice(0, 10) : null,
           original_scheduled_date: x.work_record_original_scheduled_date ? String(x.work_record_original_scheduled_date).slice(0, 10) : null,
           work_record_date: isWorkRecord && x.work_record_date ? String(x.work_record_date).slice(0, 10) : null,
@@ -8933,6 +8959,16 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
       const wantExecutor = !!userId
 
       if (wantCleaner || wantInspector || wantExecutor) {
+        // Fetch actor-owned checkout video evidence when querying its original day
+        // as well as its actual day. Final display eligibility also requires
+        // a formal inspection on the original day (see ordinary handover projection).
+        const checkoutHandoverScheduledQueryDate = (alias: string) => `
+          lower(COALESCE(NULLIF(${alias}.task_type, ''), ${alias}.type, '')) = 'checkout_clean'
+          AND lower(COALESCE(${alias}.inspection_mode, '')) IN ('same_day', '')
+          AND COALESCE(${alias}.task_date, ${alias}.date)::date BETWEEN $1::date AND $2::date
+          AND (${alias}.inspection_due_date IS NULL
+            OR ${alias}.inspection_due_date::date = COALESCE(${alias}.task_date, ${alias}.date)::date)
+        `
         const candidateSql = (includeInspectionReceipts: boolean) => `
           WITH scheduled_match_ids AS MATERIALIZED (
             SELECT DISTINCT t.id::text AS id
@@ -9062,7 +9098,10 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
                 AND lower(COALESCE(media_task.inspection_scope, 'inspect_and_hang')) = 'password_only'
               )
               AND ($4::boolean OR media.uploader_id::text = $3::text)
-              AND (COALESCE(media.captured_at, media.created_at) AT TIME ZONE 'Australia/Melbourne')::date BETWEEN $1::date AND $2::date
+              AND (
+                (COALESCE(media.captured_at, media.created_at) AT TIME ZONE 'Australia/Melbourne')::date BETWEEN $1::date AND $2::date
+                OR (${checkoutHandoverScheduledQueryDate('media_task')})
+              )
             UNION
             SELECT DISTINCT video.task_id AS id
             FROM current_lockbox_video_actor video
@@ -9175,6 +9214,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
                   AND ${cleaningCompletionAuditWhereSql('completion_audit')}
               ) AS has_cleaner_completion_evidence,
               inspector_record.performed_at AS inspector_record_at,
+              inspector_record.submission_complete AS inspector_record_submission_complete,
               inspector_record.record_date::text AS inspector_record_date,
               inspector_record.performed_by_user_id AS inspector_record_actor_user_id,
               executor_record.performed_at AS executor_record_at,
@@ -9218,7 +9258,8 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
             LEFT JOIN LATERAL (
               SELECT audit.performed_at,
                      ${cleaningAuditBusinessDateSql('audit')} AS record_date,
-                     COALESCE(audit.performed_by_user_id, audit.actor_user_id) AS performed_by_user_id
+                     COALESCE(audit.performed_by_user_id, audit.actor_user_id) AS performed_by_user_id,
+                     (lower(COALESCE(audit.metadata->>'inspection_submission_complete', '')) = 'true') AS submission_complete
               FROM work_task_action_audits audit
               WHERE audit.source_type = 'cleaning_tasks'
                 AND audit.source_id::text = t.id::text
@@ -9292,6 +9333,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
                 AND (
                   lower(COALESCE(t.inspection_mode, '')) NOT IN ('same_day', 'deferred')
                   OR (evidence.performed_at AT TIME ZONE 'Australia/Melbourne')::date BETWEEN $1::date AND $2::date
+                  OR (evidence.confirmation_source = 'video' AND ${checkoutHandoverScheduledQueryDate('t')})
                 )
               ORDER BY
                 CASE evidence.confirmation_source WHEN 'video' THEN 0 ELSE 1 END,
@@ -9513,6 +9555,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
             t.cleaner_record_actor_name,
             t.has_cleaner_completion_evidence,
             t.inspector_record_at,
+            t.inspector_record_submission_complete,
             t.inspector_record_date,
             t.inspector_record_actor_user_id,
             t.cancelled_record_at,
@@ -9697,10 +9740,17 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
              )
              SELECT DISTINCT ON (task_id, role_kind, actor_user_id)
                task_id, role_kind, performed_at, record_date::text AS record_date, actor_user_id, actor_name
-             FROM raw_evidence
+             FROM raw_evidence evidence
              WHERE role_kind IS NOT NULL
                AND COALESCE(actor_user_id, '') <> ''
-               AND record_date BETWEEN $1::date AND $2::date
+               AND (
+                 record_date BETWEEN $1::date AND $2::date
+                 OR (role_kind = 'executor' AND EXISTS (
+                   SELECT 1 FROM cleaning_tasks evidence_task
+                   WHERE evidence_task.id::text = evidence.task_id
+                     AND ${checkoutHandoverScheduledQueryDate('evidence_task')}
+                 ))
+               )
              ORDER BY task_id, role_kind, actor_user_id, performed_at DESC`,
             [dateFrom, dateTo, taskIds],
           )
@@ -10284,6 +10334,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
             cleaner_record_actor_user_id: cleanerRecordActorId,
             cleaner_record_actor_name: cleanerRecordActorName,
             inspector_record_at: effectiveInspectorRecordAt,
+            __formal_inspection_record_at: row.inspector_record_submission_complete === true ? inspectorRecordAt : null,
             inspector_record_date: effectiveInspectorRecordDate,
             inspector_record_actor_user_id: effectiveInspectorRecordActorId,
             executor_record_at: executorRecordAt,
@@ -10378,6 +10429,10 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
             inspectionScope,
             executionState: row.execution_state,
             status: raw_status,
+            scheduledDate: taskDate,
+            inspectionDueDate,
+            formalInspectionDate: row.formal_inspection_submitted_at
+              ? melbourneDateOnly(row.formal_inspection_submitted_at) : null,
             // Manual confirmations already use the existing inspector record.
             handoverEvidence: !managerCanSeeAllCleaningTaskPool && manualKeyHandoverRecord
               ? []
@@ -10422,6 +10477,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
               const recordAt = evidence.performedAt
               const recordDate = dayOnly((evidence as any).recordDate)
                 || (recordAt ? melbourneDateOnly(recordAt) : null)
+              const listDate = dayOnly(evidence.listDate) || recordDate
               const recordActorId = evidence.actorUserId || null
               const recordActorName = String(evidence.actorName || '').trim() || null
               const recordState = !isCheckinSiteExecution ? 'completed' : evidenceBackedWorkRecordState({
@@ -10430,17 +10486,18 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
                 evidenceActorUserId: recordActorId,
               })
               const recordAssigneeId = recordActorId || effectiveExecutorId || ''
-              if (recordDate && recordAt && recordAssigneeId && recordDate >= dateFrom && recordDate <= dateTo && (allowAllCleaningTasks || recordAssigneeId === userId)) {
-                const k = `${recordDate}|${rowBusinessIdentity}|${recordAssigneeId}|record:${recordState}`
+              if (recordDate && listDate && recordAt && recordAssigneeId && listDate >= dateFrom && listDate <= dateTo && (allowAllCleaningTasks || recordAssigneeId === userId)) {
+                const k = `${listDate}|${rowBusinessIdentity}|${recordAssigneeId}|record:${recordState}`
                 const arr = executorGroups.get(k) || []
                 arr.push({
                   ...base,
-                  __date: recordDate,
+                  __date: listDate,
                   __assignee_executor: recordAssigneeId,
                   __key_handover_record: !isCheckinSiteExecution,
                   __work_record_state: recordState,
                   __work_record_at: recordAt,
                   __work_record_date: recordDate,
+                  __work_record_list_date: listDate !== recordDate ? listDate : null,
                   __work_record_actor_user_id: recordActorId,
                   __work_record_actor_name: recordActorName,
                   __original_scheduled_date: taskDate,
@@ -10684,6 +10741,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
           const workRecordState = firstNonEmpty(...rows.map((x) => x.__work_record_state))
           const workRecordAt = firstNonEmpty(...rows.map((x) => x.__work_record_at))
           const workRecordDate = firstNonEmpty(...rows.map((x) => x.__work_record_date))
+          const workRecordListDate = firstNonEmpty(...rows.map((x) => x.__work_record_list_date))
           const workRecordActorUserId = firstNonEmpty(...rows.map((x) => x.__work_record_actor_user_id))
           const workRecordActorName = firstNonEmpty(...rows.map((x) => x.__work_record_actor_name))
           const originalScheduledDate = firstNonEmpty(
@@ -10896,6 +10954,9 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
           const raw = String((displayMergeCheckinRow || p.a).raw_status ?? '').trim().toLowerCase()
           const cleaningSubmissionReady = p.ids.length > 0
             && p.ids.every((sourceId) => cleaningSubmissionReadyByTaskId.get(String(sourceId)) === true)
+          const inspectionWaitingForCleaning = roleKind === 'inspector' && !isWorkRecordGroup
+            && rows.some((row) => row.__open_checkout_inspection_record_embedded === true
+              && cleaningSubmissionReadyByTaskId.get(String(row.__raw_id)) === false)
           const consumablesRecorded = (consumableItemIdsByTaskId.get(String(p.a.__raw_id))?.size || 0) > 0
           const relatedCheckoutRaw = String(relatedCheckoutsForCheckin[0]?.status ?? '').trim().toLowerCase()
           const relatedCheckoutProgress = relatedCheckoutRaw === 'in_progress' || relatedCheckoutRaw === 'cleaning'
@@ -11124,6 +11185,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
               ? {
                   work_record_state: workRecordState,
                   work_record_date: workRecordDate || date,
+                  ...(workRecordListDate ? { work_record_list_date: workRecordListDate } : {}),
                   original_scheduled_date: originalScheduledDate || sourceScheduledDate,
                   completed_at: workRecordAt || null,
                   completed_by_user_id: workRecordActorUserId || null,
@@ -11210,6 +11272,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
             restock_items: hideUnattributedHistoricalMedia ? [] : restockItems,
             completion_photos_ok: completionPhotosOk,
             cleaning_submission_ready: cleaningSubmissionReady,
+            ...(inspectionWaitingForCleaning ? { inspection_waiting_for_cleaning: true } : {}),
             consumables_recorded: consumablesRecorded,
             source_key_handover_completed: sourceKeyHandoverCompleted,
             self_complete_progress: selfCompleteProgress,
@@ -11256,7 +11319,7 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
       const byKey = new Map<string, any[]>()
       for (const it of out) {
         const isCleaning = String(it?.source_type || '') === 'cleaning_tasks'
-        const recordDate = String(it?.work_record_date || '').slice(0, 10)
+        const recordDate = String(it?.work_record_list_date || it?.work_record_date || '').slice(0, 10)
         const d = String(recordDate || it?.scheduled_date || '').slice(0, 10)
         const code = String(it?.property?.code || '').trim()
         const pid = it?.property_id ? String(it.property_id) : ''
@@ -11680,8 +11743,8 @@ async function projectWorkTasks(req: Request, res: Response, exactId?: string) {
     }))
 
     visibleOut.sort((a, b) => {
-      const ad = String(a.work_record_date || a.scheduled_date || '')
-      const bd = String(b.work_record_date || b.scheduled_date || '')
+      const ad = String(a.work_record_list_date || a.work_record_date || a.scheduled_date || '')
+      const bd = String(b.work_record_list_date || b.work_record_date || b.scheduled_date || '')
       const d = ad.localeCompare(bd)
       if (d) return d
       const ai = a.sort_index == null ? Number.POSITIVE_INFINITY : Number(a.sort_index)

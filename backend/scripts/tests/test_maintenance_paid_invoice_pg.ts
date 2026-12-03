@@ -27,7 +27,10 @@ async function main() {
     const { router, warmupInvoicesModule } = await import('../../src/modules/invoices')
     pool = (await import('../../src/dbAdapter')).pgPool
     const propertyOnly = process.env.MZ_INVOICE_TEST_WEB === 'property'
-    const web = process.env.MZ_INVOICE_TEST_WEB === 'yes' || propertyOnly
+    const draftOnly = process.env.MZ_INVOICE_TEST_WEB === 'draft'
+    const web = process.env.MZ_INVOICE_TEST_WEB === 'yes' || propertyOnly || draftOnly
+    const frontendOrigin = process.env.MZ_INVOICE_TEST_FRONTEND_ORIGIN || 'http://localhost:3000'
+    assert.match(frontendOrigin, /^http:\/\/(?:localhost|127\.0\.0\.1):[0-9]+$/)
     if (web) closePdfBrowser = (await import('../../src/lib/playwright')).resetChromiumBrowser
     await warmupInvoicesModule()
     await control.query(`
@@ -37,12 +40,13 @@ async function main() {
       CREATE TABLE property_maintenance (id text PRIMARY KEY, status text, pay_method text,
         property_id text, deleted_at timestamptz, work_no text, maintenance_amount numeric,
         has_parts boolean, parts_amount numeric, has_gst boolean, maintenance_amount_includes_gst boolean,
-        invoice_description_en text);
+        invoice_description_en text, completed_at timestamptz);
       INSERT INTO landlords (id,name,archived) VALUES ('owner','Fixture owner',false);
       INSERT INTO properties VALUES ('prop','QA-001','owner','18 Fixture Avenue, Melbourne VIC 3000'),
         ('prop-other','QA-002','owner','28 Test Street, Melbourne VIC 3000');
       INSERT INTO invoice_companies (id,code,legal_name,abn,is_default,bank_account_name,payment_note)
-        VALUES ('issuer','QA','Fixture issuer','12345678900',true,'Should not display','Please transfer');
+        VALUES ('issuer','HO','  HOMIXA   SERVICE PTY LTD ','12345678900',false,'Should not display','Please transfer'),
+          ('default-mz','MZ','Fixture generic company','12345678901',true,'Other bank','Other payment note');
       INSERT INTO property_maintenance (id,status,pay_method,property_id,maintenance_amount,has_gst,maintenance_amount_includes_gst,invoice_description_en)
         VALUES ('order-a','closed','landlord_pay','prop',88,true,true,'Replaced damaged blind cord'),
           ('order-b','closed','landlord_pay','prop-other',99,true,true,'Resealed shower'),
@@ -50,7 +54,11 @@ async function main() {
           ('review','completed','landlord_pay','prop',33,false,false,'Not reviewed'),
           ('draft','closed','landlord_pay','prop',55,false,false,'Existing draft'),
           ('old-fallback','closed','landlord_pay','prop',56,false,false,'Latest saved English'),
-          ('issued','closed','landlord_pay','prop',55,false,false,'Existing issued');
+          ('issued','closed','landlord_pay','prop',55,false,false,'Existing issued'),
+          ('missing-completion','closed','landlord_pay','prop',55,false,false,'Missing completion'),
+          ('missing-issuer','closed','landlord_pay','prop',55,false,false,'Missing issuer'),
+          ('order-browser','closed','landlord_pay','prop',80,true,false,'Browser test repair');
+      UPDATE property_maintenance SET completed_at='2025-12-31T13:30:00Z' WHERE id <> 'missing-completion';
       INSERT INTO invoices (id,company_id,primary_source_type,primary_source_id,bill_to_name,status,invoice_no,total,amount_due,tax_total)
         VALUES ('draft-inv','issuer','work_order','draft','Fixture owner','draft',NULL,55,55,0),
           ('issued-inv','issuer','work_order','issued','Fixture owner','issued','HISTORICAL',55,55,0),
@@ -86,7 +94,7 @@ async function main() {
       app.use(async (req, res) => {
         if (req.method !== 'GET' || !req.originalUrl.startsWith('/') || req.originalUrl.startsWith('//')) return res.sendStatus(404)
         try {
-          const upstream = await fetch('http://localhost:3000' + req.originalUrl, { redirect: 'manual',
+          const upstream = await fetch(frontendOrigin + req.originalUrl, { redirect: 'manual',
             headers: req.headers.cookie ? { cookie: req.headers.cookie } : {} })
           const contentType = upstream.headers.get('content-type')
           const location = upstream.headers.get('location')
@@ -108,13 +116,48 @@ async function main() {
       })
       return { code: response.status, payload: await response.json() as any }
     }
-    const generate = (id: string, role?: string | null) => call('/work-order/' + id + '/archive-invoice', 'POST', {}, role)
+    const prefill = (id: string, role?: string | null) => call('/work-order/' + id + '/archive-prefill', 'GET', undefined, role)
+    const confirm = (id: string, body: any, role?: string | null) => call('/work-order/' + id + '/archive-invoice', 'POST', body, role)
+    function reviewed(p: any, override = {}) {
+      const d = p.draft
+      return { review_key: p.review_key, company_id: d.company_id, bill_to_name: d.bill_to_name,
+        bill_to_email: d.bill_to_email || '', bill_to_phone: d.bill_to_phone || '', bill_to_abn: d.bill_to_abn || '',
+        bill_to_address: d.bill_to_address || '', notes: d.notes || '', terms: d.terms || '',
+        description: d.line_items[0].description, ...override }
+    }
+    async function generate(id: string, role?: string | null) {
+      const p = await prefill(id, role)
+      if (p.code !== 200) return p
+      return confirm(id, p.payload.draft ? reviewed(p.payload) : {}, role)
+    }
     assert.equal((await generate('order-a', null)).code, 401)
     assert.equal((await generate('order-a', 'fixture_no_perms')).code, 403)
     assert.equal((await generate('rent')).code, 409)
     assert.equal((await generate('review')).code, 409)
     assert.equal((await generate('issued')).code, 409)
-    const results = await Promise.all([generate('order-a'), generate('order-a'), generate('order-b')])
+    const missingDate = await generate('missing-completion')
+    assert.equal(missingDate.code, 409)
+    assert.match(missingDate.payload.message, /完成时间/)
+    await control.query("UPDATE invoice_companies SET status='inactive' WHERE id='issuer'")
+    const missingIssuer = await generate('missing-issuer')
+    assert.equal(missingIssuer.code, 409)
+    assert.match(missingIssuer.payload.message, /Homixa/)
+    assert.equal((await control.query("SELECT COUNT(*)::int AS count FROM invoices WHERE primary_source_id IN ('missing-completion','missing-issuer')")).rows[0].count, 0)
+    await control.query("UPDATE invoice_companies SET status='active' WHERE id='issuer'")
+    const reviewA = await prefill('order-a')
+    const reviewB = await prefill('order-b')
+    assert.equal(reviewA.code, 200)
+    assert.deepEqual([reviewA.payload.draft.company_id, reviewA.payload.draft.service_date], ['issuer', '2026-01-01'])
+    assert.equal(reviewA.payload.draft.invoice_no, undefined)
+    assert.equal((await control.query('SELECT COUNT(*)::int AS n FROM invoice_number_sequences')).rows[0].n, 0)
+    assert.equal((await control.query('SELECT COUNT(*)::int AS n FROM invoice_payment_events')).rows[0].n, 0)
+    assert.equal((await confirm('order-a', {})).code, 400)
+    assert.equal((await confirm('order-a', reviewed(reviewA.payload, { invoice_no: 'MANUAL' }))).code, 400)
+    assert.equal((await confirm('order-b', reviewed(reviewA.payload))).code, 409)
+    const results = await Promise.all([
+      confirm('order-a', reviewed(reviewA.payload)), confirm('order-a', reviewed(reviewA.payload)),
+      confirm('order-b', reviewed(reviewB.payload, { company_id: 'default-mz', bill_to_email: 'verified@example.test', notes: 'Fixture note' })),
+    ])
     assert.deepEqual(results.slice(0, 2).map(r => r.code).sort(), [200, 201], JSON.stringify(results))
     assert.equal(results[2].code, 201, JSON.stringify(results))
     const a = results[0].payload.invoice_id
@@ -124,11 +167,22 @@ async function main() {
     assert.equal(first.status, 'paid')
     assert.equal(Number(first.amount_paid), 88)
     assert.equal(Number(first.amount_due), 0)
-    assert.equal(first.issue_date, maintenanceInvoiceIssueDate())
-    assert.match(first.invoice_no, /^QAINV\d{8}$/)
+    const actualIssueDate = maintenanceInvoiceIssueDate()
+    assert.equal(first.issue_date, actualIssueDate)
+    assert.equal(first.company_id, 'issuer')
+    assert.match(first.invoice_no, new RegExp('^HOINV' + actualIssueDate.slice(0, 4) + '[0-9]{4}$'))
+    assert.equal(first.notes, 'Service date: 2026-01-01')
+    assert.equal(second.company_id, 'default-mz')
+    assert.equal(second.bill_to_email, 'verified@example.test')
+    assert.equal(second.notes, 'Service date: 2026-01-01\nFixture note')
     assert.notEqual(first.invoice_no, second.invoice_no)
     assert.equal(first.payment_method, 'maintenance_owner_archive')
     assert.equal(first.line_items[0].description, 'Replaced damaged blind cord')
+    await control.query("UPDATE property_maintenance SET completed_at=NULL WHERE id='order-a'")
+    assert.deepEqual(await generate('order-a'), { code: 200, payload: { invoice_id: a } })
+    const reused = (await call('/' + a)).payload
+    assert.equal(reused.issue_date, actualIssueDate)
+    assert.equal(reused.invoice_no, first.invoice_no)
     assert.equal(first.sent_at, null)
     assert.equal(first.due_date, null)
     assert.equal(first.sources[0].source_id, 'order-a')
@@ -229,6 +283,34 @@ async function main() {
           assert.ok(file.suggestedFilename().includes(first.invoice_no))
           assert.equal(fs.readFileSync(filePath).subarray(0, 5).toString(), '%PDF-')
           if (process.env.MZ_INVOICE_TEST_KEEP_PDF === 'yes') fs.copyFileSync(filePath, dataDir + '/../qa-invoice.pdf')
+        }
+        if (draftOnly) {
+          const browserWork = 'order-browser'
+          await page.goto(origin + '/finance/invoices/maintenance/' + browserWork + '?from=maintenance', { timeout: 60000 })
+          await page.getByText('核对维修发票', { exact: true }).waitFor()
+          await page.getByText(/HOMIXA.*SERVICE/i).first().waitFor()
+          assert.equal(await page.getByLabel('发票号').inputValue(), '')
+          assert.equal(await page.getByText('维修完成日', { exact: true }).count(), 1)
+          assert.equal((await control.query('SELECT count(*)::int AS n FROM invoices WHERE primary_source_id=$1', [browserWork])).rows[0].n, 0)
+          await page.getByLabel('邮箱', { exact: true }).fill('browser-corrected@example.test')
+          const [result] = await Promise.all([
+            page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/work-order/' + browserWork + '/archive-invoice') && r.request().method() === 'POST'),
+            page.getByRole('button', { name: '确认开票并存为已付', exact: true }).click(),
+          ])
+          assert.equal(result.status(), 201, await result.text())
+          await page.waitForURL('**/preview?from=maintenance')
+          const saved = await result.json()
+          const invoice = (await call('/' + saved.invoice_id)).payload
+          await preview.getByText('Service date', { exact: true }).waitFor()
+          await preview.getByText('browser-corrected@example.test', { exact: true }).waitFor()
+          assert.equal(invoice.bill_to_email, 'browser-corrected@example.test')
+          assert.equal(invoice.issue_date, maintenanceInvoiceIssueDate())
+          assert.equal(invoice.notes, 'Service date: 2026-01-01')
+          assert.equal(invoice.sent_at, null)
+          assert.equal(invoice.status, 'paid')
+          assert.equal(Number(invoice.amount_due), 0)
+          console.log('PASS: real invoice editor opened prefill without numbering, saved edits on explicit confirmation, paid preview renders separate service date')
+          return
         }
         if (propertyOnly) {
           await page.goto(origin + '/finance/invoices/' + encodeURIComponent(a) + '/preview?from=maintenance', { timeout: 60000 })

@@ -300,7 +300,7 @@ router.get('/worker-deep-clean-intake/issues', async (req, res) => {
     const actor = actorId(req)
     await requireWorker(db, actor)
     const property = await eligibleProperty(db, actor, parsed.data)
-    const discovered = await discoverWorkerIssues(db, actor, property.id)
+    const discovered = await discoverWorkerIssues(db, actor, property.id, true)
     return res.json({ id: property.id, code: property.code, assigned_tasks: discovered.issues, issues_truncated: discovered.truncated })
   } catch (e) { return fail(res, e) }
 })

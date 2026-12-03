@@ -1,5 +1,322 @@
 # Change Release Ledger
 
+## CRL-20261203-003 — MZ-068 late key-handover evidence stays with its original checkout
+
+- **Repository:** `root`
+- **Status:** local candidate; not staged, committed, pushed, merged, or deployed
+- **Updated:** 2026-12-03 (Melbourne)
+- **Request:** 补传检查/挂钥匙凭证不要把原来的退房检查任务挪到没有该房源入住的日期；与 MZ-057 分开修复。
+- **Outcome:** After-midnight video added to an identically sourced, already-submitted same-day checkout inspection appears only under the original task date. Keep the physical handover timestamp and original execution record date independently queryable.
+
+### Implementation
+
+- Previous behavior: an ordinary checkout video could add another history card on the video's recorded day even though the inspection for that exact checkout was already submitted on the scheduled day.
+- New behavior: fetch checkout video history by actual and scheduled dates; after confirming a prior formal inspection on the exact source and no distinct deferred due date, group the video under that source's scheduled day. If the uploader's own original-day record already carries the handover, no additional card is emitted. A separate actor retains their own history; manager grouping stays on the same business identity.
+- This is a new follow-up to `root/CRL-20261021-008`. The original audit/capture date calculation, operation IDs and action authorization are not rewritten.
+
+### Files / Areas
+
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — list-only day policy and same-actor deduplication.
+- `backend/src/modules/mzapp.ts` — candidate query, evidence selection and additive list date projection for late checkout video.
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — in-memory route coverage for same-actor, different-actor and deferred cases.
+- `docs/change-release-ledger.md` — independent change record.
+
+### Impact / Dependencies
+
+- API: additive `work_record_list_date` for standalone late checkout video history; actual `work_record_date`, source/handover timestamps and actions remain unchanged. Companion `mobile/CRL-20261203-003` consumes the new list date.
+- Database/attendance/payroll/order/scheduling/migrations: untouched; no production write.
+- Deferred, pending decision, self-complete, incoming password-only, and other source histories are not reclassified by this rule.
+
+### Validation
+
+- Pinned base: `origin/Dev@1d92220ff54fa03d16563e2c4ec49705e15fecf8`.
+- `npm run test:daily-task-execution-visibility`: PASS, including 66 in-memory HTTP cases. This does not certify real PostgreSQL, deployed Dev, production, or a handset.
+- `tsc --noEmit` and `ts-node --transpile-only scripts/tests/test_cleaning_inspection_merge.ts`: PASS. Ledger coverage 4/4 and `git diff --check`: PASS.
+
+### Joint regression
+
+- Added a combined MZ-057/MZ-068 HTTP fixture: a late key video on an open linked inspection keeps one live card on the original date.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `23cc4a03f19c134ac332fba906c93a6b27ea4fe1efd8e2d7e1df7bcf712e7bf1`
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `5c960e4749a37874f9cdb9ce52784933778f8735ace450497842947311233172`
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `773f628920a17109ea299350bcd872fd138432302c8e0e15334729a2a02a8031`
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `e1895a3029d158b924a9f7bc9f70c631042be0adadd2d6dc79868946082f4920`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `175102a5c200ad1ba2f9681c4831035b20d5e678bea08920ba8711c4a6b247a7`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `3c7b52ab73490a39ceb61544f57e47a366d43a9aa56ba6658593332f9dfebd0b`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `3c9f4003e6cded317fab4acd6b83ac3caa7dfc9e63f7065843f4a9e2f788c100`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `85a54f2c44245a63e928667f1cc456bb74f7046a48f6b6a5799423b047afb738`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `e681d67676010913614af7aa85572314cdce9a4502f02e9059e368705a0c06ba`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `f10f3837b7b4e1459716c232ec91c5d13ca36c26ac952c1c191125f9129ada97`
+- `backend/src/lib/dailyTaskExecutionVisibility.ts` — SHA-256: `f4fb9768cb9b43af9800caa759f9b503064ea145c7374c3be03459d21be59e3e`
+- `backend/src/modules/mzapp.ts` — SHA-256: `21c0c622cbc28103783fd3932ed9d1124c6b7ce5f3a09ddf0ffb5940c541e307`
+- `backend/src/modules/mzapp.ts` — SHA-256: `26fc93850ac8c7c5a2b9f7b80f31c1b22be812d00ec70bace8e14a6c1ab782bc`
+- `backend/src/modules/mzapp.ts` — SHA-256: `295781386197a755c371af7f7fb573b3e9ea2b66c4c04ca5bf0c3227d9bbe27e`
+- `backend/src/modules/mzapp.ts` — SHA-256: `6765bae2aae25d86396fe95a60664fd0a5510971bb3f8e7e8d10462b74cd2bc5`
+- `backend/src/modules/mzapp.ts` — SHA-256: `6785f44093ebb880d776f5a1e951b40bc008ddc8027cfb1b89189896721821bb`
+- `backend/src/modules/mzapp.ts` — SHA-256: `7e98065e928903251554f8722f73a684ece7ebd49327b2457c9fca5aaad8ea33`
+- `backend/src/modules/mzapp.ts` — SHA-256: `8735864f516dd2480e88657763b3de2e81b36708ec54f804b601f7da15a2f9b7`
+- `backend/src/modules/mzapp.ts` — SHA-256: `8baa03f7e322bc0a78d3cdcafe16489c963e62bbcddf38a02b183978b7afc588`
+- `backend/src/modules/mzapp.ts` — SHA-256: `8ffc71c6b3ba6d11bd4111230b3337250b9033d9f20954a6164069f93802e3a2`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9ced798cd4f9142cd88b5d41f8e103fcc9a58f307e94aaf723f2d59ceab6f3fa`
+- `backend/src/modules/mzapp.ts` — SHA-256: `b1fa9e475541c23a04114ec19e7a0faa0c6e4f693603e2c67bc1af779d1411d5`
+- `backend/src/modules/mzapp.ts` — SHA-256: `d3122d41ac1a5af72449711e7d0ad13b761edb2580775481eec5547b70665df8`
+- `backend/src/modules/mzapp.ts` — SHA-256: `db0b776e0d14f1ebfcbbed66f820e35c52dfdb06f4ad3b5aaaf9709f68f937cb`
+- `backend/src/modules/mzapp.ts` — SHA-256: `e124f6967d104f9fcdd5e5f4b8ad859a5f4d56bc2042c214df3288083524b747`
+
+## CRL-20261203-002 — Keep one active card for the same checkout inspection turnover
+
+- **Repository:** `root`
+- **Status:** ready
+- **Board:** MZ-057
+- **Request:** One card for the same turnover and inspector, whether the cleaner's materials have arrived or not.
+- **Outcome:** The active card retains the submitted inspection phase and shows pending cleaning evidence separately; no duplicate completed card for that exact phase.
+
+### Implementation
+
+- Fold a same-day, same-inspector, uniquely paired checkout's formal inspection audit into its existing live card if checkout finalization is still open. Keep only the exact active source rows and preserve action IDs, earlier evidence and phase history.
+- Expose `inspection_waiting_for_cleaning` only on an applicable active card when the checkout's cleaning submission check is explicitly false. Do not calculate missing cleaning data from the incoming task.
+- Keep earlier inspected/pending-handover reconciliation and fail-closed rules for incomplete evidence, different people/dates/bookings, deferred/isolated assignments and ambiguous matches.
+
+### Files / Areas
+
+- `backend/src/lib/cleaningInspection.ts` — scoped projection merge.
+- `backend/src/modules/mzapp.ts` — bind formal audit timestamp and optional display-only flag.
+- `backend/scripts/tests/test_cleaning_inspection_merge.ts` — fixture for progress/cleaned, with/without existing video, one/two members and ownership/day negatives.
+- `docs/change-release-ledger.md` — scoped evidence.
+
+### Impact / Dependencies
+
+- Related: `root/CRL-20261024-009`; new UI hint consumes the display-only flag in `mobile/CRL-20261203-002`.
+- Existing status, finalization criteria, business timestamps, action authority and saved media are unchanged; no migration or production writes.
+
+### Validation
+
+- Backend `ts-node --transpile-only` cleaning-inspection merge, work-task actions, daily-task execution visibility: PASS.
+- Backend `tsc -p . --noEmit`: PASS. Exact Root Dev base `1d92220ff54fa03d16563e2c4ec49705e15fecf8`.
+- Deployed Dev/device and production verification: not run.
+
+### Risks / Release Notes
+
+- No database change, status override or duplicate media submission. Real-world paired Dev acceptance is still pending; rollback is a revert of the scoped source change.
+- Git state: local scoped worktree; uncommitted, unpushed; no PR, merge, deployment or OTA.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_cleaning_inspection_merge.ts` — SHA-256: `94a91bff866a3a73dbc983c2d50857d61467c10c5b81450a42c32aa7003fe676`
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `28eb4da75a8690353b926cd2404c5099e918917bf9ce165df39ab7d84ccb8531`
+- `backend/src/lib/cleaningInspection.ts` — SHA-256: `807253fca3b7562640c9d2df498dae4efc07e2b26e66283ef0a8012558e2c1c9`
+- `backend/src/lib/cleaningInspection.ts` — SHA-256: `c5e4dd0ec975e0e7279ed8fb7ffa2d32bb12f18775f2c5e7715a2ca6a3d3ab48`
+- `backend/src/modules/mzapp.ts` — SHA-256: `1be6f9108ff9ead55bc20d6415f4bdb0025a6e30082473ed8bb9f80b2cf671b7`
+- `backend/src/modules/mzapp.ts` — SHA-256: `30f9abbcf7cf52fdc8b703c1161e953ba75c7fd2a3a7239ba8aa94e6a86934d6`
+- `backend/src/modules/mzapp.ts` — SHA-256: `6f2ca0e150479b87dfc163231fefbf46e863d9c0c84d9d13649689ad0bef0a22`
+- `backend/src/modules/mzapp.ts` — SHA-256: `a2ada2fbc8c7d12c4712d5be0549b602bd6671d1238350131d357a40d29770ff`
+- `backend/src/modules/mzapp.ts` — SHA-256: `ac51c3082820762978efd81bd6bd84a0fc92f0c76686e217b22fdb057a8478bb`
+- `backend/src/modules/mzapp.ts` — SHA-256: `dc410786692f103789e3962b22d0c752fc138c8ecc3f825c47330b8fb6db1bdd`
+
+## CRL-20261203-005 — MZ-134 review maintenance invoice before issuing paid archive
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-134
+- **Request:** Prefill an editable maintenance invoice, default to Homixa, show repair completion separately, and allocate the number and store paid only after explicit confirmation.
+- **Outcome:** The maintenance shortcut opens the existing editor in a read-only-prefill/review mode. Confirming creates or safely finalizes one paid archive without requesting or recording a second collection.
+
+### Implementation
+
+- Prefill content by work order without inserting an invoice, advancing a sequence, or creating a payment event. Existing paid documents reopen with their original number, dates and issuer. Only exact never-issued compatible linked drafts can be used.
+- Default to the unique active Homixa Service Pty Ltd identity, keep the generic invoice default unchanged, and allow choosing another enabled issuer if appropriate before confirmation. Let the user edit recipient, description, notes and terms; work-order amounts, GST, document type and AUD currency remain tied to the paid work.
+- Explicit confirmation validates source freshness and locks the work order and exact linked invoice, assigns the issuer's number using the actual Melbourne issue date, and saves one paid event with zero balance. No automatic send. Missing dates/issuer or invalid/changed records fail without writing.
+- Snapshot the scheduled business fact that is actually known, the Melbourne repair completion day, separately as Service date in the printed invoice and preserve it through later notes corrections. The prior local experiment of using completion as the issue date was withdrawn and never shipped. Old documents with no service-date snapshot do not display a fabricated date.
+
+### Files / Areas
+
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — separate Melbourne issue/completion dates, issuer matching and printable service-date snapshot.
+- `backend/src/modules/invoices.ts` — access-checked non-writing prefill and guarded, idempotent confirmation; preserve existing paid archives.
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — date normalization and existing formatting.
+- `backend/scripts/tests/test_invoice_payment_state.ts` — verify archived payment guards across the extracted helpers and confirm before allocating a number.
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — real endpoint and editor checks in isolated fixtures.
+- `frontend/src/app/maintenance/records/page.tsx` — open the work-order invoicing editor and preserve originating list context.
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — scoped prefilled editor with no autosave/issue before review.
+- `frontend/src/app/finance/invoices/maintenance/[workId]/page.tsx` — dedicated review entry using the existing editor.
+- `frontend/public/invoice-templates/invoice-template.js` — render distinct Service date in both shared print templates.
+- `docs/change-release-ledger.md` — implementation and verification record.
+
+### Impact / Dependencies
+
+- No schema migration, production configuration, native/mobile release, or new dependency. Older clients attempting to directly issue a new maintenance invoice encounter an explicit confirmation-required response rather than silently creating one; already issued paid invoices still reopen.
+- No production data writes or notifications. Amount/payment rules and general invoice entry points remain unchanged. Rollback is a candidate code revert, not a historical invoice rewrite.
+
+### Validation
+
+- Date helper, isolated PostgreSQL archive API, backend TypeScript and ledger audit passed. An isolated Chrome run against the real Next editor and temporary PostgreSQL passed: no invoice/number before review, edited recipient persisted on confirmation, zero balance, and separate Service date visible in the shared print preview. Shared template wrapper tests passed. Frontend tsc reports the identical two existing test-file errors on clean Dev and the candidate (profile document preview mock and recurring payment rules fixture). No deployed Dev or production invoice written.
+- Root Dev base `1d92220ff54fa03d16563e2c4ec49705e15fecf8`. No commit, push, PR, merge, deployment or OTA.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_invoice_payment_state.ts` — SHA-256: `13cae173de40f32ab4853e8d68e7014a1eff428c3efc94cc1858ef4b85afcf41`
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — SHA-256: `1d726b4755e4cd109c1e6d7bbd0b28ebc4524a278658b6e3871248b6338ce3f6`
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — SHA-256: `ca740413879d5ee3c8b91d7591cad8fe24096e5e493e4242e16207c1e8f96d40`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `245047f4ff7207445d9b5598c51e59cbd2d3148ba575c2f7eda4935b38af091b`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `3be64037e6dd2f94b6f0f288d745a0e377b2b5937fa6cb3947877d8fd85cf508`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `7fe80c8f68680074607b01ed7144e9086c578d74cd73961eb9da8a2fe5745c17`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `910d45ad4ad0eaf6ee35781c8200716923ee573d072b2b8a45a0d50bd5a4eff9`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `b03506fdb25d7c2fa6c2931feb6a90883295bcd1f58d9aea734d53c90b23d679`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `bdad49e5d5e2addbe24d06b8632807876da876cfe8746a39ba718b09bac232d9`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `c1b12bb3f09ff6f8ed8fe7ea7c725c0041f4c6e88ea2df50f8dbfa4fbf1bb6bf`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `d51c4e562911009a53287bf994a22d9110560d8673d3e5c9af5ca349e02e5e2b`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `d93abc65a377c7ec0c6f2c499975835ff5cceccb82d4d379c8e7822958e19bb3`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `f2dd222b1e7d524e0a17f61ee0b13d21647f97ba9391ed9ecf538c329788803f`
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — SHA-256: `3cc5e648ce826b28a292238f977dace706117f9e04b3e84daddf3361f5b1b06f`
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — SHA-256: `9fbf29a83e4577ebf1b636bea2ff56452100c337b9475fcda66e6275095b3c6f`
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — SHA-256: `ac9935e5e65af54ccbae4ac6c67b1d5e75f3dabef2778a2f94fcfeb6e810c085`
+- `backend/src/modules/invoices.ts` — SHA-256: `2108d8b22acab02916cf0cf7f9fc1e27ae8b2306e078cab647646ddb2150c4c5`
+- `backend/src/modules/invoices.ts` — SHA-256: `2a64e7d051e2bbbfaa52a5b64211702b3e5a8124b0d5b86c73bd6df16e9dec57`
+- `backend/src/modules/invoices.ts` — SHA-256: `3f98b02681bb76e2e4b0a2590deea346a5ba18115693aab71fb7e8e696250d19`
+- `backend/src/modules/invoices.ts` — SHA-256: `4fccb3c7c046def754f43a6f1be1e672b786fab54f744319b4e1b2c99b4cbdf9`
+- `backend/src/modules/invoices.ts` — SHA-256: `53de8358f406ddac72f08a61717afba39ed3536899cb8a14fd41c9951445ed1a`
+- `backend/src/modules/invoices.ts` — SHA-256: `724a8d47f6d9af644d3ebffb948ecacef8bac91fd4851ad8e80a89b5334788bd`
+- `backend/src/modules/invoices.ts` — SHA-256: `8b5bd16ce67b756643a86fc821e5348003f7ee057a4dd663aa8fccb777b8aae9`
+- `backend/src/modules/invoices.ts` — SHA-256: `9f045bc9427f1d54ec6d5b68a87b4c2ba7abdb5548db3a22024bff16d091e03b`
+- `backend/src/modules/invoices.ts` — SHA-256: `aaf9665e89e11f3bccaa7a65b8534b20f3513a291671dea22a2cced6cb9477a6`
+- `backend/src/modules/invoices.ts` — SHA-256: `ca4c72f3ac43fb23655b9aaca70afbf8dc750d5d82ad667df8e12bf0a9ec3fb4`
+- `backend/src/modules/invoices.ts` — SHA-256: `d66d20e3fadbec37eb1f0cdb3d9d9d51864d2c858e462df02878792f0c7a89c5`
+- `backend/src/modules/invoices.ts` — SHA-256: `f087ebebba5905389ab0169f90e7a886830acce28b668157fdcb120aed9d1907`
+- `backend/src/modules/invoices.ts` — SHA-256: `f7c394dbc3338da99cf4a6f30a498e4b57d8068e597109a01b46a58a5a5e5d40`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `49b310484fca550ba341de3344510a19ec29524546588119b36ce73e0775b316`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `90e64247dae61a16a8e6a5cda54eeca2c9cf5ae84b233fb7f531d8071a6f9cb8`
+- `frontend/public/invoice-templates/invoice-template.js` — SHA-256: `a49a836d5aee760679e8e3bfc66f399874ed62a5389f5a1521d5f813427dc807`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `04c699cfd6d619ca38757df9f3c1f0dd5c1a236453a1421207a24e7f515374cd`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `0c22658fbf070c5b9136b60b86c7ac445c41947c2622f45d58bdfa0951c1d872`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `0d3d91f93e70ffe857b92f0acd4a498677db6d71e63ed6d32f177cedf3403028`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `0fe9c432688d3e0505ec537c4df545de46e8606a65d7612b4756b983071d3370`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `112e4eb7ee2dea00bae55ad5f2f63f7e8543aa7533f07f05601fd25423f9129e`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `13e45d3d712b3cec4e76a7bde414c7505845d3725eb760cfec7fd8ed708dae23`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `166a947f8a248e10d7d8f24757be4c75ede0aa215c383aacba1374ea20f0371a`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `19eab03eeabe5c1b3e1208968baf8bdb4a0fd7c07a74adec57bd44bdd4231719`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `2064e54d49dd43f5ff8aff89b1f2b0ca0de1cff09eada8e1c72107d96b35f985`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `2558eb2673bc7132c0ad3ea959898607dbc6940aa6aae5253d9373ab1fac3dfc`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `2b5e2783c49a1873640a02395ce8695002185296f2d45c7db15cfe219ab9c6d8`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `2bb9d5dd2d6334d19716fd8c8d0283ab226df75534b62d0676d1c71341b98093`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `2cdef0a043988563c17228455b3ac5f4e694d730b6cbfbdd7bd60c706f43b350`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `36f7aff50af537fbffe442188c663be8e4a9276c608be8fe8a5995d527033282`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `3aca5e5c208de68b943bbbd5e61e264634fa9bf926024f4e1c3ebd3713ac0093`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `3ca3cff92a85cec3159089645e17f253d741262533825f6a0b30603810cf86ba`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `404236605cecc3dc60bb80f2cace5fd80ca0d0654e85717aa553b048af279b36`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `474db6ab74e045ee31467935397cfe08d80b620bed746eb2bde5398476bb7e2e`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `48044914953065dc749c8868aeac89640e9f5c8dba21013fd0b9f37a14091aa8`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `4d6e71c165a31d385994a0368c8aa396f9620686ee110a6fa32ef3a56a81c12f`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `5669546d03306a597ee853d0d28b1767e0bbb045e57ad82b1017140129635690`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `5a7de6fe1546194e3cba029605889b3c016300e04329f5a9e88155cd030065a1`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `769a53dc202fbb3c062a39b1ba52b022504fc7746131e9af1e602412a2d1bc34`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `774d9f6e1b23601a1f1bf30ff680d336aef5739e049bb07c4c6ac8da1ee61205`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `7b3f4bf0e0d206974b08a2d74d924acc94bd86c3e5afc086ac7861aa6f81cc87`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `82d06134fa1523ba6804fd1c428dc072ecace8687bcae89b154161fd260e2400`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `86255cd330da65f348194be1ad492328d08f9baf50489f1d5c87a0ca7939736b`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `8ec5c1745ff87624c8891c2c34fafeca14b14cfc3fa9c76809d22b1f0b72df6d`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `8f9b80933f70eab20092c4e219d955c7a995c217191f68ba978c605edbb1abb7`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `92d41c1bed9cc55333c0024ab2705f5b7bdd2209642b4dd65714b2a377b7da75`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `9d7ebda7bf8d2b65128bb253310dbedba10844f7c82fd3858216af5a1579e756`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `9e9c51de5ec870b651a7c789f06dcbb205cef447a09cb5a66889a633f30e18ad`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `aea4f86027e78d381615a9cddbcff6a011bd32c41c848796a2455bfb3b6dfa79`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `b3150642128005fcf935d5870f6b63e72fe2373a3f5800bb95901f63d55f2b4d`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `c341910d60833d38dd2f69484bede94263dfe4bef48b399aa4b052258974b18f`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `d5292c520b00bdba8f9ec56f916a3e5d67c66dcb46ef2d7d3da24ace4f047450`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `d72c865163b1d514cf267381bb3309bce7ecca33714eea75127a42802f06f113`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `db860a1fbda50757b46b241ef3aa95e2fa167d9dabd8d13d6d3ee07b5330f253`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `df1613faefe161aa09b536959c7261f75012d865dcc1e8608cd22dd978e35715`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `eeb6481fcabc30863e90319cc1fc62a49aa1417c2411769961f44e3a30bd000e`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `f6813eab223ec9c444d788cdc17d37bf9022f99f983f48c6a047456565d161cb`
+- `frontend/src/app/finance/invoices/_components/InvoiceEditor.tsx` — SHA-256: `fde8adbdf1f2bf290bf225cad49df73a12636049a2a18fcd8afb8ba4e1043025`
+- `frontend/src/app/finance/invoices/maintenance/[workId]/page.tsx` — SHA-256: `aaec2f4f9f659295a86dac50a0ac1b84bc21863566bc79d98f032d1c69d8cd94`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `8da922bb03b3b6a6060529212c18776d5a30c7ce61688a4cefb1ec03c256c6e7`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `b5509cb1e84d2ee09b7b952d7b6987f901693bd627ff3648126cab74d53a0eca`
+
+## CRL-20261203-004 — MZ-123 separate follow-up task area and issue text
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-123
+- **Request:** Prepare next-batch task-card display for maintenance and deep cleaning: show the specific work without having to open the card, and keep area separate; also show the original issue on the adding-work room list.
+- **Outcome:** The existing worker task read endpoints expose an optional screened area and description from the exact original issue, without changing legacy summary or task state. The selected-room issue list also exposes the screened issue preview.
+
+### Implementation
+
+- Project the existing maintenance area or recognized deep-cleaning area label and the original description from an exact source ID and property association. Deleted or mismatched sources cannot provide the new field.
+- Expose the new data to the existing authorized full work-pool viewer or current assigned worker, not to manual participants or prior assignees just because they can see a card. Reuse the issue detail privacy filter; do not expose source notes, raw JSON, access or contact fields. The legacy summary remains unchanged.
+- For the selected-room discovery route only, include a capped screened preview under the existing worker, property and issue detail scope; omit it from multi-room legacy search. No new network requests, mutations, job or action changes. Distinct work items at the same property remain distinct.
+
+### Files / Areas
+
+- `backend/src/modules/mzapp.ts` — project exact-source issue text via the existing joined list/detail query and viewer scope.
+- `backend/src/modules/workerDeepCleanIntake.ts` — enable the scoped preview only for the verified selected room.
+- `backend/scripts/tests/test_worker_deep_clean_intake_pg.ts` — verify screened plain/legacy descriptions, unsafe content exclusion, relation guards and legacy response compatibility.
+- `backend/src/modules/workerIssueSupplements.ts` — reuse screened original descriptions and separate area labels.
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — rendered payload, source identity guards, assigned/pending-review and restricted reader regressions.
+- `docs/change-release-ledger.md` — scope and validation record.
+
+### Impact / Dependencies
+
+- Additive read response; no database schema, data, migration, dependency or config change. Old App ignores the new field.
+- Paired with `mobile/CRL-20261203-004`; relies on screened original description normalization already integrated via `root/CRL-20261203-001`.
+
+### Validation
+
+- Targeted loopback work-task route regression and original issue evidence regression passed with synthetic fixtures; backend TypeScript passed. Isolated PostgreSQL fixture also passed selected-room preview privacy, consistency and old-API checks. No deployed Dev device, production mutation, or OTA. Independent pre-commit review not run.
+- Prepared from Root `origin/Dev@1d92220ff54fa03d16563e2c4ec49705e15fecf8`, verified against GitHub. No commit, push, PR, merge, or deployment. Next release only.
+- Risk and rollback: narrow screen projections are optional; removing the field restores the legacy surface. No unfiltered payload, backend credentials, or real business details are stored in the repository.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `1760e91541bdd982c1dce6cdc659f2e2601fbc008afac47c345a93ca0c752f43`
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `52466297435044bf7e3f9e2b32a77eeef81d913968db41765a0a5625fe7b6add`
+- `backend/scripts/tests/test_handover_visibility_routes.ts` — SHA-256: `6cb85bdbcb5dbf08283fe5d5201e2d7f09826bd748893063b391e7aee9bc75b7`
+- `backend/scripts/tests/test_worker_deep_clean_intake_pg.ts` — SHA-256: `6bb7b321ef505c14707fb7e0bbeb560c46230e1dce3afd24b23c4e3bb330ec00`
+- `backend/scripts/tests/test_worker_deep_clean_intake_pg.ts` — SHA-256: `a40a0b7f1a43bc6e7bf77c1662fcd8e3209c578dc2b5f164592d0ee895dc8ea8`
+- `backend/src/modules/mzapp.ts` — SHA-256: `14335222623cb4045dc8a6d423066b0aaf395716d51b4c7fe544ae9db0f0a7b8`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9516ed70dd8619f7e6d773eed900fb8f5c36a521454839ca32d577f63b6119bd`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9e1bacb2be0fbb3958794279bae660e736d88204ce185c769d5cc22719bbe470`
+- `backend/src/modules/workerDeepCleanIntake.ts` — SHA-256: `6045391049384d2326ab847431b2c39c751095c9b8552684f08d83b35dc6a347`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `62d26dbf6ad4bdc69cd0cc6b0389280f778d4074bb6dc1501da9adb4b97c2778`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `e43611436e62c1d781054bc322fe1148d254f14d46fe927ad3077843bb884b7c`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `ea9a5cc68270e3cb869661cf1a0a348dfc158a9bce4cc19827b4319de6e48f46`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `fd781a7d149c0460c73657d8f48125174b47d434faf46bd063941b21c2caad3a`
+
+### Release Attempts
+
+#### RA-20261203-014
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-002`, `CRL-20261203-003`, `CRL-20261203-004`, `CRL-20261203-005`
+- Selected CRL identities: `root/CRL-20261203-002`, `root/CRL-20261203-003`, `root/CRL-20261203-004`, `root/CRL-20261203-005`
+- Intended action: `commit`
+- Branch: `codex/mz-six-dec03`
+- Base: `origin/Dev@1d92220ff54fa03d16563e2c4ec49705e15fecf8`; fetched at `2026-12-03T08:17:27Z`
+- Candidate patch SHA-256: `33979686cbb14365afd67425f27da1e018531b11bdd3f0ea118b91ed442f21e9`
+- Commit SHA: `3b80c58f991d80667c1c46c7016903b92e49d77d`; exact reviewed content commit; only this ledger receipt follows.
+- Dependencies: none
+- Paired deployment: mobile RA-20261203-015 / 338e0b7d0b9a1fbfd02784c8744f00ceac5e2888; separately verified for complete 057/068/123 workflow. Additive API fields with backwards compatibility; commit does not require deployment. Later release must align both repos and deploy Root first. No new DB migration.
+- Required validation: `PASS`; paired Root check:ci (including 67 Web suites / 395 tests and paired App TypeScript), 69 loopback routes, task visibility and merge helpers, backend TypeScript, selected-room isolated PostgreSQL, paid archive isolated PostgreSQL and real Next/Chromium editor/print preview, invoice state guard and staged ledger.
+- Shared-hunk review: `PASS`; overlapping source files have exact non-overlapping hunk ownership under the four selected CRLs. Added exact audit proof and isolated case for incomplete inspections.
+- Generated-file review: `PASS`; no staged generated files or untracked files.
+- Technical state: `committed`; exact content staged and committed locally.
+- User authorization: `selected-for-commit`; 2026-12-03 selected joint six-item scope across repositories. Exact push approval not yet recorded.
+- Independent review: `GO` for local commit only, exact hash above; invoice also independently reviewed. Documented gaps: not deployed, no real device/package acceptance and no hosted PR checks.
+- Action conclusion: `GO`; blockers: none for commit. Push approval pending. No push, PR, merge, deployment, or OTA.
+
 ## CRL-20261203-001 — Render legacy worker issue descriptions as readable text
 
 - **Repository:** `root`
