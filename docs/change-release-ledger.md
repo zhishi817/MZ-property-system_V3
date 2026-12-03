@@ -141,6 +141,25 @@
 - Independent review: `GO` for the exact local commit; independent Codex review verified staged content, tests and prior blockers. No P0/P1/P2.
 - Action conclusion: `GO` for local commit only; no push, PR, merge, deployment or OTA authorization.
 
+#### RA-20261203-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `push`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T02:17:30Z`, rechecked before push.
+- Candidate patch SHA-256: `da6ac5a260f3d76d166cc64a9f28b6caeceb2b3fdb02b359bc2afaf9de2345b0`
+- Commit SHA: `acc556d6aa355d556d53b4b7e52e76ddee4150c0`; exact content, with only this ledger receipt appended.
+- Dependencies: none
+- Required validation: `PASS`; targeted local HTTP, legacy formatting/privacy, original media and authorization, no-emit backend TypeScript, and staged scope checks. Hosted CI and Dev-device verification not yet run.
+- Shared-hunk review: `PASS`; 7 exact non-ledger hunks independently reviewed and only this unit's ledger edited.
+- Generated-file review: `PASS`; no build artifacts, sensitive or unrelated files found.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner confirmed this Root content commit to the specified temporary branch and its PR targeting Dev. No merge or deployment.
+- Independent review: `GO`; no P0/P1/P2 findings; conditioned on a ledger-only tail, exact range audit and fresh remote preflight.
+- Action conclusion: `GO`; blockers: none after the exact audit and fresh remote preflight. Regular push and Dev PR only.
+
 ### Risks / Release Notes
 
 - The parser deliberately does not guess unknown legacy formats or render arbitrary fields. Existing auth, redaction and photos remain unchanged. Review the same historic Dev issue after any authorized Dev deployment.
