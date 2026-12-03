@@ -2,7 +2,15 @@
 set -euo pipefail
 
 candidate_ref="${1:-}"
+sync_target_ref="${2:-}"
 mobile_remote="https://github.com/zhishi817/mz-cleaning-app-frontend.git"
+
+# A same-repository Root main -> Dev sync validates the resulting Dev tree.
+# App main is a production branch, not a paired feature-test candidate here.
+if [[ "$candidate_ref" == 'main' && "$sync_target_ref" == 'Dev' ]]; then
+  printf '%s\n' 'Dev'
+  exit 0
+fi
 
 if [[ -z "$candidate_ref" ]]; then
   printf '%s\n' 'Dev'

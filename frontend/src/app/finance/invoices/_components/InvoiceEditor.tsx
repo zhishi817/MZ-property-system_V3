@@ -180,15 +180,22 @@ function invoicePreviewPath(id: string) {
   return `/finance/invoices/${encodeURIComponent(id)}/preview${query}`
 }
 
-export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string }) {
-  const { mode } = props
+export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string; maintenanceWorkId?: string }) {
+  const { mode, maintenanceWorkId } = props
+  const maintenanceReview = Boolean(maintenanceWorkId)
+  const [maintenanceReviewKey, setMaintenanceReviewKey] = useState('')
+  const [maintenanceServiceDate, setMaintenanceServiceDate] = useState('')
+  const [maintenanceLoadError, setMaintenanceLoadError] = useState('')
+  const maintenanceConfirmBusy = useRef(false)
+  const maintenanceBackPath = () => '/maintenance/records' + currentMaintenanceInvoiceQuery()
+
   const router = useRouter()
   const { message } = App.useApp()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
 
   const [companies, setCompanies] = useState<Company[]>([])
-  const [loading, setLoading] = useState(() => mode === 'edit')
+  const [loading, setLoading] = useState(() => mode === 'edit' || maintenanceReview)
   const [saving, setSaving] = useState(false)
   const [autosaving, setAutosaving] = useState(false)
   const [invoiceId, setInvoiceId] = useState<string | null>(props.invoiceId || null)
@@ -196,6 +203,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   const status = String(invoice?.status || 'draft')
   const maintenanceArchive = status === 'paid' && invoice?.primary_source_type === 'work_order' && invoice?.payment_method === 'maintenance_owner_archive'
   const lineItemsLocked = false
+  const lineAmountsLocked = maintenanceReview || lineItemsLocked
   const [discountAmount, setDiscountAmount] = useState<number>(0)
   const [savedCustomers, setSavedCustomers] = useState<Array<{ id: string; name?: string; email?: string; phone?: string; abn?: string; address?: string }>>([])
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | undefined>(undefined)
@@ -504,7 +512,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
 
   async function saveCustomerIfNeeded(params?: { silent?: boolean; fromAutosave?: boolean }) {
     try {
-      if (!saveAsCommonCustomer) return null
+      if (maintenanceReview || !saveAsCommonCustomer) return null
       if (params?.fromAutosave) return null
       const name = String(form.getFieldValue('bill_to_name') || '').trim()
       const email = String(form.getFieldValue('bill_to_email') || '').trim()
@@ -532,6 +540,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   }
 
   async function saveDraft(params?: { silent?: boolean; fromAutosave?: boolean; returnToPreview?: string }): Promise<string | null> {
+    if (maintenanceReview) return null
     await saveCustomerIfNeeded(params)
     const values = form.getFieldsValue(true)
     const status = String(invoice?.status || 'draft')
@@ -615,6 +624,29 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
     }
   }
 
+  async function submitMaintenanceArchive() {
+    if (!maintenanceWorkId || !maintenanceReviewKey || maintenanceConfirmBusy.current || !hasPerm('invoice.issue')) return
+    maintenanceConfirmBusy.current = true
+    setSaving(true)
+    try {
+      const v = await form.validateFields()
+      const first = (form.getFieldValue('line_items') || [])[0]
+      const result = await postJSON<{ invoice_id: string }>(`/invoices/work-order/${encodeURIComponent(maintenanceWorkId)}/archive-invoice`, {
+        review_key: maintenanceReviewKey, company_id: v.company_id, bill_to_name: v.bill_to_name,
+        bill_to_email: v.bill_to_email || '', bill_to_phone: v.bill_to_phone || '',
+        bill_to_abn: v.bill_to_abn || '', bill_to_address: v.bill_to_address || '',
+        notes: v.notes || '', terms: v.terms || '', description: String(first?.description || ''),
+      })
+      if (!result?.invoice_id) throw new Error('没有收到发票号码，请返回维修记录重新打开')
+      message.success('已开票并存为已付')
+      router.replace(invoicePreviewPath(result.invoice_id))
+    } catch (e: any) {
+      if (!e?.errorFields) message.error(String(e?.message || '确认开票失败'))
+      maintenanceConfirmBusy.current = false
+      setSaving(false)
+    }
+  }
+
   async function submitPrimary() {
     const status = String(invoice?.status || (mode === 'new' ? 'draft' : ''))
     if (!hasPerm('invoice.issue') && status === 'draft') { message.error('无权限提交'); return }
@@ -677,7 +709,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   const markPaidBusyRef = useRef(false)
 
   useEffect(() => {
-    if (invoiceType === 'receipt') return
+    if (maintenanceReview || invoiceType === 'receipt') return
     let id = invoiceId
     const method = String(watchedPaymentMethod || '').trim()
     if (!method) return
@@ -713,7 +745,31 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   }, [])
 
   useEffect(() => {
-    if (!companies.length) return
+    if (!maintenanceWorkId) return
+    let active = true
+    setMaintenanceReviewKey('')
+    setMaintenanceLoadError('')
+    setLoading(true)
+    getJSON<{ invoice_id?: string; review_key?: string; draft?: Record<string, any> }>(
+      `/invoices/work-order/${encodeURIComponent(maintenanceWorkId)}/archive-prefill`,
+    ).then((data) => {
+      if (!active) return
+      if (data.invoice_id) { router.replace(invoicePreviewPath(data.invoice_id)); return }
+      if (!data.draft || !data.review_key) throw new Error('没有可核对的维修发票资料')
+      const { service_date, ...draft } = data.draft
+      form.resetFields()
+      form.setFieldsValue(draft)
+      setMaintenanceServiceDate(String(service_date || ''))
+      setMaintenanceReviewKey(data.review_key)
+      setFormVersion(v => v + 1)
+    }).catch((e: any) => {
+      if (active) setMaintenanceLoadError(String(e?.message || '无法打开维修发票草稿'))
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [maintenanceWorkId, form, router])
+
+  useEffect(() => {
+    if (!companies.length || maintenanceReview) return
     if (mode === 'new') {
       const def = companies.find(c => c.is_default) || companies[0]
       form.setFieldsValue({
@@ -739,7 +795,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
       }
       return
     }
-  }, [companies.length, mode, props.invoiceId])
+  }, [companies.length, mode, props.invoiceId, maintenanceReview])
 
   useEffect(() => {
     if (canSwitchInvoiceType) return
@@ -771,7 +827,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   }, [invoiceType, watchedIssueDate, watchedValidUntil])
 
   function openItemEditor(params: { mode: 'add' } | { mode: 'edit'; index: number }) {
-    if (lineItemsLocked) {
+    if (lineItemsLocked || (maintenanceReview && params.mode === 'add')) {
       message.error('已开票发票不可修改项目明细')
       return
     }
@@ -825,6 +881,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   }, [mode, props.invoiceId])
 
   useEffect(() => {
+    if (maintenanceReview) return
     const id = invoiceId
     const tick = async () => {
       if (!form.isFieldsTouched(true)) return
@@ -834,7 +891,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
     }
     const iv = setInterval(() => { tick().then(() => {}) }, 30000)
     return () => clearInterval(iv)
-  }, [invoiceId, autosaving, discountAmount])
+  }, [invoiceId, autosaving, discountAmount, maintenanceReview])
 
   const steps = useMemo(() => {
     if (mode === 'new') return [{ title: '填写' }, { title: '核对' }, { title: '提交' }]
@@ -872,12 +929,12 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
     } },
     { title: '数量', dataIndex: 'quantity', width: 120, render: (_: any, _r: any, idx: number) => (
       <Form.Item name={['line_items', idx, 'quantity']} rules={[{ required: true, message: '数量必填' }]} style={{ marginBottom: 0 }}>
-        <InputNumber min={0} step={1} style={{ width: '100%' }} disabled={lineItemsLocked} />
+        <InputNumber min={0} step={1} style={{ width: '100%' }} disabled={lineAmountsLocked} />
       </Form.Item>
     ) },
     { title: '单价 (AUD)', dataIndex: 'unit_price', width: 160, render: (_: any, _r: any, idx: number) => (
       <Form.Item name={['line_items', idx, 'unit_price']} rules={[{ required: true, message: '单价必填' }]} style={{ marginBottom: 0 }}>
-        <InputNumber min={0} step={1} style={{ width: '100%' }} prefix="$" disabled={lineItemsLocked} />
+        <InputNumber min={0} step={1} style={{ width: '100%' }} prefix="$" disabled={lineAmountsLocked} />
       </Form.Item>
     ) },
     { title: '税率', dataIndex: 'gst_type', width: 140, render: (_: any, _r: any, idx: number) => (
@@ -887,7 +944,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
             { value: 'GST_INCLUDED_10', label: 'Included GST' },
             { value: 'GST_10', label: 'Excluded GST' },
             { value: 'GST_FREE', label: 'No GST' },
-          ]} disabled={lineItemsLocked} />
+          ]} disabled={lineAmountsLocked} />
         </Form.Item>
       ) : (
         <>
@@ -925,7 +982,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
           }}
         >
           <Tooltip title="删除">
-            <Button type="text" danger aria-label="删除" icon={<DeleteOutlined />} disabled={lineItemsLocked} />
+            <Button type="text" danger aria-label="删除" icon={<DeleteOutlined />} disabled={lineAmountsLocked} />
           </Tooltip>
         </Popconfirm>
       </Space>
@@ -935,8 +992,8 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   const header = (
     <div className={styles.headerRow}>
       <div style={{ display:'flex', alignItems:'center', gap: 10 }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} aria-label="返回" onClick={() => router.push(maintenancePreviewForEditor() || '/finance/invoices')} />
-        <span className={styles.headerTitle}>{mode === 'new' ? '新建发票' : '编辑发票'}</span>
+        <Button type="text" icon={<ArrowLeftOutlined />} aria-label="返回" onClick={() => router.push(maintenanceReview ? maintenanceBackPath() : (maintenancePreviewForEditor() || '/finance/invoices'))} />
+        <span className={styles.headerTitle}>{maintenanceReview ? '核对维修发票' : mode === 'new' ? '新建发票' : '编辑发票'}</span>
         {invoice ? statusTag(String(invoice.status || 'draft')) : null}
         {autosaving ? <span className={styles.muted}>自动保存中…</span> : null}
       </div>
@@ -949,6 +1006,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
   return (
     <div className={styles.page}>
       <Card loading={loading} title={header}>
+        {maintenanceLoadError ? <div role="alert" style={{ marginBottom: 12 }}>{maintenanceLoadError}</div> : null}
         <Form form={form} layout="vertical" onValuesChange={() => setFormVersion(v => v + 1)}>
           <Row gutter={16} className={styles.contentGrid}>
             <Col xs={24} lg={16}>
@@ -967,13 +1025,13 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                           { value: 'invoice', label: '发票（Invoice）' },
                           { value: 'receipt', label: '收据（Receipt）' },
                         ]}
-                        disabled={maintenanceArchive || !canSwitchInvoiceType}
+                        disabled={maintenanceReview || maintenanceArchive || !canSwitchInvoiceType}
                       />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={4}>
                     <Form.Item name="currency" label="币种" initialValue="AUD" rules={[{ required: true }]}>
-                      <Select options={[{ value: 'AUD', label: 'AUD' }]} disabled={maintenanceArchive} />
+                      <Select options={[{ value: 'AUD', label: 'AUD' }]} disabled={maintenanceReview || maintenanceArchive} />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={4}>
@@ -983,6 +1041,10 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                   </Col>
                 </Row>
                 <Row gutter={16}>
+                  {maintenanceReview ? <>
+                    <Col xs={24} md={12}><Form.Item label="开票日期"><Input readOnly value="确认开票时自动填写" /></Form.Item></Col>
+                    <Col xs={24} md={12}><Form.Item label="维修完成日"><Input readOnly value={maintenanceServiceDate || '—'} /></Form.Item></Col>
+                  </> : <>
                   <Col xs={24} md={12}>
                     <Form.Item name="issue_date" label={invoiceType === 'quote' ? '报价日期' : (invoiceType === 'receipt' ? '收款日期' : '开票日期')} rules={[{ required: true, message: '请选择日期' }]}>
                       <DatePicker style={{ width: '100%' }} disabled={maintenanceArchive} />
@@ -1006,6 +1068,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                       </Form.Item>
                     )}
                   </Col>
+                  </>}
                 </Row>
                 {invoiceType === 'quote' ? (
                   <div className={styles.muted} style={{ marginTop: -6, marginBottom: 6 }}>此报价有效期为30天</div>
@@ -1147,7 +1210,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                       shape="circle"
                       aria-label="添加项目"
                       icon={<PlusOutlined />}
-                      disabled={lineItemsLocked}
+                      disabled={lineAmountsLocked}
                       onClick={(e) => {
                         try { e.preventDefault(); e.stopPropagation() } catch {}
                         openItemEditor({ mode: 'add' })
@@ -1190,12 +1253,12 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                               <Tooltip title="编辑">
                                 <Button type="text" aria-label="编辑" icon={<EditOutlined />} disabled={lineItemsLocked} onClick={() => openItemEditor({ mode: 'edit', index: idx })} />
                               </Tooltip>
-                              <Popconfirm title="确认删除该项目？" okText="删除" cancelText="取消" disabled={lineItemsLocked} onConfirm={() => {
+                              <Popconfirm title="确认删除该项目？" okText="删除" cancelText="取消" disabled={lineAmountsLocked} onConfirm={() => {
                                 const list = (form.getFieldValue('line_items') || []) as any[]
                                 setLineItems(list.filter((_: any, i: number) => i !== idx))
                               }}>
                                 <Tooltip title="删除">
-                                  <Button type="text" danger aria-label="删除" icon={<DeleteOutlined />} disabled={lineItemsLocked} />
+                                  <Button type="text" danger aria-label="删除" icon={<DeleteOutlined />} disabled={lineAmountsLocked} />
                                 </Tooltip>
                               </Popconfirm>
                             </Space>
@@ -1203,12 +1266,12 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                           <Row gutter={12}>
                             <Col span={8}>
                               <Form.Item name={['line_items', idx, 'quantity']} label="数量" rules={[{ required: true, message: '必填' }]}>
-                                <InputNumber min={0} step={1} style={{ width: '100%' }} disabled={lineItemsLocked} />
+                                <InputNumber min={0} step={1} style={{ width: '100%' }} disabled={lineAmountsLocked} />
                               </Form.Item>
                             </Col>
                             <Col span={10}>
                               <Form.Item name={['line_items', idx, 'unit_price']} label="单价" rules={[{ required: true, message: '必填' }]}>
-                                <InputNumber min={0} step={1} style={{ width: '100%' }} prefix="$" disabled={lineItemsLocked} />
+                                <InputNumber min={0} step={1} style={{ width: '100%' }} prefix="$" disabled={lineAmountsLocked} />
                               </Form.Item>
                             </Col>
                             <Col span={6}>
@@ -1218,7 +1281,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                                     { value: 'GST_INCLUDED_10', label: 'Included GST' },
                                     { value: 'GST_10', label: 'Excluded GST' },
                                     { value: 'GST_FREE', label: 'No GST' },
-                                  ]} disabled={lineItemsLocked} />
+                                  ]} disabled={lineAmountsLocked} />
                                 </Form.Item>
                               ) : (
                                 <>
@@ -1270,12 +1333,12 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                   <Row gutter={12}>
                     <Col span={8}>
                       <Form.Item name="quantity" label="数量" rules={[{ required: true, message: '必填' }]}>
-                        <InputNumber min={0} step={1} style={{ width: '100%' }} />
+                        <InputNumber disabled={lineAmountsLocked} min={0} step={1} style={{ width: '100%' }} />
                       </Form.Item>
                     </Col>
                     <Col span={10}>
                       <Form.Item name="unit_price" label="单价 (AUD)" rules={[{ required: true, message: '必填' }]}>
-                        <InputNumber min={0} step={1} style={{ width: '100%' }} prefix="$" />
+                        <InputNumber disabled={lineAmountsLocked} min={0} step={1} style={{ width: '100%' }} prefix="$" />
                       </Form.Item>
                     </Col>
                     <Col span={6}>
@@ -1312,7 +1375,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                 </Row>
               </Card>
 
-              <Card className={styles.sectionCard} title={<div className={styles.sectionTitle}><span>维修照片</span><span className={styles.muted}>选填</span></div>} style={{ marginBottom: 12 }}>
+              {!maintenanceReview ? <Card className={styles.sectionCard} title={<div className={styles.sectionTitle}><span>维修照片</span><span className={styles.muted}>选填</span></div>} style={{ marginBottom: 12 }}>
                 <div className={styles.muted} style={{ marginBottom: 12 }}>支持上传维修前照片和维修后照片，也可以只上传维修后照片。</div>
                 <Row gutter={16}>
                   <Col xs={24} md={12}>
@@ -1386,7 +1449,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                     </Form.Item>
                   </Col>
                 </Row>
-              </Card>
+              </Card> : null}
 
               {mode === 'edit' && invoiceId ? (
                 <Collapse
@@ -1475,12 +1538,12 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                 ) : null}
                 <div className={styles.summaryRow} style={{ alignItems:'center' }}>
                   <span>$ 折扣</span>
-                  <InputNumber min={0} step={1} value={discountAmount} onChange={(v) => setDiscountAmount(Number(v || 0))} style={{ width: 140 }} />
+                  <InputNumber min={0} step={1} disabled={maintenanceReview} value={discountAmount} onChange={(v) => setDiscountAmount(Number(v || 0))} style={{ width: 140 }} />
                 </div>
                 <div className={styles.summaryTotal}><span>总计</span><span style={{ color: '#0052D9' }}>{fmtMoney(derived.totals.total)} {String(form.getFieldValue('currency') || 'AUD')}</span></div>
-                <div className={styles.summaryRow}><span>状态</span><Tag color={payStatusLabel === 'PAID' ? 'blue' : (payStatusLabel === 'UNPAID' ? 'default' : 'red')}>{payStatusLabel}</Tag></div>
+                <div className={styles.summaryRow}><span>状态</span><Tag color={payStatusLabel === 'PAID' ? 'blue' : (payStatusLabel === 'UNPAID' ? 'default' : 'red')}>{maintenanceReview ? '待确认开票' : payStatusLabel}</Tag></div>
                 <Divider style={{ margin: '10px 0' }} />
-                {maintenanceArchive ? <div className={styles.muted}>已付维修发票，可更正描述和收票资料，无需再收款。</div> : invoiceType !== 'receipt' ? (
+                {maintenanceReview ? <div className={styles.muted}>确认后直接存为已付，不会重新收款。金额和 GST 来自已确认的工单；如有误请先核对工单。</div> : maintenanceArchive ? <div className={styles.muted}>已付维修发票，可更正描述和收票资料，无需再收款。</div> : invoiceType !== 'receipt' ? (
                   <>
                     <Form.Item name="payment_method" label="付款方式" style={{ marginBottom: 8 }}>
                       <Select
@@ -1507,6 +1570,7 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
             <div className={styles.footerInner}>
               <Button
                 onClick={() => {
+                  if (maintenanceReview) { router.push(maintenanceBackPath()); return }
                   try {
                     const maintenancePreview = maintenancePreviewForEditor()
                     if (maintenancePreview) router.push(maintenancePreview)
@@ -1519,16 +1583,17 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
               >
                 取消
               </Button>
-              {status === 'draft' ? (
+              {status === 'draft' && !maintenanceReview ? (
                 <Button onClick={() => saveDraft({})} loading={saving}>保存草稿</Button>
               ) : null}
-              <Button onClick={() => {
+              {!maintenanceReview ? <Button onClick={() => {
                 if (!invoiceId) { message.warning('请先保存草稿'); return }
                 try { router.push(invoicePreviewPath(invoiceId)) } catch {}
-              }} disabled={!invoiceId}>预览/打印</Button>
+              }} disabled={!invoiceId}>预览/打印</Button> : null}
               <Button
                 type="primary"
                 onClick={() => {
+                  if (maintenanceReview) { void submitMaintenanceArchive(); return }
                   if (status === 'draft') {
                     submitPrimary().catch(() => {})
                     return
@@ -1544,9 +1609,9 @@ export function InvoiceEditor(props: { mode: 'new' | 'edit'; invoiceId?: string 
                     .finally(() => setSaving(false))
                 }}
                 loading={saving}
-                disabled={!hasPerm('invoice.draft.create') && !hasPerm('invoice.issue')}
+                disabled={maintenanceReview ? loading || !maintenanceReviewKey || !hasPerm('invoice.issue') : !hasPerm('invoice.draft.create') && !hasPerm('invoice.issue')}
               >
-                {status === 'draft' ? '提交并预览' : '保存修改'}
+                {maintenanceReview ? '确认开票并存为已付' : status === 'draft' ? '提交并预览' : '保存修改'}
               </Button>
             </div>
           </div>

@@ -87,7 +87,17 @@ function publicTitle(category: 'maintenance' | 'deep_cleaning', raw: unknown) {
   return topic ? `${topic}维修` : '维修问题'
 }
 
-export async function discoverWorkerIssues(db: Db, actor: string, propertyId: string) {
+// Task cards may project only the same screened original issue text, never notes,
+// completion evidence or arbitrary project/area labels.
+export function workerIssueCardDisplay(area: unknown, details: unknown) {
+  const location = publicArea(area)
+  const original = workerIssueOriginalDescription(details)
+  const description = original && original.toLowerCase() !== location?.toLowerCase()
+    && !publicArea(original) ? original : null
+  return { area: location, description }
+}
+
+export async function discoverWorkerIssues(db: Db, actor: string, propertyId: string, includeDescription = false) {
   const result = await db.query(`WITH sources AS (
      SELECT ('property_maintenance:' || m.id::text) AS id, 'maintenance' AS category, m.details,
        m.area AS area, m.status, m.review_status, m.assignee_id::text AS assignee_id,
@@ -102,7 +112,12 @@ export async function discoverWorkerIssues(db: Db, actor: string, propertyId: st
        NULL::text, NULL::text, COALESCE(w.scheduled_date,d.eta,d.occurred_at,d.created_at::date)::text
        FROM property_deep_cleaning d LEFT JOIN work_tasks w ON w.id::text=('property_deep_cleaning:' || d.id::text) AND w.source_type='property_deep_cleaning'
        AND w.source_id::text=d.id::text AND w.property_id::text=d.property_id::text WHERE d.property_id::text=$1 AND d.deleted_at IS NULL
-  ) SELECT * FROM sources WHERE id ~ '^property_(maintenance|deep_cleaning):[a-zA-Z0-9_-]{1,150}$'
+  ) SELECT sources.*${includeDescription ? `, NOT EXISTS (
+       SELECT 1 FROM work_tasks candidate WHERE candidate.id::text=sources.id
+       AND (candidate.source_type IS DISTINCT FROM split_part(sources.id,':',1)
+         OR candidate.source_id::text IS DISTINCT FROM split_part(sources.id,':',2)
+         OR candidate.property_id::text IS DISTINCT FROM $1)
+     ) AS description_scope_ok` : ''} FROM sources WHERE id ~ '^property_(maintenance|deep_cleaning):[a-zA-Z0-9_-]{1,150}$'
      AND coalesce(cancelled_at,'')='' AND (lower(coalesce(status,'')) IN
      ('pending','pending_assignment','open','todo','reported','assigned','in_progress','repairing','started','pending_review','review_pending','awaiting_review','closed','completed','done','ready','approved')
      OR lower(coalesce(review_status,'')) IN ('approved','closed'))
@@ -113,7 +128,12 @@ export async function discoverWorkerIssues(db: Db, actor: string, propertyId: st
   const rows = result.rows.flatMap(row => {
     const status = publicIssueStatus(row)
     if (!status) return []
+    const screened = includeDescription && row.description_scope_ok === true
+      ? workerIssueCardDisplay(row.area, row.details).description : null
+    const chars = screened ? Array.from(screened.replace(/\s+/gu, ' ')) : []
+    const preview = chars.length > 160 ? chars.slice(0, 159).join('') + '…' : chars.join('') || null
     return [{ id: row.id, category: row.category, title: publicTitle(row.category, row.details),
+      ...(includeDescription ? { description_preview: preview } : {}),
       area: publicArea(row.area), date: row.date || null, status,
       action: status === 'closed' ? 'view' : 'supplement', ownership: row.assignee_id === actor ? 'mine' : 'colleague' }]
   })
@@ -218,14 +238,43 @@ export async function canReadWorkerIssueSupplementPhoto(db: Db, taskId: string, 
 const route = '/worker-deep-clean-intake/issues/:id'
 export const workerIssueSupplementsRouter = Router()
 
+function workerIssueDescriptionText(raw: string): string | null {
+  const value = raw.trimStart()
+  const shape = value.normalize('NFKC').replace(/[\p{Cf}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/gu, '').trimStart()
+  if (shape[0] !== '[' && shape[0] !== '{') return raw
+  // Legacy issue details are a JSON array of objects with a text content field.
+  // Never render the JSON itself or use another field as a description.
+  // Ignore complete ordinary labels for classification only. Any remaining
+  // structure still prevents a raw fallback, regardless of where it occurs.
+  const remainder = shape.replace(/\[[^\[\]{}"\\\r\n]+\]/gu, '')
+  const fieldLike = /"[^"\r\n]+"\s*:|[\p{L}\p{N}_.$-]+\s*[:=]\s*['"]/u.test(remainder)
+  const plainLabels = remainder !== shape && !/[\[\]{}\\]/u.test(remainder) && !fieldLike
+  if (value.length > 128_000) return plainLabels ? raw : null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    // Only a closed, plain-text label can fall back to text. Broken arrays
+    // or objects (including those starting with a primitive) stay hidden.
+    return plainLabels ? raw : null
+  }
+  if (!Array.isArray(parsed)) return null
+  return parsed.flatMap(row => (
+    row && typeof row === 'object' && !Array.isArray(row) && typeof row.content === 'string'
+      ? [row.content] : []
+  )).join('\n')
+}
+
 // This is the issue-identification view, not an assignee task detail.
 // Keep recognizable issue text but drop entire lines/sentences with obvious
 // access, guest, contact, account or street-address data (including wrapped
 // secrets after a heading). No notes, structured fields or signed links.
 export function workerIssueOriginalDescription(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
+  const text = workerIssueDescriptionText(raw)
+  if (text === null) return null
   const forbidden = /(?:密码|密碼|口令|(?:門禁|门禁)(?!按钮(?:松动|损坏|失灵|不灵)|按鈕(?:鬆動|損壞|失靈|不靈))|门锁密码|密码盒|取钥匙|钥匙盒|取鎖|鑰匙盒|房客|住客|客人|租客|入住|退房|联系|聯繫|电话|電話|手机|手機|地址|邮箱|郵箱|电子邮件|二维码|二維碼|账号|帳號|微信|微信號|开锁|開鎖|鑰匙位置|钥匙位置|wifi|wi-fi|password|passcode|door\s+code|access\s+code|lock\s*box|key\s*(?:safe|code|location|is|under|behind)|pin\s*(?:code|[:：=]|is\b)|credential|guest|tenant|check[ -]?(?:in|out)|e-?mail|phone|contact|address|https?:|www\.|@|\b\d{4,}\b|(?:\+?\d[ .()-]*){7,}|\b\d+\s+[a-z][a-z .'-]{0,50}\b(?:street|road|avenue|lane|drive|court|way|place|boulevard|terrace|cir|st|rd|ave|dr|ct)\b)/iu
-  const value = raw.normalize('NFKC').slice(0, 10000).replace(/[\p{Cf}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/gu, '')
+  const value = text.normalize('NFKC').slice(0, 10000).replace(/[\p{Cf}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/gu, '')
   const sentences = value.match(/[^\r\n。;；!?！？]+[。;；!?！？]?/g) || []
   let continuation = false
   const visible: string[] = []

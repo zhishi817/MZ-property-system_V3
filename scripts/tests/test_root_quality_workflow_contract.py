@@ -185,6 +185,43 @@ class RootQualityWorkflowContractTests(unittest.TestCase):
         self.assertEqual(3, workflow.count("ref: ${{ steps.mobile-ref.outputs.ref }}"))
         self.assertEqual(3, workflow.count("resolve_mobile_ci_ref.sh"))
 
+    def test_only_pr_jobs_pass_the_same_repository_sync_target(self) -> None:
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        target = (
+            "MOBILE_SYNC_TARGET_REF: ${{ github.event_name == 'pull_request' && "
+            "github.event.pull_request.head.repo.full_name == github.repository && "
+            "github.event.pull_request.base.ref || '' }}"
+        )
+        self.assertEqual(2, workflow.count(target))
+        self.assertEqual(2, workflow.count('"$MOBILE_CANDIDATE_REF" "$MOBILE_SYNC_TARGET_REF"'))
+        self.assertIn("MOBILE_CANDIDATE_REF: ''", workflow)
+
+    def test_main_to_dev_sync_does_not_select_same_named_app_main(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            fake_git = Path(temporary) / "git"
+            fake_git.write_text(
+                "#!/usr/bin/env bash\ncase \"$*\" in *refs/heads/main) exit 0 ;; *) exit 2 ;; esac\n",
+                encoding="utf-8",
+            )
+            fake_git.chmod(0o755)
+            environment = {**os.environ, "PATH": f"{temporary}:{os.environ['PATH']}"}
+            for arguments, expected in [
+                (["main", "Dev"], "Dev"),
+                (["main", "main"], "main"),
+                (["main", ""], "main"),
+                (["missing-branch", "Dev"], "Dev"),
+                ([""], "Dev"),
+            ]:
+                with self.subTest(arguments=arguments):
+                    resolved = subprocess.run(
+                        ["bash", str(MOBILE_REF_RESOLVER), *arguments],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        env=environment,
+                    )
+                    self.assertEqual(expected, resolved.stdout.strip())
+
     def test_resolver_prefers_a_matching_branch_and_falls_back_to_dev(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             fake_git = Path(temporary) / "git"

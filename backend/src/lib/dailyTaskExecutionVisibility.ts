@@ -43,6 +43,7 @@ export type DailyTaskWorkRecordProjection = {
 export type DailyTaskRoleRecordEvidence = {
   performedAt: string
   recordDate?: string | null
+  listDate?: string
   actorUserId: string | null
   actorName?: string | null
   workRecordState?: Extract<DailyTaskWorkRecordState, 'pending_review'>
@@ -59,6 +60,9 @@ export function ordinaryKeyHandoverRecordEvidence(input: {
   completedRoleEvidence: DailyTaskRoleRecordEvidence[]
   activeInspectorId?: unknown
   activeInspectionDate?: unknown
+  scheduledDate?: unknown
+  inspectionDueDate?: unknown
+  formalInspectionDate?: unknown
 }): DailyTaskRoleRecordEvidence[] {
   if (!['checkout_clean', 'checkin_clean'].includes(normalized(input.taskType))) return []
   if (normalized(input.inspectionMode) === 'self_complete') return []
@@ -66,20 +70,32 @@ export function ordinaryKeyHandoverRecordEvidence(input: {
   if (['cancelled', 'canceled', 'superseded', 'deleted'].includes(normalized(input.executionState))) return []
   if (['cancelled', 'canceled'].includes(normalized(input.status))) return []
   const seen = new Set<string>()
-  return input.handoverEvidence.filter((evidence) => {
+  return input.handoverEvidence.flatMap((evidence) => {
     const actor = String(evidence.actorUserId || '').trim()
     const date = dateOnly(evidence.recordDate)
-    if (!actor || !date || !String(evidence.performedAt || '').trim()) return false
+    if (!actor || !date || !String(evidence.performedAt || '').trim()) return []
+    const scheduledDate = dateOnly(input.scheduledDate)
+    const dueDate = dateOnly(input.inspectionDueDate)
+    // A late video supplement belongs with an already-submitted same-day
+    // checkout inspection. It does not move a genuinely later inspection or
+    // change the timestamp / business date of either evidence record.
+    const listDate = normalized(input.taskType) === 'checkout_clean'
+      && normalized(input.inspectionMode) === 'same_day'
+      && scheduledDate && date > scheduledDate
+      && (!dueDate || dueDate === scheduledDate)
+      && dateOnly(input.formalInspectionDate) === scheduledDate
+      ? scheduledDate
+      : date
     // Same actor's active inspection already retains the physical fact; once
     // formally submitted its real audit remains the single historical card.
-    if (actor === String(input.activeInspectorId || '').trim() && date === dateOnly(input.activeInspectionDate)) return false
+    if (actor === String(input.activeInspectorId || '').trim() && listDate === dateOnly(input.activeInspectionDate)) return []
     if (input.completedRoleEvidence.some((completion) => (
-      String(completion.actorUserId || '').trim() === actor && dateOnly(completion.recordDate) === date
-    ))) return false
-    const key = `${actor}|${date}`
-    if (seen.has(key)) return false
+      String(completion.actorUserId || '').trim() === actor && [date, listDate].includes(dateOnly(completion.recordDate) || '')
+    ))) return []
+    const key = `${actor}|${listDate}`
+    if (seen.has(key)) return []
     seen.add(key)
-    return true
+    return [listDate === date ? evidence : { ...evidence, listDate }]
   })
 }
 

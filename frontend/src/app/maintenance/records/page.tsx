@@ -1214,11 +1214,6 @@ function issueAreaLabel(r?: any): string {
     invoiceActionLock.current = true
     setInvoicePendingId(record.id)
     try {
-      const resp = await fetch(`${API_BASE}/invoices/work-order/${encodeURIComponent(record.id)}/archive-invoice`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: '{}',
-      })
-      const json = await resp.json().catch(() => ({}))
-      if (!resp.ok || !json.invoice_id) throw new Error(json.message || '发票预览打开失败')
       const query = new URLSearchParams({ from: 'maintenance' })
       try {
         const token = window.crypto.randomUUID()
@@ -1229,7 +1224,7 @@ function issueAreaLabel(r?: any): string {
         })
         query.set('list', token)
       } catch {}
-      window.location.assign(`/finance/invoices/${encodeURIComponent(json.invoice_id)}/preview?${query}`)
+      window.location.assign(`/finance/invoices/maintenance/${encodeURIComponent(record.id)}?${query}`)
     } catch (e: any) { message.error(String(e?.message || '发票预览打开失败')) }
     finally { invoiceActionLock.current = false; setInvoicePendingId(null) }
   }

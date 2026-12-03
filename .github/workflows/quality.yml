@@ -102,8 +102,9 @@ jobs:
         name: Resolve mobile CI ref
         env:
           MOBILE_CANDIDATE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || '' }}
+          MOBILE_SYNC_TARGET_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref || '' }}
         run: |
-          resolved_ref="$(bash scripts/ci/resolve_mobile_ci_ref.sh "$MOBILE_CANDIDATE_REF")"
+          resolved_ref="$(bash scripts/ci/resolve_mobile_ci_ref.sh "$MOBILE_CANDIDATE_REF" "$MOBILE_SYNC_TARGET_REF")"
           echo "ref=$resolved_ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout mobile repository
@@ -156,8 +157,9 @@ jobs:
         name: Resolve mobile CI ref
         env:
           MOBILE_CANDIDATE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || '' }}
+          MOBILE_SYNC_TARGET_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref || '' }}
         run: |
-          resolved_ref="$(bash scripts/ci/resolve_mobile_ci_ref.sh "$MOBILE_CANDIDATE_REF")"
+          resolved_ref="$(bash scripts/ci/resolve_mobile_ci_ref.sh "$MOBILE_CANDIDATE_REF" "$MOBILE_SYNC_TARGET_REF")"
           echo "ref=$resolved_ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout mobile repository
