@@ -306,15 +306,16 @@
 - Branch: `codex/mz-six-dec03`
 - Base: `origin/Dev@1d92220ff54fa03d16563e2c4ec49705e15fecf8`; fetched at `2026-12-03T08:17:27Z`
 - Candidate patch SHA-256: `33979686cbb14365afd67425f27da1e018531b11bdd3f0ea118b91ed442f21e9`
-- Commit SHA: not committed.
-- Dependencies: paired App RA-20261203-015 for MZ-057/MZ-068/MZ-123; independent invoice web change, no new DB migration. Backend fields additive, backend first for later rollout.
+- Commit SHA: `3b80c58f991d80667c1c46c7016903b92e49d77d`; exact reviewed content commit; only this ledger receipt follows.
+- Dependencies: none
+- Paired deployment: mobile RA-20261203-015 / 338e0b7d0b9a1fbfd02784c8744f00ceac5e2888; separately verified for complete 057/068/123 workflow. Additive API fields with backwards compatibility; commit does not require deployment. Later release must align both repos and deploy Root first. No new DB migration.
 - Required validation: `PASS`; paired Root check:ci (including 67 Web suites / 395 tests and paired App TypeScript), 69 loopback routes, task visibility and merge helpers, backend TypeScript, selected-room isolated PostgreSQL, paid archive isolated PostgreSQL and real Next/Chromium editor/print preview, invoice state guard and staged ledger.
 - Shared-hunk review: `PASS`; overlapping source files have exact non-overlapping hunk ownership under the four selected CRLs. Added exact audit proof and isolated case for incomplete inspections.
 - Generated-file review: `PASS`; no staged generated files or untracked files.
-- Technical state: `verified`
+- Technical state: `committed`; exact content staged and committed locally.
 - User authorization: `selected-for-commit`; 2026-12-03 selected joint six-item scope across repositories. Exact push approval not yet recorded.
 - Independent review: `GO` for local commit only, exact hash above; invoice also independently reviewed. Documented gaps: not deployed, no real device/package acceptance and no hosted PR checks.
-- Action conclusion: `GO`; blockers: none for commit. No push, PR, merge, deployment, or OTA.
+- Action conclusion: `GO`; blockers: none for commit. Push approval pending. No push, PR, merge, deployment, or OTA.
 
 ## CRL-20261203-001 — Render legacy worker issue descriptions as readable text
 
