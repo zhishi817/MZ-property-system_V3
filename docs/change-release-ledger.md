@@ -59,6 +59,25 @@
 - Independent review: `GO`; read-only reviewer reproduced the candidate hash and pre-commit gate, checked scope and permissions, and found no P0/P1/P2. GO applies to local commit only.
 - Action conclusion: `GO`; blockers: none. This records local commit only. Push requires separate exact authorization.
 
+#### RA-20261203-017
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-006`
+- Selected CRL identities: `root/CRL-20261203-006`
+- Intended action: `push`
+- Branch: `codex/mz141-homepage-save-dec03`
+- Base: `origin/Dev@4ea85d4005f8d86b029fc0cd89c5afb749b45ca0`; fetched at `2026-12-03T13:18:32Z`
+- Candidate patch SHA-256: `346756e258798b36b814ccacb66e4161caee8909d501196e8466cf844f6d2474`
+- Commit SHA: `375c0cdb7acfdad66623d1efc87e940c62df0f51`
+- Dependencies: none
+- Required validation: `PASS`; complete local guest-site suite including temporary PostgreSQL 16, backend typecheck and exact Dev read-only SQL.
+- Shared-hunk review: `PASS`; two independently reviewed source/test hunks and this CRL's ledger receipt only.
+- Generated-file review: `PASS`; no generated files, dependencies, or untracked files.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; confirmed one MZ-141 homepage recommendation save fix, content 375c0cd, temp branch push and PR targeting Root Dev.
+- Independent review: `GO`; independent push reviewer verified exact unchanged content, scope, tests, and ledger-only tail; no merge, deploy or production operation.
+- Action conclusion: `GO`; blockers: none. Push temp branch and open Dev PR only.
+
 ## CRL-20261203-003 — MZ-068 late key-handover evidence stays with its original checkout
 
 - **Repository:** `root`
