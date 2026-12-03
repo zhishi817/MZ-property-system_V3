@@ -401,7 +401,12 @@ export function reconcilePendingHandoverInspectorGroups(
     if (cleaningInspectionTaskKind(record?.task_type) !== 'checkout') continue
     if (String(record?.__inspection_mode || record?.inspection_mode || '').trim().toLowerCase() !== 'same_day') continue
     if (normalizeInspectionScope(record?.__inspection_scope ?? record?.inspection_scope) !== 'inspect_and_hang') continue
-    if (projectInspectorTaskStatus(record?.raw_status ?? record?.status, record?.__inspection_scope ?? record?.inspection_scope) !== 'to_hang_keys') continue
+    const rawStatus = String(record?.raw_status ?? record?.status ?? '').trim().toLowerCase()
+    const pendingHandover = projectInspectorTaskStatus(rawStatus, record?.__inspection_scope ?? record?.inspection_scope) === 'to_hang_keys'
+    const recordAt = String(record?.__work_record_at || '').trim()
+    const sameFormalSubmission = !!recordAt && recordAt === String(record?.__formal_inspection_record_at || '').trim()
+    const checkoutStillOpen = sameFormalSubmission && ['in_progress', 'cleaning', 'cleaned', 'restock_pending', 'restocked', 'to_inspect'].includes(rawStatus)
+    if (!pendingHandover && !checkoutStillOpen) continue
     if (String(record?.__manager_merge_isolation_key || '').trim()) continue
     if (record?.__is_deferred_projection === true) continue
     if (record?.__deferred_checkin_arrangement || record?.__deferred_inspection_display_merge) continue
@@ -441,6 +446,50 @@ export function reconcilePendingHandoverInspectorGroups(
     // incoming source must itself name the same inspector as the immutable
     // checkout record before the record can be embedded into that live card.
     if (!checkinAssignment.userId || checkinAssignment.userId !== recordActorId) continue
+
+    if (checkoutStillOpen) {
+      // Both stages can be visible while the shared status is still open.
+      // Attach only the audit fields to the existing checkout row: preserve
+      // source IDs, media, action routing and all live row state.
+      const existingCheckoutGroups = Array.from(groups.entries()).filter(([key, rows]) => {
+        if (key === recordKey || rows.length < 1 || rows.length > 2) return false
+        const ids = rows.map(pendingHandoverRowSourceId)
+        if (ids.filter((id) => id === recordSourceId).length !== 1 || new Set(ids).size !== ids.length) return false
+        return rows.every((row) => {
+          const sourceId = pendingHandoverRowSourceId(row)
+          const isCheckout = sourceId === recordSourceId
+          const rowStatus = String(row?.raw_status ?? row?.status ?? '').trim().toLowerCase()
+          return (isCheckout
+            ? cleaningInspectionTaskKind(row?.task_type) === 'checkout' && rowStatus === rawStatus
+            : sourceId === checkinSourceId && cleaningInspectionTaskKind(row?.task_type) === 'checkin')
+            && !String(row?.__work_record_state || '').trim()
+            && !String(row?.__manager_merge_isolation_key || '').trim()
+            && !row?.__is_deferred_projection && !row?.__deferred_checkin_arrangement && !row?.__deferred_inspection_display_merge
+            && String(row?.__inspection_mode || row?.inspection_mode || '').trim().toLowerCase() === 'same_day'
+            && normalizeInspectionScope(row?.__inspection_scope ?? row?.inspection_scope) === 'inspect_and_hang'
+            && inspectionDayOnly(row?.__date ?? row?.task_date) === recordDate
+            && pendingHandoverRowBusinessIdentity(row) === recordBusinessIdentity
+            && String(row?.__source_inspector_assignee_id || '').trim() === recordActorId
+            && pendingHandoverInspectorId(row) === recordActorId
+            && isActiveCleaningTurnoverCandidate(row)
+            && !isInspectionFinishedStatus(rowStatus)
+        })
+      })
+      if (existingCheckoutGroups.length === 1) {
+        const [liveKey, liveRows] = existingCheckoutGroups[0]
+        groups.set(liveKey, liveRows.map((row) => pendingHandoverRowSourceId(row) === recordSourceId
+          ? {
+              ...row,
+              __embedded_inspection_record_at: recordAt,
+              __embedded_inspection_record_date: recordDate,
+              __embedded_inspection_record_actor_user_id: recordActorId,
+              __open_checkout_inspection_record_embedded: true,
+            }
+          : row))
+        groups.delete(recordKey)
+      }
+      continue
+    }
 
     const targets = Array.from(groups.entries()).filter(([candidateKey, candidateRows]) => {
       if (candidateKey === recordKey || candidateRows.length !== 1) return false

@@ -5,8 +5,10 @@ import express from 'express'
 for (const key of ['DATABASE_URL', 'PGHOST', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'PGPORT']) process.env[key] = ''
 process.env.MZ_DEV_PREVIEW_DISABLE_RUNTIME_DDL = '1'
 const day = '2026-11-09', at = `${day}T01:00:00.000Z`
+const nextDay = '2026-11-10', afterMidnightAt = '2026-11-09T14:48:00.000Z'
+const melbourneDay = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date(value))
 type Row = Record<string, any>
-let fixture: Row[] = [], evidence: Row[] = []
+let fixture: Row[] = [], evidence: Row[] = [], workFixture: Row[] = []
 const unknown: string[] = []
 const result = (rows: Row[] = []) => ({ rows, rowCount: rows.length })
 const db = require('../../src/dbAdapter')
@@ -22,6 +24,11 @@ db.pgPool = {
     if (/^(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|TRUNCATE|REPLACE|MERGE|GRANT|REVOKE)\b/i.test(sql) || /\bAS\s*\(\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)) throw new Error(`Write SQL forbidden: ${sql.slice(0, 180)}`)
     if (/^SELECT 1 FROM schema_migrations WHERE version=\$1 LIMIT 1/.test(sql)) return result([{ exists: 1 }])
     if (/LIMIT 0/.test(sql) && /FROM (property_maintenance|external_maintenance_orders|maintenance_workflow_events|work_tasks)/.test(sql)) return result()
+    if (/^WITH work_pool AS/.test(sql)) {
+      assert.match(sql, /pm\.property_id::text = base\.property_id::text AND pm\.deleted_at IS NULL/)
+      assert.match(sql, /pdc\.property_id::text = base\.property_id::text AND pdc\.deleted_at IS NULL/)
+      return result(workFixture)
+    }
     if (/^WITH scheduled_match_ids AS MATERIALIZED/.test(sql)) {
       const actor = String(params[2]), manager = params[3] === true
       // Feed SQL-shaped evidence to the real route, never synthesize cards.
@@ -42,9 +49,15 @@ db.pgPool = {
         ? [{ permission_code: 'cleaning_app.inspect.finish' }]
         : [])
     }
-    if (/^WITH raw_evidence AS/.test(sql)) return result(evidence.filter(row => row.record_date >= params[0] && row.record_date <= params[1]))
+    if (/^WITH raw_evidence AS/.test(sql)) return result(evidence.filter(row => (
+      (row.record_date >= params[0] && row.record_date <= params[1])
+      || (row.role_kind === 'executor' && /evidence_task\.inspection_due_date/.test(sql) && fixture.some(task =>
+        task.id === row.task_id && task.task_type === 'checkout_clean' && task.inspection_mode === 'same_day'
+        && task.task_date >= params[0] && task.task_date <= params[1]
+        && (!task.inspection_due_date || task.inspection_due_date === task.task_date)))
+    )))
     if (/^WITH normalized_arrangement_tasks AS MATERIALIZED/.test(sql)) return result()
-    if (/END AS cleaning_submission_ready FROM cleaning_tasks t/.test(sql)) return result(params[0].map((id: string) => ({ id, cleaning_submission_ready: true })))
+    if (/END AS cleaning_submission_ready FROM cleaning_tasks t/.test(sql)) return result(params[0].map((id: string) => ({ id, cleaning_submission_ready: fixture.find(row => row.id === id)?.fixture_cleaning_ready !== false })))
     if (/FROM cleaning_tasks WHERE execution_state = 'superseded'/.test(sql)) return result()
     if (/FROM cleaning_consumable_usages WHERE task_id::text = ANY/.test(sql)) return result()
     if (/FROM cleaning_task_media WHERE task_id::text = ANY/.test(sql) && /type LIKE 'completion_%'/.test(sql)) return result()
@@ -78,8 +91,8 @@ function setFixture(overrides: Row = {}) {
   fixture = [row]
   evidence = [
     ...(row.cleaner_record_at ? [{ task_id: row.id, role_kind: 'cleaner', performed_at: row.cleaner_record_at, record_date: row.cleaner_record_date, actor_user_id: row.cleaner_record_actor_user_id, actor_name: row.cleaner_record_actor_name }] : []),
-    ...(row.lockbox_record_at ? [{ task_id: row.id, role_kind: 'executor', performed_at: row.lockbox_record_at, record_date: day, actor_user_id: row.lockbox_record_actor_user_id, actor_name: 'Inspector B' }] : []),
-    ...(row.inspector_record_at ? [{ task_id: row.id, role_kind: 'inspector', performed_at: row.inspector_record_at, record_date: day, actor_user_id: row.inspector_record_actor_user_id, actor_name: 'Inspector B' }] : []),
+    ...(row.lockbox_record_at ? [{ task_id: row.id, role_kind: 'executor', performed_at: row.lockbox_record_at, record_date: melbourneDay(row.lockbox_record_at), actor_user_id: row.lockbox_record_actor_user_id, actor_name: 'Inspector B' }] : []),
+    ...(row.inspector_record_at ? [{ task_id: row.id, role_kind: 'inspector', performed_at: row.inspector_record_at, record_date: row.inspector_record_date || melbourneDay(row.inspector_record_at), actor_user_id: row.inspector_record_actor_user_id, actor_name: 'Inspector B' }] : []),
   ]
 }
 const history = (rows: Row[]) => rows.filter(row => row.work_record_read_only === true)
@@ -98,6 +111,40 @@ async function main() {
       const body: any = await response.json(); assert.equal(response.status, 200, JSON.stringify(body)); assert.ok(Array.isArray(body)); return body
     }
     const test = async (name: string, run: () => Promise<void>) => { try { await run(); passed++; console.log(`PASS ${name}`) } catch (error: any) { failures.push(`${name}: ${error.message}`); console.error(`FAIL ${name}: ${error.message}`) } }
+    await test('followup cards keep original description distinct from area and never expand access', async () => {
+      const base = {
+        id: 'work-test', source_id: 'source-test', source_type: 'property_deep_cleaning', task_kind: 'deep_cleaning',
+        property_id: 'property-1', property_code: 'FIXTURE-101', scheduled_date: day, title: 'DC-fixture', summary: '厨房',
+        assignee_id: 'worker', status: 'assigned', source_record_status: 'assigned',
+        followup_issue_source_matches: true, followup_issue_source_assignee_id: 'worker', followup_issue_area: '厨房', followup_issue_details: '烤箱需要清洁',
+      }
+      workFixture = [base, {
+        ...base, id: 'work-repair', source_type: 'property_maintenance', task_kind: 'maintenance', source_id: 'repair-test',
+        status: 'pending_review', source_record_status: 'pending_review', is_work_record: true,
+        work_record_state: 'pending_review', work_record_date: day, followup_issue_area: '浴室',
+        followup_issue_details: JSON.stringify([{ content: '水龙头滴漏' }, { content: 'Access code: 98765' }]),
+      }]
+      try {
+        for (const rows of [await list('admin', 'admin'), await list('worker', 'maintenance_staff')]) {
+          const clean = rows.find(row => row.id === 'work-test')
+          const repair = rows.find(row => row.source_id === 'repair-test')
+          assert.equal(clean?.summary, '厨房', 'legacy summary remains backward compatible')
+          assert.deepEqual(clean?.followup_issue, { area: '厨房', description: '烤箱需要清洁' })
+          assert.deepEqual(repair?.followup_issue, { area: '浴室', description: '水龙头滴漏' })
+        }
+        const participantOnly = await list('prior-worker', 'maintenance_staff')
+        assert.equal(participantOnly.find(row => row.id === 'work-test')?.followup_issue, null)
+        workFixture = [{ ...base, followup_issue_source_assignee_id: 'next-worker' }]
+        assert.equal((await list('worker', 'maintenance_staff')).find(row => row.id === 'work-test')?.followup_issue, null)
+        assert.equal((await list('admin', 'admin')).find(row => row.id === 'work-test')?.followup_issue?.description, '烤箱需要清洁')
+        workFixture = [{ ...base, followup_issue_source_matches: false }]
+        assert.equal((await list('admin', 'admin')).find(row => row.id === 'work-test')?.followup_issue, null)
+        workFixture = [{ ...base, followup_issue_details: '厨房' }]
+        assert.deepEqual((await list('admin', 'admin')).find(row => row.id === 'work-test')?.followup_issue, {
+          area: '厨房', description: null,
+        })
+      } finally { workFixture = [] }
+    })
     const setPendingFixture = (taskType: string, assigned: boolean) => setFixture({
       id: `pending-${taskType}`, task_type: taskType, status: 'pending',
       inspection_mode: taskType === 'stayover_clean' ? 'self_complete' : 'pending_decision',
@@ -242,6 +289,70 @@ async function main() {
         const phases = rows.flatMap(row => row.phase_history).filter(phase => phase.actor_user_id === 'inspector')
         assert.equal(phases.length, 1); assert.equal(phases[0].occurred_at, submitted); assert.equal(live(rows).length, 0)
       }
+    })
+    const completedOriginalInspection = {
+      inspector_record_at: at, inspector_record_date: day, inspector_record_actor_user_id: 'inspector',
+      formal_inspection_submitted_at: at, inspector_record_submission_complete: true, lockbox_record_at: afterMidnightAt,
+      lockbox_audit_performed_at: afterMidnightAt,
+    }
+    await test('after-midnight video adds no second card when the same actor inspected on the original day', async () => {
+      setFixture(completedOriginalInspection)
+      const original = history(await list('inspector', 'cleaning_inspector'))
+      assert.equal(original.length, 1)
+      assert.equal(original[0].work_record_date, day)
+      assert.equal(original[0].completed_at, at)
+      assert.equal(original[0].key_handover?.completed_at, afterMidnightAt)
+      assert.deepEqual(await list('inspector', 'cleaning_inspector', 'mine', nextDay), [])
+      assert.equal(history(await list('manager', 'admin')).length, 1)
+      assert.deepEqual(await list('manager', 'admin', 'all', nextDay), [])
+    })
+    await test('linked open inspection with a late video stays on the original day and keeps its live card', async () => {
+      setFixture({ ...completedOriginalInspection, status: 'in_progress',
+        cleaner_record_at: null, has_cleaner_completion_evidence: false, fixture_cleaning_ready: false,
+        lockbox_audit_status_before: 'in_progress', lockbox_audit_status_after: 'in_progress',
+        lockbox_audit_metadata: { finalization_pending: true, missing_requirements: ['inspection_photos'] } })
+      fixture.push({ ...fixture[0], id: 'checkin', task_type: 'checkin_clean', linked_checkout_task_id: 'checkout',
+        status: 'pending', cleaner_id: null, inspector_record_at: null, inspector_record_actor_user_id: null,
+        formal_inspection_submitted_at: null, inspector_record_submission_complete: false, lockbox_record_at: null, lockbox_record_actor_user_id: null,
+        lockbox_video_url: null, has_current_lockbox_video: false, lockbox_audit_metadata: {} })
+      const rows = await list('inspector', 'cleaning_inspector')
+      assert.equal(rows.length, 1, JSON.stringify(rows.map(x => [x.id, x.status, x.source_ids, x.work_record_state])))
+      assert.equal(live(rows).length, 1, JSON.stringify(rows.map(x => [x.id, x.status, x.source_ids, x.work_record_state])))
+      assert.equal(rows[0].scheduled_date, day)
+      assert.equal(rows[0].key_handover?.completed_at, afterMidnightAt)
+      assert.deepEqual(await list('inspector', 'cleaning_inspector', 'mine', nextDay), [])
+    })
+    await test('an incomplete inspection audit must not be presented as merely waiting for cleaning', async () => {
+      setFixture({ ...completedOriginalInspection, status: 'in_progress',
+        formal_inspection_submitted_at: null, inspector_record_submission_complete: false,
+        cleaner_record_at: null, has_cleaner_completion_evidence: false, fixture_cleaning_ready: false,
+        lockbox_audit_status_before: 'in_progress', lockbox_audit_status_after: 'in_progress',
+        lockbox_audit_metadata: { finalization_pending: true, missing_requirements: ['inspection_photos'] } })
+      fixture.push({ ...fixture[0], id: 'checkin', task_type: 'checkin_clean', linked_checkout_task_id: 'checkout',
+        status: 'pending', cleaner_id: null, inspector_record_at: null, inspector_record_actor_user_id: null,
+        lockbox_record_at: null, lockbox_record_actor_user_id: null, lockbox_video_url: null,
+        has_current_lockbox_video: false, lockbox_audit_metadata: {} })
+      const rows = await list('inspector', 'cleaning_inspector')
+      assert.ok(rows.length > 0)
+      assert.equal(rows.some(row => row.inspection_waiting_for_cleaning === true), false)
+    })
+    await test('different video actor keeps their own history only on the original day', async () => {
+      setFixture({ ...completedOriginalInspection, lockbox_record_actor_user_id: 'uploader' })
+      const original = history(await list('uploader', 'cleaning_inspector'))
+      assert.equal(original.length, 1)
+      assert.equal(original[0].work_record_list_date, day)
+      assert.equal(original[0].work_record_date, nextDay)
+      assert.equal(original[0].completed_at, afterMidnightAt)
+      assert.deepEqual(await list('uploader', 'cleaning_inspector', 'mine', nextDay), [])
+    })
+    await test('a manager-rescheduled next-day inspection keeps the actual next-day history', async () => {
+      setFixture({ ...completedOriginalInspection, inspection_mode: 'deferred',
+        inspection_due_date: nextDay, lockbox_record_actor_user_id: 'uploader' })
+      assert.deepEqual(await list('uploader', 'cleaning_inspector'), [])
+      const records = history(await list('uploader', 'cleaning_inspector', 'mine', nextDay))
+      assert.equal(records.length, 1)
+      assert.equal(records[0].work_record_list_date, undefined)
+      assert.equal(records[0].work_record_date, nextDay)
     })
     await test('different inspection and video actors each retain exact execution evidence', async () => {
       setFixture({ inspector_record_at: `${day}T02:00:00.000Z`, inspector_record_date: day, inspector_record_actor_user_id: 'other-inspector', formal_inspection_submitted_at: `${day}T02:00:00.000Z` })

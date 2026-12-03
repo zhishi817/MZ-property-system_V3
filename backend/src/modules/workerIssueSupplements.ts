@@ -87,7 +87,17 @@ function publicTitle(category: 'maintenance' | 'deep_cleaning', raw: unknown) {
   return topic ? `${topic}维修` : '维修问题'
 }
 
-export async function discoverWorkerIssues(db: Db, actor: string, propertyId: string) {
+// Task cards may project only the same screened original issue text, never notes,
+// completion evidence or arbitrary project/area labels.
+export function workerIssueCardDisplay(area: unknown, details: unknown) {
+  const location = publicArea(area)
+  const original = workerIssueOriginalDescription(details)
+  const description = original && original.toLowerCase() !== location?.toLowerCase()
+    && !publicArea(original) ? original : null
+  return { area: location, description }
+}
+
+export async function discoverWorkerIssues(db: Db, actor: string, propertyId: string, includeDescription = false) {
   const result = await db.query(`WITH sources AS (
      SELECT ('property_maintenance:' || m.id::text) AS id, 'maintenance' AS category, m.details,
        m.area AS area, m.status, m.review_status, m.assignee_id::text AS assignee_id,
@@ -102,7 +112,12 @@ export async function discoverWorkerIssues(db: Db, actor: string, propertyId: st
        NULL::text, NULL::text, COALESCE(w.scheduled_date,d.eta,d.occurred_at,d.created_at::date)::text
        FROM property_deep_cleaning d LEFT JOIN work_tasks w ON w.id::text=('property_deep_cleaning:' || d.id::text) AND w.source_type='property_deep_cleaning'
        AND w.source_id::text=d.id::text AND w.property_id::text=d.property_id::text WHERE d.property_id::text=$1 AND d.deleted_at IS NULL
-  ) SELECT * FROM sources WHERE id ~ '^property_(maintenance|deep_cleaning):[a-zA-Z0-9_-]{1,150}$'
+  ) SELECT sources.*${includeDescription ? `, NOT EXISTS (
+       SELECT 1 FROM work_tasks candidate WHERE candidate.id::text=sources.id
+       AND (candidate.source_type IS DISTINCT FROM split_part(sources.id,':',1)
+         OR candidate.source_id::text IS DISTINCT FROM split_part(sources.id,':',2)
+         OR candidate.property_id::text IS DISTINCT FROM $1)
+     ) AS description_scope_ok` : ''} FROM sources WHERE id ~ '^property_(maintenance|deep_cleaning):[a-zA-Z0-9_-]{1,150}$'
      AND coalesce(cancelled_at,'')='' AND (lower(coalesce(status,'')) IN
      ('pending','pending_assignment','open','todo','reported','assigned','in_progress','repairing','started','pending_review','review_pending','awaiting_review','closed','completed','done','ready','approved')
      OR lower(coalesce(review_status,'')) IN ('approved','closed'))
@@ -113,7 +128,12 @@ export async function discoverWorkerIssues(db: Db, actor: string, propertyId: st
   const rows = result.rows.flatMap(row => {
     const status = publicIssueStatus(row)
     if (!status) return []
+    const screened = includeDescription && row.description_scope_ok === true
+      ? workerIssueCardDisplay(row.area, row.details).description : null
+    const chars = screened ? Array.from(screened.replace(/\s+/gu, ' ')) : []
+    const preview = chars.length > 160 ? chars.slice(0, 159).join('') + '…' : chars.join('') || null
     return [{ id: row.id, category: row.category, title: publicTitle(row.category, row.details),
+      ...(includeDescription ? { description_preview: preview } : {}),
       area: publicArea(row.area), date: row.date || null, status,
       action: status === 'closed' ? 'view' : 'supplement', ownership: row.assignee_id === actor ? 'mine' : 'colleague' }]
   })

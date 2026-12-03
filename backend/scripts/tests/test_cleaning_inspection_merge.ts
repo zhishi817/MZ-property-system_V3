@@ -854,6 +854,60 @@ function testPendingHandoverRecordMergesOnlyIntoItsExactLiveTurnover() {
     )
     assert.equal(merged.get(liveKey)?.[0]?.__pending_handover_record_embedded, true)
 
+    // Formal inspection is saved, but checkout finalization may still wait on
+    // the cleaner. The live row can already have the exact key video as well.
+    const submittedAt = '2026-10-24T12:32:37+11:00'
+    for (const status of ['in_progress', 'cleaned']) {
+      for (const video of [null, 'fixture-video']) {
+        const openRecord = {
+          ...checkoutRecord,
+          status, raw_status: status,
+          __work_record_at: submittedAt,
+          __formal_inspection_record_at: submittedAt,
+        }
+        const liveCheckout = {
+          ...checkoutRecord,
+          status, raw_status: status,
+          __work_record_state: undefined,
+          lockbox_video_url: video,
+          cleaning_submission_ready: status === 'cleaned',
+        }
+        for (const liveRows of [[liveCheckout], [liveCheckout, liveCheckin]]) {
+          const groups = new Map([[recordKey, [openRecord]], [liveKey, liveRows]])
+          const combined = reconcilePendingHandoverInspectorGroups(groups, [pair])
+          assert.equal(combined.size, 1, 'saved inspection + open checkout must display once')
+          assert.deepEqual(combined.get(liveKey)?.map(row => row.__raw_id), liveRows.map(row => row.__raw_id))
+          assert.equal(combined.get(liveKey)?.[0]?.__embedded_inspection_record_at, submittedAt)
+          assert.equal(combined.get(liveKey)?.[0]?.__embedded_inspection_record_actor_user_id, 'inspector-1')
+          assert.equal(combined.get(liveKey)?.[0]?.__work_record_state, undefined)
+          assert.equal(combined.get(liveKey)?.[0]?.raw_status, status)
+          assert.equal(combined.get(liveKey)?.[0]?.lockbox_video_url, video)
+          assert.equal(combined.get(liveKey)?.[0]?.cleaning_submission_ready, status === 'cleaned')
+          assert.equal(combined.get(liveKey)?.[0]?.__open_checkout_inspection_record_embedded, true)
+          assert.equal(groups.get(liveKey)?.[0]?.__embedded_inspection_record_at, undefined, 'input stays unchanged')
+        }
+        for (const badRecord of [
+          { ...openRecord, __formal_inspection_record_at: null },
+          { ...openRecord, __work_record_date: '2026-10-25' },
+          { ...openRecord, __work_record_actor_user_id: 'another-inspector' },
+        ]) {
+          assert.equal(reconcilePendingHandoverInspectorGroups(
+            new Map([[recordKey, [badRecord]], [liveKey, [liveCheckout, liveCheckin]]]), [pair],
+          ).size, 2, 'do not fold incomplete, cross-day or differently owned audit evidence')
+        }
+        for (const invalidCheckout of [
+          { ...liveCheckout, __source_inspector_assignee_id: 'other-inspector' },
+          { ...liveCheckout, __business_identity: 'turnover:another:booking' },
+          { ...liveCheckout, __date: '2026-10-25' },
+          { ...liveCheckout, __manager_merge_isolation_key: 'deferred:checkout' },
+        ]) {
+          assert.equal(reconcilePendingHandoverInspectorGroups(
+            new Map([[recordKey, [openRecord]], [liveKey, [invalidCheckout, liveCheckin]]]), [pair],
+          ).size, 2, 'do not merge unrelated live tasks')
+        }
+      }
+    }
+
     const assertFailsClosed = (recordPatch: any, livePatch: any, pairs = [pair]) => {
       const result = reconcilePendingHandoverInspectorGroups(
         new Map([[recordKey, [{ ...checkoutRecord, ...recordPatch }]], [liveKey, [{ ...liveCheckin, ...livePatch }]]]),
