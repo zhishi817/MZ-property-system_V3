@@ -35,8 +35,11 @@ async function main() {
   const archive = source.slice(archiveStart, archiveEnd < 0 ? undefined : archiveEnd)
   assert.match(archive.split('async (req')[0], /requirePerm\('property_maintenance.view'\).*requirePerm\('invoice.view'\).*requirePerm\('invoice.issue'\)/)
   assert.match(archive, /pgRunInTransaction\(async \(client\)/)
-  assert.match(archive, /property_maintenance WHERE id=\$1 FOR UPDATE[\s\S]+SELECT i\.\* FROM invoices[\s\S]+linked\.length > 1[\s\S]+existing\?\.status === 'paid'[\s\S]+return \{ invoice_id: existing\.id/)
-  assert.match(archive, /work\.pay_method !== 'landlord_pay' \|\| work\.status !== 'closed'/)
+  assert.match(archive, /property_maintenance WHERE id=\$1 FOR UPDATE[\s\S]+assertMaintenanceArchiveEligible\(work\)[\s\S]+readLinkedMaintenanceInvoice\(client, id, true\)[\s\S]+isArchivedPaidMaintenanceInvoice\(existing\)[\s\S]+return \{ invoice_id: existing\.id[\s\S]+maintenanceArchiveReview\(client, work, existing\)[\s\S]+nextInvoiceNoByType/)
+  const linked = source.slice(source.indexOf('async function readLinkedMaintenanceInvoice('), source.indexOf('async function maintenanceArchiveReview('))
+  assert.match(linked, /SELECT i\.\* FROM invoices[\s\S]+FOR UPDATE OF i[\s\S]+rows\.length > 1/)
+  const eligibility = source.slice(source.indexOf('function assertMaintenanceArchiveEligible('), source.indexOf('function sendMaintenanceArchiveError('))
+  assert.match(eligibility, /work\.pay_method !== 'landlord_pay' \|\| work\.status !== 'closed'/)
   assert.match(restorePending, /FOR UPDATE[\s\S]+pendingStatusForPaidInvoice\(inv\)[\s\S]+INSERT INTO invoice_payment_events/)
 
   process.stdout.write('test_invoice_payment_state: ok\n')

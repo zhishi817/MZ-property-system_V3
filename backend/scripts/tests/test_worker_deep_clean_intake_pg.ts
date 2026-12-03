@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Client } from 'pg'
-import { saveWorkerIssueSupplement, workerIssuePhotoKey } from '../../src/modules/workerIssueSupplements'
+import { discoverWorkerIssues, saveWorkerIssueSupplement, workerIssuePhotoKey } from '../../src/modules/workerIssueSupplements'
 import { findWorkerDeepCleanOptions, submitWorkerDeepCleanVisit, workerDeepCleanPhotoKey, workerDeepCleanVisitSchema } from '../../src/modules/workerDeepCleanIntake'
 
 const actor = 'worker-a'
@@ -100,6 +100,25 @@ async function main() {
         VALUES('property_maintenance:maintenance-a','maintenance','property_maintenance','maintenance-a','property-a','worker-a','assigned')`)
       const dedup=(await findWorkerDeepCleanOptions(db,actor,'FAKE-A')).properties[0].assigned_tasks
       assert.equal(dedup.filter(item=>item.id==='property_maintenance:maintenance-a').length,1)
+    } finally { await db.query('ROLLBACK') }
+
+    await db.query('BEGIN')
+    try {
+      await db.query('UPDATE property_maintenance SET details=$1 WHERE id=$2',
+        ['Bedroom blind cord snapped\nAccess code: 123456', 'maintenance-a'])
+      await db.query('UPDATE property_deep_cleaning SET details=$1 WHERE id=$2',
+        [JSON.stringify([{content: 'Oven grease buildup'}, {content: 'Contact: hidden@example.test'}]), 'balcony-existing'])
+      const summary = () => discoverWorkerIssues(db, actor, property, true)
+      let result = await summary()
+      assert.equal(result.issues.find(x => x.id === 'property_maintenance:maintenance-a')?.description_preview, 'Bedroom blind cord snapped')
+      assert.equal(result.issues.find(x => x.id === 'property_deep_cleaning:balcony-existing')?.description_preview, 'Oven grease buildup')
+      assert.equal(result.issues.find(x => x.id === 'property_maintenance:maintenance-a')?.area, 'Bedroom')
+      await db.query("UPDATE work_tasks SET id='property_maintenance:maintenance-a', property_id='property-b' WHERE id='own-maintenance'")
+      await db.query("UPDATE property_deep_cleaning SET details='Balcony' WHERE id='balcony-existing'")
+      result = await summary()
+      assert.equal(result.issues.find(x => x.id === 'property_maintenance:maintenance-a')?.description_preview, null)
+      assert.equal(result.issues.find(x => x.id === 'property_deep_cleaning:balcony-existing')?.description_preview, null)
+      assert(!('description_preview' in (await discoverWorkerIssues(db, actor, property)).issues[0]))
     } finally { await db.query('ROLLBACK') }
 
     await assert.rejects(findWorkerDeepCleanOptions(db,'manager','fake'), /forbidden/)

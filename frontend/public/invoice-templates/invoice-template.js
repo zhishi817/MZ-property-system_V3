@@ -122,6 +122,12 @@
       inv.primary_source_type === 'work_order' && inv.payment_method === 'maintenance_owner_archive'
   }
 
+  function serviceDateFromArchive(inv) {
+    if (!isPaidMaintenanceArchive(inv)) return ''
+    var match = /^Service date: (\d{4}-\d{2}-\d{2})(?:\r?\n|$)/.exec(String(inv.notes || ''))
+    return match ? match[1] : ''
+  }
+
   function payMethodText(inv) {
     if (isPaidMaintenanceArchive(inv)) return 'No further payment is required.'
     var m = String(inv && inv.payment_method || '').trim()
@@ -246,6 +252,7 @@
       '<table class="inv-meta-table" cellspacing="0" cellpadding="0">' +
       '<tr><td class="k">' + escapeHtml(noLabel) + '</td><td class="v">' + escapeHtml(inv.invoice_no || '-') + '</td></tr>' +
       '<tr><td class="k">' + escapeHtml(dateLabel) + '</td><td class="v">' + escapeHtml((inv.issue_date || '').slice(0, 10) || '-') + '</td></tr>' +
+      (serviceDateFromArchive(inv) ? '<tr><td class="k">Service date</td><td class="v">' + escapeHtml(serviceDateFromArchive(inv)) + '</td></tr>' : '') +
       (invType === 'receipt' || archive ? '' : ('<tr><td class="k">' + escapeHtml(thirdLabel) + '</td><td class="v">' + escapeHtml(thirdValue) + '</td></tr>')) +
       '</table>' +
       '</td>' +
@@ -338,6 +345,7 @@
       '<div class="company">' +
       escapeHtml(noLabel) + escapeHtml(inv.invoice_no || '-') + '\n' +
       escapeHtml(dateLabel) + escapeHtml((inv.issue_date || '').slice(0, 10) || '-') +
+      (serviceDateFromArchive(inv) ? '\nService date: ' + escapeHtml(serviceDateFromArchive(inv)) : '') +
       (invType === 'receipt' || archive ? '' : ('\n' + escapeHtml(thirdLabel) + escapeHtml(thirdValue))) +
       '</div>' +
       '</div>' +
