@@ -133,6 +133,10 @@ assert.deepEqual(catalog.items.filter((item) => item.company_default_status === 
 ])
 
 const moduleSource = fs.readFileSync(path.resolve(__dirname, '../../src/modules/guest_site.ts'), 'utf8')
+// Dev and Production property IDs must be compared in the column's native type.
+const featuredSaveSource = moduleSource.split("adminRouter.put('/guest-site/homepage-featured'")[1]?.split("adminRouter.get(")[0] || ''
+assert.match(featuredSaveSource, /WHERE p\.id = ANY\(\$1\) AND NOT COALESCE\(p\.archived, false\) AND d\.is_published = true/)
+
 const schemaSource = fs.readFileSync(path.resolve(__dirname, '../../src/lib/guestSiteSchema.ts'), 'utf8')
 const templateMigrationSource = fs.readFileSync(path.resolve(__dirname, '../migrations/20261002_guest_site_amenity_templates.sql'), 'utf8')
 assert.match(moduleSource, /property_not_ready_to_publish/)
