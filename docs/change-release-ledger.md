@@ -1,5 +1,64 @@
 # Change Release Ledger
 
+## CRL-20261203-006 — MZ-141 save manually selected homepage properties on text IDs
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-03 UTC
+- **Request:** Verify the direct-booking site's Dev rollout following PR #467.
+- **Outcome:** A local candidate fixes saving eligible homepage selections without changing selection, ordering, or publication rules.
+
+### Implementation
+
+- The save route forced a UUID array even though the Dev property identifier is text; PostgreSQL rejected valid selections with SQLSTATE 42883.
+- Let PostgreSQL infer the array type from `properties.id`. Keep UUID input validation, maximum six, duplicate checks, published and non-archived filters, and configured order unchanged.
+
+### Files / Areas
+
+- `backend/src/modules/guest_site.ts` — compare property IDs in the column's native type.
+- `backend/scripts/tests/test_guest_site_property_merchandising.ts` — guard the featured-save eligibility query.
+- `docs/change-release-ledger.md` — record candidate, evidence and remaining gate.
+
+### Impact / Dependencies
+
+- Builds on PR #467, Root Dev `4ea85d4005f8d86b029fc0cd89c5afb749b45ca0`. No new migration, package, or configuration. This candidate has not been staged, committed, pushed or deployed.
+- Only the homepage recommendation save query changes. Rollback is to revert this candidate; no data conversion is involved.
+
+### Validation
+
+- Dev read-only replay confirmed original type error. Preparing and executing the exact candidate SQL on Dev matched an eligible property and returned no row for an unknown ID.
+- Property merchandising contract and backend TypeScript checks passed. No credentials, generated artifacts, or private records added to the candidate.
+- The deployed Dev admin save and final manual order still need verification after this candidate is integrated; do not promote the website to main first.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_guest_site_property_merchandising.ts` — SHA-256: `0ea4111ee749853bbd3b9f31b7c4a3343c9b27277e51d44ba27307e74d14f7a6`
+- `backend/src/modules/guest_site.ts` — SHA-256: `7e2d0ce1b107ded4df899c4db1d8f4995f6b114315c1b03276f7d4c027d5843e`
+
+### Release Attempts
+
+#### RA-20261203-016
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-006`
+- Selected CRL identities: `root/CRL-20261203-006`
+- Intended action: `commit`
+- Branch: `codex/mz141-homepage-save-dec03`
+- Base: `origin/Dev@4ea85d4005f8d86b029fc0cd89c5afb749b45ca0`; fetched at `2026-12-03 12:35 UTC`
+- Candidate patch SHA-256: `346756e258798b36b814ccacb66e4161caee8909d501196e8466cf844f6d2474`
+- Commit SHA: `not committed`
+- Dependencies: PR #467 at `4ea85d4005f8d86b029fc0cd89c5afb749b45ca0`
+- Required validation: `PASS`; targeted contract, backend typecheck, exact Dev SQL read-only execution, staged scope audit.
+- Shared-hunk review: `PASS`; two scoped code/test hunks and this new ledger entry only.
+- Generated-file review: `PASS`; no staged generated files or untracked files.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; user requested the stated next step for the one homepage recommendation save fix.
+- Independent review: `GO`; read-only reviewer reproduced the candidate hash and pre-commit gate, checked scope and permissions, and found no P0/P1/P2. GO applies to local commit only.
+- Action conclusion: `GO` for local commit only. Push requires separate exact authorization.
+
 ## CRL-20261203-003 — MZ-068 late key-handover evidence stays with its original checkout
 
 - **Repository:** `root`

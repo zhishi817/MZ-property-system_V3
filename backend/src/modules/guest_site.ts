@@ -1780,7 +1780,7 @@ adminRouter.put('/guest-site/homepage-featured', requirePerm('guest_site_propert
       const eligible = await pgPool.query(
         `SELECT p.id FROM properties p
           JOIN guest_site_property_displays d ON d.property_id = p.id
-         WHERE p.id = ANY($1::uuid[]) AND NOT COALESCE(p.archived, false) AND d.is_published = true`,
+         WHERE p.id = ANY($1) AND NOT COALESCE(p.archived, false) AND d.is_published = true`,
         [selectedIds],
       )
       if (eligible.rows.length !== selectedIds.length) return res.status(400).json({ message: 'homepage_featured_properties_must_be_published' })
