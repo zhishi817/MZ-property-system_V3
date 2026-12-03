@@ -1,5 +1,71 @@
 # Change Release Ledger
 
+## CRL-20261203-007 — MZ-141 compact homepage recommendation editor preview
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Simplify the crowded homepage recommendation editor and show a real Dev preview before any submission.
+- **Outcome:** One row per selected property, compact rank and code, aligned icon controls, additive search, explicit selection count and save status.
+
+### Implementation
+
+- Replace duplicate multiselect chips plus separate order rows with an add-only picker and one ordered list. Keep one-click remove, up/down ordering, reset and explicit save.
+- Keep the existing published-only filter, max six, authorization, dirty-state guard, invalid-selection guard, and saved API order. Use existing Ant Design controls.
+
+### Files / Areas
+
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — panel layout and control presentation.
+- `frontend/src/app/guest-site/properties/homepageFeaturedEditor.module.css` — scoped spacing, responsive rows and typography.
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — verify controls and unchanged payloads.
+- `docs/change-release-ledger.md` — preview and validation tracking.
+
+### Impact / Dependencies
+
+- UI only; no backend, permission, database, schema or dependencies changed. Builds on #477 already in Dev. Rollback is reverting this UI-only candidate.
+
+### Validation
+
+- Local browser checks at 390 and 1440 px passed with isolated API fixture: save/reload order, only published options, add/remove and reset.
+- Real authenticated Dev preview showed two unsaved examples; no new UI-candidate data write. The released #477 editor was separately exercised successfully in Dev: manual reorder, reload, guest homepage and restoration of automatic defaults.
+- Candidate is local, uncommitted, unpushed, undeployed and pending owner preview feedback.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — SHA-256: `559316bd07fe2c0de4b9910202f4d24f9b39815407bd8f96121829b886dfa68e`
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — SHA-256: `70c822531fc9e5a96e28e4edc9375959f2aae286d95ade7f6f69846ed9db79e5`
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — SHA-256: `876768bb3b18087251520de70066f67186338c0bcadf0e0bb5dbc85a6d951d67`
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — SHA-256: `e0eaec07ebe63983e25d1b9002397729f0ebde31f532d246b790c0801915af8a`
+- `frontend/scripts/guest-site-homepage-featured-browser-qa.cjs` — SHA-256: `e5cca039d3389637f77d13e5c1c5425d1b0737f44579dfff4751d287fe150c75`
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — SHA-256: `58d8c21a650080da84cd9b70503f63a410011118f6d846ff17648dced3df75e3`
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — SHA-256: `8071b704fd174cd3f9fc3bc7aa5ee0f01d2e401925ec422c9220e578715ba678`
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — SHA-256: `9d1851e80168977c68baee95afe02e4f9e5b1acefa29e3086f124278ea52ac12`
+- `frontend/src/app/guest-site/properties/HomepageFeaturedEditor.tsx` — SHA-256: `b67aa7a25c3bfd3c289d0668af106f29b55cfc5de3534fd9947b6968bcf10b2a`
+- `frontend/src/app/guest-site/properties/homepageFeaturedEditor.module.css` — SHA-256: `597f1e4d5aa02043d384584f56b0222ee98ae6be87b3503169d072e41e4ca435`
+
+### Release Attempts
+
+#### RA-20261203-018
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-007`
+- Selected CRL identities: `root/CRL-20261203-007`
+- Intended action: `commit`
+- Branch: `codex/mz141-featured-layout-dec03`
+- Base: `origin/Dev@4d30fecdb8b983f963457b64c9b9d7c9c47b55f0`; fetched at `2026-12-03T23:03:16Z`
+- Candidate patch SHA-256: `9bc23bc156fc2fccdff0440dcf4fa9a5975d150e83bace87eef1cca018b3e0b0`
+- Commit SHA: `not committed`
+- Dependencies: none; #477 is already in the base.
+- Required validation: `PASS`; browser regression at 390/1440 px and real authenticated Dev preview of the candidate, isolated UI-layout scope.
+- Shared-hunk review: `PASS`; three UI/test paths and selected ledger block only.
+- Generated-file review: `PASS`; no generated files.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; owner approved the new preview and requested local commit.
+- Independent review: `GO`; independently verified hash, staged audit, max-six, published-only options and explicit save. No P0/P1/P2.
+- Action conclusion: `GO`; blockers: none for local commit only.
+
 ## CRL-20261203-006 — MZ-141 save manually selected homepage properties on text IDs
 
 - **Repository:** `root`

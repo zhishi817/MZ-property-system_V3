@@ -1,9 +1,11 @@
 'use client'
 
-import { App, Button, Card, Select, Space, Typography } from 'antd'
+import { ArrowDownOutlined, ArrowUpOutlined, CloseOutlined, PlusOutlined } from '@ant-design/icons'
+import { App, Button, Card, Select, Space, Tag, Tooltip, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { getJSON, putJSON } from '../../../lib/api'
 import type { GuestSiteProperty } from '../../../lib/guestSite'
+import styles from './homepageFeaturedEditor.module.css'
 
 const ENDPOINT = '/cms/guest-site/homepage-featured'
 type Selection = { property_ids: string[] }
@@ -65,44 +67,71 @@ export default function HomepageFeaturedEditor({ rows, canWrite }: { rows: Guest
   }
 
   return (
-    <Card size="small" title="首页推荐房源" style={{ marginBottom: 16 }}>
-      <Typography.Paragraph type="secondary">
-        最多选择 6 套已上架房源，按下方顺序展示，不改变「全部房源」排序。未选择或所选房源均已下架时，首页按原排序展示前 3 套。
-      </Typography.Paragraph>
-      {loadError ? <Space><Typography.Text type="danger">无法读取首页推荐。</Typography.Text><Button onClick={() => setReload((value) => value + 1)}>重试</Button></Space> : (
-        <Select
-          aria-label="选择首页推荐房源"
-          mode="multiple"
-          showSearch
-          maxCount={6}
-          optionFilterProp="label"
-          placeholder="选择已上架房源"
-          style={{ width: 'min(100%, 560px)' }}
-          disabled={formDisabled}
-          loading={loading}
-          value={selected}
-          onChange={(value: string[]) => setSelected(value)}
-          options={[
-            ...published.map((row) => ({ value: row.id, label: label(row) })),
-            ...invalidIds.map((id) => ({ value: id, label: `${labelFor(id)}（不可展示）` })),
-          ]}
-        />
-      )}
-      {!loadError && selected.length ? (
-        <Space direction="vertical" style={{ marginTop: 12, width: '100%' }}>
-          {selected.map((id, index) => (
-            <Space key={id} wrap>
-              <Typography.Text>{index + 1}. {labelFor(id)}{invalidIds.includes(id) ? '（不可展示，请移除）' : ''}</Typography.Text>
-              <Button size="small" aria-label={`上移 ${labelFor(id)}`} disabled={formDisabled || index === 0} onClick={() => move(index, -1)}>上移</Button>
-              <Button size="small" aria-label={`下移 ${labelFor(id)}`} disabled={formDisabled || index === selected.length - 1} onClick={() => move(index, 1)}>下移</Button>
+    <Card
+      size="small"
+      title="首页推荐房源"
+      extra={<Tag color={dirty ? 'gold' : undefined} className={styles.state}>{dirty ? '有未保存修改' : saved.length ? '手动推荐' : '自动推荐'}</Tag>}
+      style={{ marginBottom: 16 }}
+    >
+      <div className={styles.toolbar}>
+        <Typography.Text type="secondary">只调整首页展示，不影响全部房源的排序。</Typography.Text>
+        {!loadError ? (
+          <Select<string>
+            aria-label="选择首页推荐房源"
+            showSearch
+            optionFilterProp="label"
+            placeholder={<span className={styles.placeholder}><PlusOutlined aria-hidden /> 添加已上架房源</span>}
+            className={styles.picker}
+            disabled={formDisabled || selected.length >= 6}
+            loading={loading}
+            value={undefined}
+            onChange={(id) => setSelected((current) => current.length >= 6 || current.includes(id) ? current : [...current, id])}
+            options={published.filter((row) => !selected.includes(row.id)).map((row) => ({ value: row.id, label: label(row) }))}
+            notFoundContent="没有可添加的已上架房源"
+          />
+        ) : null}
+      </div>
+      {loadError ? (
+        <Space><Typography.Text type="danger">无法读取首页推荐。</Typography.Text><Button onClick={() => setReload((value) => value + 1)}>重试</Button></Space>
+      ) : (
+        <>
+          <div className={styles.listHeading}>
+            <span>展示顺序</span>
+            <span className={styles.count}>{selected.length} / 6 套</span>
+          </div>
+          {selected.length ? (
+            <ol className={styles.list} aria-label="首页推荐展示顺序">
+              {selected.map((id, index) => {
+                const row = rows.find((item) => item.id === id)
+                const name = labelFor(id)
+                const title = row?.hero_title || row?.airbnb_listing_name || (row?.code ? '未设置展示标题' : id)
+                return (
+                  <li key={id} className={styles.row}>
+                    <span className={styles.rank} aria-label={`第 ${index + 1} 位`}>{index + 1}</span>
+                    <div className={styles.identity}>
+                      {row?.code ? <span className={styles.code}>{row.code}</span> : null}
+                      <span className={styles.name} title={title}>{title}</span>
+                      {invalidIds.includes(id) ? <Typography.Text type="danger" className={styles.invalid}>不可展示，请移除</Typography.Text> : null}
+                    </div>
+                    <div className={styles.actions}>
+                      <Tooltip title="上移"><Button type="text" icon={<ArrowUpOutlined />} aria-label={`上移 ${name}`} disabled={formDisabled || index === 0} onClick={() => move(index, -1)} /></Tooltip>
+                      <Tooltip title="下移"><Button type="text" icon={<ArrowDownOutlined />} aria-label={`下移 ${name}`} disabled={formDisabled || index === selected.length - 1} onClick={() => move(index, 1)} /></Tooltip>
+                      <Tooltip title="移除"><Button type="text" icon={<CloseOutlined />} aria-label={`移除 ${name}`} disabled={formDisabled} onClick={() => setSelected((current) => current.filter((value) => value !== id))} /></Tooltip>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          ) : <div className={styles.empty}>{loading ? '正在读取推荐房源…' : '未手动推荐，首页将按原排序展示前 3 套。'}</div>}
+          <div className={styles.footer}>
+            <Typography.Text type="secondary" className={styles.hint}>{selected.length ? '首页按此处顺序展示。' : '可以添加最多 6 套。'}</Typography.Text>
+            <Space wrap size={8}>
+              <Button type="text" disabled={formDisabled || !selected.length} onClick={() => setSelected([])}>恢复自动排序</Button>
+              <Button type="primary" disabled={formDisabled || !dirty || invalidIds.length > 0} loading={saving} onClick={() => void save()}>保存首页推荐</Button>
             </Space>
-          ))}
-        </Space>
-      ) : null}
-      {!loadError ? <Space wrap style={{ marginTop: 12, width: '100%' }}>
-        <Button disabled={formDisabled || !selected.length} onClick={() => setSelected([])}>恢复自动排序</Button>
-        <Button type="primary" disabled={formDisabled || !dirty || invalidIds.length > 0} loading={saving} onClick={() => void save()}>保存首页推荐</Button>
-      </Space> : null}
+          </div>
+        </>
+      )}
     </Card>
   )
 }
