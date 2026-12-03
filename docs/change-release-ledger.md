@@ -66,6 +66,25 @@
 - Independent review: `GO`; independently verified hash, staged audit, max-six, published-only options and explicit save. No P0/P1/P2.
 - Action conclusion: `GO`; blockers: none for local commit only.
 
+#### RA-20261203-019
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-007`
+- Selected CRL identities: `root/CRL-20261203-007`
+- Intended action: `push`
+- Branch: `codex/mz141-featured-layout-dec03`
+- Base: `origin/Dev@4d30fecdb8b983f963457b64c9b9d7c9c47b55f0`; fetched at `2026-12-03T23:12:14Z`
+- Candidate patch SHA-256: `9bc23bc156fc2fccdff0440dcf4fa9a5975d150e83bace87eef1cca018b3e0b0`
+- Commit SHA: `68c1e934536ee1850ad646916b71647c8998353d`
+- Dependencies: none
+- Required validation: `PASS`; isolated browser regression at 390/1440 px and authenticated Dev preview without saving candidate data.
+- Shared-hunk review: `PASS`; three UI/test paths, 10 non-ledger hunks, and selected ledger receipt only.
+- Generated-file review: `PASS`; no generated files, dependencies or unrelated artifacts.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner confirmed only 68c1e93 layout change and ledger tail, temporary branch push and Root Dev PR.
+- Independent review: `GO`; exact content, scope, fingerprint, and ledger-only bookkeeping reviewed for the temporary branch and Dev PR.
+- Action conclusion: `GO`; blockers: none. No merge or deploy is authorized.
+
 ## CRL-20261203-006 — MZ-141 save manually selected homepage properties on text IDs
 
 - **Repository:** `root`
