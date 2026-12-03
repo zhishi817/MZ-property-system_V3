@@ -1,5 +1,171 @@
 # Change Release Ledger
 
+## CRL-20261203-001 — Render legacy worker issue descriptions as readable text
+
+- **Repository:** `root`
+- **Status:** ready
+- **Board:** MZ-122 / MZ-124
+- **Request:** Fix the raw legacy description visible in the existing issue detail of the technician Dev App.
+- **Outcome:** Legacy description blocks display only their readable content; ordinary text still displays as before.
+
+### Implementation
+
+- Decode the legacy JSON array and take only string `content` values, in order. Missing, unsupported or malformed structured data is not rendered as raw JSON.
+- Apply the existing privacy filter to the extracted text, not the serialized wrapper. Ordinary bracketed labels remain readable. Keep the existing result length limit, photo-reference rules and authorization boundary.
+
+### Files / Areas
+
+- `backend/src/modules/workerIssueSupplements.ts` — normalize legacy descriptions in the existing issue detail response.
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — exact regression, plain/structured format coverage, and loopback HTTP response and photo regressions.
+- `docs/change-release-ledger.md` — record the scoped change and evidence.
+
+### Impact / Dependencies
+
+- API: existing detail endpoint, response schema unchanged; only the display text in `description` changes.
+- Database / migration: none; reads remain unchanged, no rewrite or backfill.
+- Config / environment / dependencies: none; no mobile code changes.
+- Related units: existing worker supplement/detail flow in Root Dev, including PR #466.
+
+### Validation
+
+- `ts-node --transpile-only scripts/tests/test_worker_issue_original_evidence.ts` in backend — reproduced the raw wrapper before the fix, then passed. Local HTTP used synthetic records/media and checked the same filtered response and original photo evidence for legacy and plain text.
+- `tsc -p . --noEmit` in backend — passed. No deployed Dev UI, physical device or production verification on the patch.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — SHA-256: `11227c5290db585cc5c311634b9e57634f2c37a9f8a571c2151e83c1241252cb`
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — SHA-256: `b7f203b9d723c1f20dceb085759c1f9853e57cc5ab5c9c4d1ef50270614adac6`
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — SHA-256: `93792858510bd29c1de4589dbefc6accc22e4e194e81ffa1cef4e2b2cecabd7a`
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — SHA-256: `e68fe6a8dcb8283202e61feacbc957b020b8df20ceffeb25f68e56667b8821f4`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `0a8b65eafa384d497496b2a74f4d90d64ac8d66d255e144e4dbb0b4fa1323e11`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `6dee80e3ca2d01be939c688474d3195c340f1e38a390e10543b89660fed9eecc`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `a805af661b2c548b1c4dfd61ffef7fd9a87cb4a025340794aa28cb14885e3db4`
+
+### Release Attempts
+
+#### RA-20261203-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `commit`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T01:48:55Z`
+- Candidate patch SHA-256: `d13f362550e3b6f1bf0d3c71488a1ef967650ffd902323e3ef1df187ca69e7f9`
+- Commit SHA: not committed
+- Dependencies: none outside the exact base
+- Required validation: `PASS`; targeted original issue, privacy, image authorization, loopback HTTP, backend typecheck and local ledger coverage.
+- Shared-hunk review: not applicable; only this change unit.
+- Generated-file review: `PASS`; no generated or untracked paths.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; 2026-12-03 confirmation of separate review followed only by a local commit if it passes.
+- Independent review: `NO-GO`; independent Codex review found primitive-prefixed malformed arrays could leak a non-description field via raw fallback. Superseded before commit.
+- Action conclusion: `BLOCKED`; P1 finding on this exact earlier fingerprint. No commit was made.
+
+#### RA-20261203-002
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `commit`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T01:56:39Z`
+- Candidate patch SHA-256: `ffa6d96c128fb580ad2c7a6f26f4e081677b4bdf44d6daf9b71b723d5e73021c`
+- Commit SHA: not committed
+- Dependencies: none outside the exact base.
+- Required validation: `PASS`; targeted scoped HTTP, original photo and permission, valid/invalid legacy text, malformed primitive prefixes, closed plain labels, and backend no-emit typecheck.
+- Shared-hunk review: not applicable; only this change unit.
+- Generated-file review: `PASS`; no generated or untracked paths.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; same bounded MZ-122 repair followed only by local commit after independent GO.
+- Independent review: `NO-GO`; a structured fragment could follow an ordinary prefix after a bracketed label.
+- Action conclusion: `BLOCKED`; P1 on this exact candidate. No commit was made.
+
+#### RA-20261203-003
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `commit`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T02:00:59Z`
+- Candidate patch SHA-256: `8b92485f6791e53a9202d7d5bc3fa8908506322b3c623b94587efb9312b8fd29`
+- Commit SHA: not committed
+- Dependencies: none outside the exact base.
+- Required validation: `PASS`; targeted loopback HTTP and original-photo/privacy/authorization tests including malformed arrays/objects across complete label tails, multiline, leading zero-width and full-width forms, normal labels, plus backend no-emit TypeScript.
+- Shared-hunk review: not applicable; only this change unit.
+- Generated-file review: `PASS`; no generated or untracked paths.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; same bounded MZ-122 repair, only local commit after independent GO.
+- Independent review: `NO-GO`; legitimate multi-label, inline-label and qualified-label text could be hidden.
+- Action conclusion: `BLOCKED`; P1 on this exact candidate. No commit was made.
+
+#### RA-20261203-004
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `commit`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T02:05:00Z`
+- Candidate patch SHA-256: `a0ade157656532c7fa87bc55c719c25be821be0376d79956f1d10a8b437ae106`
+- Commit SHA: not committed
+- Dependencies: none outside the exact base.
+- Required validation: `PASS`; targeted loopback detail/authorization/original photo, valid ordinary multi-label and qualified-label text, retained malformed-fragment protections, backend no-emit TypeScript.
+- Shared-hunk review: not applicable; only this change unit.
+- Generated-file review: `PASS`; no generated or untracked paths.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; bounded MZ-122 fix, local commit only after independent GO.
+- Independent review: `NO-GO`; malformed unquoted field names could surface and ordinary punctuated labels could be hidden.
+- Action conclusion: `BLOCKED`; P1 on this exact candidate. No commit was made.
+
+#### RA-20261203-005
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `commit`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T02:09:17Z`
+- Candidate patch SHA-256: `da6ac5a260f3d76d166cc64a9f28b6caeceb2b3fdb02b359bc2afaf9de2345b0`
+- Commit SHA: not committed
+- Dependencies: none outside the exact base.
+- Required validation: `PASS`; targeted loopback detail and original photo/permissions; ordinary punctuated labels and malformed unquoted fields (including full-width syntax); backend no-emit TypeScript.
+- Shared-hunk review: not applicable; only this change unit.
+- Generated-file review: `PASS`; no generated or untracked paths.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; bounded MZ-122 fix; local commit only after independent GO.
+- Independent review: `GO` for the exact local commit; independent Codex review verified staged content, tests and prior blockers. No P0/P1/P2.
+- Action conclusion: `GO` for local commit only; no push, PR, merge, deployment or OTA authorization.
+
+#### RA-20261203-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261203-001`
+- Selected CRL identities: `root/CRL-20261203-001`
+- Intended action: `push`
+- Branch: `codex/mz122-legacy-original-description`
+- Base: `origin/Dev@5096bfed3f7c5c1e5cda7c0b189a19932b0d14d9`; fetched at `2026-12-03T02:17:30Z`, rechecked before push.
+- Candidate patch SHA-256: `da6ac5a260f3d76d166cc64a9f28b6caeceb2b3fdb02b359bc2afaf9de2345b0`
+- Commit SHA: `acc556d6aa355d556d53b4b7e52e76ddee4150c0`; exact content, with only this ledger receipt appended.
+- Dependencies: none
+- Required validation: `PASS`; targeted local HTTP, legacy formatting/privacy, original media and authorization, no-emit backend TypeScript, and staged scope checks. Hosted CI and Dev-device verification not yet run.
+- Shared-hunk review: `PASS`; 7 exact non-ledger hunks independently reviewed and only this unit's ledger edited.
+- Generated-file review: `PASS`; no build artifacts, sensitive or unrelated files found.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; owner confirmed this Root content commit to the specified temporary branch and its PR targeting Dev. No merge or deployment.
+- Independent review: `GO`; no P0/P1/P2 findings; conditioned on a ledger-only tail, exact range audit and fresh remote preflight.
+- Action conclusion: `GO`; blockers: none after the exact audit and fresh remote preflight. Regular push and Dev PR only.
+
+### Risks / Release Notes
+
+- The parser deliberately does not guess unknown legacy formats or render arbitrary fields. Existing auth, redaction and photos remain unchanged. Review the same historic Dev issue after any authorized Dev deployment.
+- Rollback: revert this isolated Root change; there is no data migration to unwind.
+- Git state: local candidate branch staged for independent review; no commit, branch push, PR, merge, deployment or OTA.
+
 ## CRL-20261202-009 — Verify manager-field password notification deduplication
 
 - **Repository:** `root`

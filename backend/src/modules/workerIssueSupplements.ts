@@ -218,14 +218,43 @@ export async function canReadWorkerIssueSupplementPhoto(db: Db, taskId: string, 
 const route = '/worker-deep-clean-intake/issues/:id'
 export const workerIssueSupplementsRouter = Router()
 
+function workerIssueDescriptionText(raw: string): string | null {
+  const value = raw.trimStart()
+  const shape = value.normalize('NFKC').replace(/[\p{Cf}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/gu, '').trimStart()
+  if (shape[0] !== '[' && shape[0] !== '{') return raw
+  // Legacy issue details are a JSON array of objects with a text content field.
+  // Never render the JSON itself or use another field as a description.
+  // Ignore complete ordinary labels for classification only. Any remaining
+  // structure still prevents a raw fallback, regardless of where it occurs.
+  const remainder = shape.replace(/\[[^\[\]{}"\\\r\n]+\]/gu, '')
+  const fieldLike = /"[^"\r\n]+"\s*:|[\p{L}\p{N}_.$-]+\s*[:=]\s*['"]/u.test(remainder)
+  const plainLabels = remainder !== shape && !/[\[\]{}\\]/u.test(remainder) && !fieldLike
+  if (value.length > 128_000) return plainLabels ? raw : null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    // Only a closed, plain-text label can fall back to text. Broken arrays
+    // or objects (including those starting with a primitive) stay hidden.
+    return plainLabels ? raw : null
+  }
+  if (!Array.isArray(parsed)) return null
+  return parsed.flatMap(row => (
+    row && typeof row === 'object' && !Array.isArray(row) && typeof row.content === 'string'
+      ? [row.content] : []
+  )).join('\n')
+}
+
 // This is the issue-identification view, not an assignee task detail.
 // Keep recognizable issue text but drop entire lines/sentences with obvious
 // access, guest, contact, account or street-address data (including wrapped
 // secrets after a heading). No notes, structured fields or signed links.
 export function workerIssueOriginalDescription(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
+  const text = workerIssueDescriptionText(raw)
+  if (text === null) return null
   const forbidden = /(?:密码|密碼|口令|(?:門禁|门禁)(?!按钮(?:松动|损坏|失灵|不灵)|按鈕(?:鬆動|損壞|失靈|不靈))|门锁密码|密码盒|取钥匙|钥匙盒|取鎖|鑰匙盒|房客|住客|客人|租客|入住|退房|联系|聯繫|电话|電話|手机|手機|地址|邮箱|郵箱|电子邮件|二维码|二維碼|账号|帳號|微信|微信號|开锁|開鎖|鑰匙位置|钥匙位置|wifi|wi-fi|password|passcode|door\s+code|access\s+code|lock\s*box|key\s*(?:safe|code|location|is|under|behind)|pin\s*(?:code|[:：=]|is\b)|credential|guest|tenant|check[ -]?(?:in|out)|e-?mail|phone|contact|address|https?:|www\.|@|\b\d{4,}\b|(?:\+?\d[ .()-]*){7,}|\b\d+\s+[a-z][a-z .'-]{0,50}\b(?:street|road|avenue|lane|drive|court|way|place|boulevard|terrace|cir|st|rd|ave|dr|ct)\b)/iu
-  const value = raw.normalize('NFKC').slice(0, 10000).replace(/[\p{Cf}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/gu, '')
+  const value = text.normalize('NFKC').slice(0, 10000).replace(/[\p{Cf}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/gu, '')
   const sentences = value.match(/[^\r\n。;；!?！？]+[。;；!?！？]?/g) || []
   let continuation = false
   const visible: string[] = []
