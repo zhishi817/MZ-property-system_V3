@@ -27,7 +27,7 @@
 
 - Local browser checks at 390 and 1440 px passed with isolated API fixture: save/reload order, only published options, add/remove and reset.
 - Real authenticated Dev preview showed two unsaved examples; no new UI-candidate data write. The released #477 editor was separately exercised successfully in Dev: manual reorder, reload, guest homepage and restoration of automatic defaults.
-- Candidate is local, uncommitted, unpushed, undeployed and pending owner preview feedback.
+- Owner accepted the preview; change is locally committed, not pushed or deployed.
 
 ### Staged Commit Scope
 
@@ -56,12 +56,12 @@
 - Branch: `codex/mz141-featured-layout-dec03`
 - Base: `origin/Dev@4d30fecdb8b983f963457b64c9b9d7c9c47b55f0`; fetched at `2026-12-03T23:03:16Z`
 - Candidate patch SHA-256: `9bc23bc156fc2fccdff0440dcf4fa9a5975d150e83bace87eef1cca018b3e0b0`
-- Commit SHA: `not committed`
-- Dependencies: none; #477 is already in the base.
+- Commit SHA: `68c1e934536ee1850ad646916b71647c8998353d`
+- Dependencies: none
 - Required validation: `PASS`; browser regression at 390/1440 px and real authenticated Dev preview of the candidate, isolated UI-layout scope.
 - Shared-hunk review: `PASS`; three UI/test paths and selected ledger block only.
 - Generated-file review: `PASS`; no generated files.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; owner approved the new preview and requested local commit.
 - Independent review: `GO`; independently verified hash, staged audit, max-six, published-only options and explicit save. No P0/P1/P2.
 - Action conclusion: `GO`; blockers: none for local commit only.
