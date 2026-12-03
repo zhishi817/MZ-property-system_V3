@@ -41,7 +41,7 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
     }
   }
 
-  const realProperties = feed.status === 'ready' ? feed.properties.slice(0, 3) : []
+  const realProperties = feed.status === 'ready' ? feed.properties.slice(0, 6) : []
   const placeholders = Array.from({ length: 3 }, (_, index) => ({ index }))
 
   return (
@@ -79,6 +79,7 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
             <article className={`${s.propertyCard} ${s.reveal}`} data-reveal key={property.id}>
               <Link className={s.propertyMedia} href={property.detailHref} aria-label={`View ${property.title}`}>
                 <img src={resolveAssetUrl(property.imageUrl) || placeholderImages[0]} alt="" />
+                {property.isNewListing ? <span className={s.newListingBadge}>New Listing</span> : null}
                 <span className={s.propertyMediaAction}>View published stay</span>
               </Link>
               <div className={s.propertyCopy}>

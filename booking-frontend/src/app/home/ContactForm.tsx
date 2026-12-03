@@ -3,12 +3,15 @@
 import { useRef, useState } from 'react'
 import { postJSON } from '../../lib/api'
 import { normalizeHomepageContact, validateHomepageContact, type HomepageContactErrors, type HomepageContactInput } from '../../lib/homepage'
+import EnquiryTopics, { type EnquiryTopic } from '../contact/EnquiryTopics'
 import s from './home.module.css'
 
 const EMPTY_FORM: HomepageContactInput = { firstName: '', lastName: '', email: '', message: '' }
 
 export default function ContactForm() {
   const [values, setValues] = useState(EMPTY_FORM)
+  const [topic, setTopic] = useState<EnquiryTopic | ''>('')
+  const [topicError, setTopicError] = useState('')
   const [errors, setErrors] = useState<HomepageContactErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
@@ -31,6 +34,12 @@ export default function ContactForm() {
     if (inFlightRef.current) return
     const nextErrors = validateHomepageContact(values)
     setErrors(nextErrors)
+    if (!topic) {
+      setTopicError('Choose what you are enquiring about.')
+      document.querySelector<HTMLInputElement>('#home-enquiry-topic input')?.focus()
+      setFeedback({ kind: 'error', message: 'Please review the highlighted fields. Your message has not been sent.' })
+      return
+    }
     const firstError = (Object.keys(nextErrors) as Array<keyof HomepageContactInput>)[0]
     if (firstError) {
       document.getElementById(`contact-${firstError === 'message' ? 'message' : firstError}`)?.focus()
@@ -50,10 +59,13 @@ export default function ContactForm() {
         first_name: normalized.firstName,
         last_name: normalized.lastName,
         email: normalized.email,
+        contact_topic: topic,
         message: normalized.message,
       })
       if (!response?.ok || !response.id) throw new Error('contact_message_not_saved')
       setValues(EMPTY_FORM)
+      setTopic('')
+      setTopicError('')
       setErrors({})
       submissionIdRef.current = null
       setFeedback({ kind: 'success', message: 'Thank you — your message has been saved for the MZ Property team to review.' })
@@ -86,6 +98,11 @@ export default function ContactForm() {
 
   return (
     <form className={s.contactForm} noValidate onSubmit={submit}>
+      <EnquiryTopics id="home-enquiry-topic" value={topic} error={topicError} onChange={(value) => {
+        setTopic(value)
+        setTopicError('')
+        setFeedback(null)
+      }} />
       <div className={s.formRow}>
         {field('firstName', 'First name')}
         {field('lastName', 'Last name')}

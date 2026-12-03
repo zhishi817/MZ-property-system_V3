@@ -35,6 +35,7 @@ async function chooseContactSelect(page, id, option) {
 }
 
 async function fillPropertyEnquiry(page, name) {
+  await page.getByRole('radio', { name: 'Short-Term Rental Management' }).check()
   await page.locator('#contact-preview-name').fill(name)
   await page.locator('#contact-preview-email').fill('review@example.com')
   await page.locator('#contact-preview-phone').fill('+61 400 000 000')
@@ -77,7 +78,7 @@ async function checkViewport(browser, config) {
   await openMenuIfNeeded(page, config)
   await page.locator('#mz-primary-nav a[href="/contact"]').click()
   await page.waitForURL(`${baseUrl}/contact`)
-  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Let’s talk about your property.')
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'How can we help?')
   assert.equal(await page.locator('#mz-primary-nav a[aria-current="page"]').textContent(), 'Contact us')
   assert.equal(await page.getByText('info@mzproperty.com.au', { exact: true }).count() >= 1, true)
   assert.equal(await page.getByText('+61 434 782 499', { exact: true }).count() >= 1, true)
@@ -89,7 +90,10 @@ async function checkViewport(browser, config) {
   assert.equal(/\bSubmit\b|Send property enquiry|Saving…/i.test(await page.locator('main').innerText()), false)
   assert.equal(await page.getByRole('button', { name: 'Let’s talk' }).count(), 1)
 
-  for (const name of ['name', 'email', 'phone', 'suburb', 'propertyType', 'currentUse', 'message']) {
+  assert.equal(await page.getByRole('radio').count(), 5)
+  const fieldOrder = await page.locator('#contact-preview-phone, #contact-preview-topic, #contact-preview-message').evaluateAll((fields) => fields.map((field) => field.id))
+  assert.deepEqual(fieldOrder, ['contact-preview-phone', 'contact-preview-topic', 'contact-preview-message'])
+  for (const name of ['name', 'email', 'phone', 'message']) {
     assert.equal(await page.locator(`[name="${name}"]`).count(), 1, `${config.name} missing ${name}`)
   }
 
@@ -110,10 +114,21 @@ async function checkViewport(browser, config) {
   await page.getByRole('button', { name: 'Let’s talk' }).click()
   assert.equal(await page.getByText('Please review the highlighted fields.', { exact: true }).count(), 1)
   await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert')
-  for (const name of ['name', 'email', 'suburb', 'propertyType', 'currentUse', 'message']) {
+  assert.equal(await page.getByText('Choose what you are enquiring about.').count(), 1)
+  for (const name of ['name', 'email', 'message']) {
     assert.equal(await page.locator(`#contact-preview-${name}`).getAttribute('aria-invalid'), 'true', `${config.name} ${name} should be invalid`)
   }
   assert.equal(await page.locator('#contact-preview-phone').getAttribute('aria-invalid'), 'false')
+
+  await page.getByRole('radio', { name: 'Book a Stay' }).check()
+  assert.equal(await page.getByRole('link', { name: 'Browse our stays' }).getAttribute('href'), '/properties')
+  assert.equal(await page.locator('[name="suburb"]').count(), 0)
+  await page.getByRole('radio', { name: 'Short-Term Rental While Selling' }).check()
+  const ownerFieldOrder = await page.locator('#contact-preview-topic, #contact-preview-suburb, #contact-preview-message').evaluateAll((fields) => fields.map((field) => field.id))
+  assert.deepEqual(ownerFieldOrder, ['contact-preview-topic', 'contact-preview-suburb', 'contact-preview-message'])
+  for (const name of ['suburb', 'propertyType', 'currentUse']) {
+    assert.equal(await page.locator(`[name="${name}"]`).count(), 1)
+  }
 
   const propertyTypeSelect = page.locator('#contact-preview-propertyType')
   const currentUseSelect = page.locator('#contact-preview-currentUse')
@@ -146,8 +161,8 @@ async function checkViewport(browser, config) {
     return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight }
   })
   assert.ok(openMenuGeometry.left >= 0 && openMenuGeometry.right <= openMenuGeometry.viewportWidth + 1, `${config.name} select menu overflow: ${JSON.stringify(openMenuGeometry)}`)
-  if (config.touch) await page.getByRole('heading', { name: 'Start a conversation about your property.' }).tap()
-  else await page.getByRole('heading', { name: 'Start a conversation about your property.' }).click()
+  if (config.touch) await page.getByRole('heading', { name: 'Send us an enquiry.' }).tap()
+  else await page.getByRole('heading', { name: 'Send us an enquiry.' }).click()
   await page.waitForFunction(() => document.getElementById('contact-preview-currentUse')?.getAttribute('aria-expanded') === 'false')
   assert.equal(await currentUseSelect.getAttribute('aria-expanded'), 'false')
 
@@ -158,12 +173,13 @@ async function checkViewport(browser, config) {
   await page.keyboard.press('Escape')
   const submitButton = page.getByRole('button', { name: 'Let’s talk' })
   await submitButton.evaluate((button) => { button.click(); button.click() })
-  await page.getByText('Thank you — we’ve received your property enquiry and the MZ Property team can now review it.', { exact: true }).waitFor()
+  await page.getByText('Thank you. We’ve received your enquiry and the MZ Property team can now review it.', { exact: true }).waitFor()
   assert.equal(submissions.length, 1, `${config.name} duplicate click sent more than one request`)
   assert.match(submissions[0].submission_id, /^[0-9a-f-]{36}$/)
   assert.deepEqual({ ...submissions[0], submission_id: '<uuid>' }, {
     submission_id: '<uuid>',
-    inquiry_type: 'property_management',
+    inquiry_type: 'website_contact',
+    contact_topic: 'property_management',
     name: 'Design reviewer',
     email: 'review@example.com',
     phone: '+61 400 000 000',
@@ -172,9 +188,11 @@ async function checkViewport(browser, config) {
     current_use: 'Short-term rental',
     message: 'I would like to discuss management support for this property.',
   })
-  for (const name of ['name', 'email', 'phone', 'suburb', 'propertyType', 'currentUse', 'message']) {
+  for (const name of ['name', 'email', 'phone', 'message']) {
     assert.equal(await page.locator(`[name="${name}"]`).inputValue(), '', `${config.name} ${name} did not clear after durable success`)
   }
+  assert.equal(await page.locator('[name="suburb"]').count(), 0)
+  assert.equal(await page.locator('input[name="contact-preview-topic"]:checked').count(), 0)
 
   await fillPropertyEnquiry(page, 'Retry reviewer')
   await page.getByRole('button', { name: 'Let’s talk' }).click()
@@ -182,9 +200,17 @@ async function checkViewport(browser, config) {
   assert.equal(await page.locator('#contact-preview-name').inputValue(), 'Retry reviewer')
   assert.equal(await page.locator('#contact-preview-message').inputValue(), 'I would like to discuss management support for this property.')
   await page.getByRole('button', { name: 'Let’s talk' }).click()
-  await page.getByText('Thank you — we’ve received your property enquiry and the MZ Property team can now review it.', { exact: true }).waitFor()
+  await page.getByText('Thank you. We’ve received your enquiry and the MZ Property team can now review it.', { exact: true }).waitFor()
   assert.equal(submissions.length, 3)
   assert.equal(submissions[1].submission_id, submissions[2].submission_id, `${config.name} retry did not reuse its stable submission ID`)
+  await page.getByRole('radio', { name: 'Book a Stay' }).check()
+  await page.locator('#contact-preview-name').fill('Booking reviewer')
+  await page.locator('#contact-preview-email').fill('booking-review@example.com')
+  await page.locator('#contact-preview-message').fill('Can you help me choose a stay?')
+  await page.getByRole('button', { name: 'Let’s talk' }).click()
+  await page.getByText('Thank you. We’ve received your enquiry and the MZ Property team can now review it.', { exact: true }).waitFor()
+  assert.equal(submissions[3].contact_topic, 'booking')
+  assert.equal('property_area' in submissions[3], false)
   assert.deepEqual(mutations, [], `${config.name} sent unexpected mutation requests: ${mutations.join(' | ')}`)
 
   const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) }))

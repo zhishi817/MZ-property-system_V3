@@ -60,6 +60,27 @@ test('homepage property feed respects published sort order and distinguishes rea
   assert.deepEqual(homepage.homepagePropertyFeedFromPayload([]), { status: 'empty', properties: [] })
 })
 
+test('manual homepage picks override general sort without exposing the rank as card data', () => {
+  const payload = [
+    { id: 'rank-two', is_published: true, homepage_feature_rank: 2, sort_order: 4, hero_title: 'Second selected stay' },
+    { id: 'normal-first', is_published: true, sort_order: 1, hero_title: 'Normal order only' },
+    { id: 'rank-one', is_published: true, homepage_feature_rank: 1, sort_order: 55, hero_title: 'First selected stay' },
+    { id: 'never-published', is_published: false, homepage_feature_rank: 1, sort_order: 0, hero_title: 'Private draft' },
+  ]
+  const properties = homepage.homepagePropertyFeedFromPayload(payload).properties
+  assert.deepEqual(properties.map(({ id }) => id), ['rank-one', 'rank-two'])
+  assert(properties.every((property) => !('homepage_feature_rank' in property)))
+})
+
+test('the homepage can display all six manually ranked properties', () => {
+  const six = Array.from({ length: 6 }, (_, index) => ({
+    id: `stay-${6 - index}`, hero_title: `Stay ${6 - index}`, is_published: true, homepage_feature_rank: 6 - index,
+  }))
+  assert.deepEqual(homepage.sanitizeHomepagePropertyFeed(six).map(({ id }) => id), ['stay-1', 'stay-2', 'stay-3', 'stay-4', 'stay-5', 'stay-6'])
+  assert.equal(homepage.sanitizeHomepagePropertyFeed(six.map(({ homepage_feature_rank, ...row }) => row)).length, 3)
+  assert.equal(homepage.sanitizeHomepagePropertyFeed([{ ...six[0], is_new_listing: true }])[0].isNewListing, true)
+})
+
 test('homepage CMS mapping preserves approved Mission/address fallbacks and uses valid configured fields', () => {
   const configured = homepage.homepageContentFromPayload({
     banner_title: 'Configured homepage title',
@@ -251,12 +272,12 @@ test('Contact is a real shared-navigation route using the durable enquiry bounda
   assert.match(headerSource, /SITE_NAV_ITEMS/)
   assert.match(propertySource, /SITE_NAV_ITEMS/)
   assert.match(routeSource, /Contact Us \| MZ Property/)
-  assert.match(pageSource, /Let’s talk about your property\./)
-  assert.match(pageSource, /For property owners/)
+  assert.match(pageSource, /How can we help\?/)
+  assert.match(pageSource, /For guests and property owners/)
   assert.match(pageSource, /Property area \/ suburb/)
   assert.match(pageSource, /Property type/)
   assert.match(pageSource, /Current use/)
-  assert.match(pageSource, /What would you like to explore together\?/)
+  assert.match(pageSource, /Tell us a little more/)
   assert.match(pageSource, /href="\/#properties"/)
   assert.match(pageSource, /Existing bookings/)
   assert.match(pageSource, /Let’s talk/)
@@ -267,13 +288,14 @@ test('Contact is a real shared-navigation route using the durable enquiry bounda
   assert.match(pageSource, /aria-selected=/)
   assert.doesNotMatch(pageSource, /Submit the form below|Send property enquiry|Saving…|<select/)
   assert.match(pageSource, /postJSON<[^>]+>\('\/public\/guest-site\/contact-messages'/)
-  assert.match(pageSource, /inquiry_type:\s*'property_management'/)
+  assert.match(pageSource, /inquiry_type:\s*'website_contact'/)
+  assert.match(pageSource, /contact_topic:\s*values\.topic/)
   assert.match(pageSource, /submissionIdRef\.current \|\| window\.crypto\.randomUUID\(\)/)
   assert.match(pageSource, /if \(inFlightRef\.current\) return/)
   assert.match(pageSource, /Your details are still here, so you can try again/)
   assert.ok(pageSource.indexOf('setValues(EMPTY_VALUES)') > pageSource.indexOf("if (!response?.ok || !response.id) throw"))
   assert.match(pageSource, /DEFAULT_HOMEPAGE_CONTENT/)
-  assert.doesNotMatch(pageSource, /EnglishDatePicker|checkIn|checkOut|guests|enquiry-intent/)
+  assert.doesNotMatch(pageSource, /EnglishDatePicker|checkIn|checkOut|name="guests"|enquiry-intent/)
   assert.match(homepageSource, /130 Gladstone St, South Melbourne, VIC 3205/)
   assert.doesNotMatch(pageSource, /fetch\s*\(/)
 })

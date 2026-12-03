@@ -362,6 +362,7 @@ async function checkViewport(browser, config) {
     await form.scrollIntoViewIfNeeded()
     await form.getByRole('button', { name: 'Send message' }).click()
     await page.getByText('Please review the highlighted fields. Your message has not been sent.').waitFor()
+    await form.getByRole('radio', { name: 'Something Else' }).check()
     await page.locator('#contact-firstName').fill('Visual')
     await page.locator('#contact-lastName').fill('Tester')
     await page.locator('#contact-email').fill('visual.tester@example.com')

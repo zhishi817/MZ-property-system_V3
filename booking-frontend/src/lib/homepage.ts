@@ -6,6 +6,7 @@ export type HomepageProperty = {
   bedrooms: number | null
   bathrooms: number | null
   detailHref: string
+  isNewListing?: true
 }
 
 export type HomepagePropertyFeed = {
@@ -183,10 +184,13 @@ export function sanitizeHomepagePropertyFeed(payload: unknown): HomepageProperty
       ? payload.properties
       : []
 
-  return rows
-    .filter(isRecord)
-    .filter((row) => row.is_published === true)
+  const rank = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6 ? value : 7
+  const published = rows.filter(isRecord).filter((row) => row.is_published === true)
+  const manuallyFeatured = published.filter((row) => rank(row.homepage_feature_rank) <= 6)
+  return (manuallyFeatured.length ? manuallyFeatured : published)
     .sort((left, right) => {
+      const rankGap = rank(left.homepage_feature_rank) - rank(right.homepage_feature_rank)
+      if (rankGap) return rankGap
       const leftOrder = Number(left.sort_order)
       const rightOrder = Number(right.sort_order)
       const safeLeft = Number.isInteger(leftOrder) && leftOrder >= 0 ? leftOrder : 99999
@@ -204,10 +208,11 @@ export function sanitizeHomepagePropertyFeed(payload: unknown): HomepageProperty
         bedrooms: nonNegativeInteger(row.bedroom_count),
         bathrooms: nonNegativeInteger(row.bathroom_count),
         detailHref: id ? `/properties/${encodeURIComponent(id)}` : '',
+        ...(row.is_new_listing === true ? { isNewListing: true as const } : {}),
       }
     })
     .filter((property) => property.id && property.title)
-    .slice(0, 3)
+    .slice(0, manuallyFeatured.length ? 6 : 3)
 }
 
 export function validateHomepageContact(input: HomepageContactInput): HomepageContactErrors {
