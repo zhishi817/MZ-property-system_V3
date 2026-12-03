@@ -13,7 +13,7 @@ const before = 'maintenance/1760000000000-original.jpg'
 const after = 'maintenance/1760000000000-after.jpg'
 const deepBefore = 'deep-cleaning/1760000000000-original.jpg'
 const write = new Map<string, { bytes: Buffer; fingerprint: string }>()
-const state = { role: 'maintenance_staff', archived: false, status: 'assigned', exists: true, mismatched: false, revokeOnRead: false }
+const state = { role: 'maintenance_staff', archived: false, status: 'assigned', exists: true, mismatched: false, revokeOnRead: false, legacyDetails: false }
 const reads: string[] = []
 let transactions = 0
 const rows: any[] = []
@@ -82,7 +82,9 @@ const db = { query: async (sql: string, params: any[]) => {
   if (sql.includes('FROM property_maintenance') || sql.includes('FROM property_deep_cleaning')) {
     const repair = sql.includes('FROM property_maintenance'), id = repair ? 'r1' : 'd1'
     if (id !== params[0] || !state.exists) return { rows: [] }
-    return { rows: [{ id, property_id: 'p1', assignee_id: 'different-worker', status: state.status, details: '门锁松动。请检查合页。\nPassword:\nA1secret\nPhone: 0412 345 678\n12 Demo St\n客人叫测试\nShould replace hinge.', photo_urls: [repair ? before : deepBefore, after, 'https://example.invalid/file.jpg', 'mzapp/profile-documents/foreign/licence/photo.jpg'], repair_photo_urls: JSON.stringify([after]) }] }
+    const plainDetails = '门锁松动。请检查合页。\nPassword:\nA1secret\nPhone: 0412 345 678\n12 Demo St\n客人叫测试\nShould replace hinge.'
+    const details = state.legacyDetails ? JSON.stringify([{ content: plainDetails, internal: 'METADATA_ONLY' }]) : plainDetails
+    return { rows: [{ id, property_id: 'p1', assignee_id: 'different-worker', status: state.status, details, photo_urls: [repair ? before : deepBefore, after, 'https://example.invalid/file.jpg', 'mzapp/profile-documents/foreign/licence/photo.jpg'], repair_photo_urls: JSON.stringify([after]) }] }
   }
   if (sql.includes('FROM work_tasks')) return { rows: state.mismatched ? [{ property_id: 'p999',source_type: 'property_maintenance',source_id:'r1' }] : [] }
   throw new Error('Unexpected SQL in fixture: ' + sql)
@@ -106,6 +108,39 @@ async function main() {
   assert.equal(workerIssueOriginalDescription('密码：\nKmdD1\n 0412 345 678'), null)
   assert.equal(workerIssueOriginalDescription('门禁按钮松动。门禁 PIN：A23Q'), '门禁按钮松动。')
   assert.equal(workerIssueOriginalDescription('Fix bracket;\nChange 2 screws.'), 'Fix bracket;\nChange 2 screws.')
+  assert.equal(workerIssueOriginalDescription('[{"content":"下水道漏水"}]'), '下水道漏水')
+  assert.equal(workerIssueOriginalDescription(JSON.stringify([
+    { content: '下水道漏水。', internal: 'METADATA_ONLY' },
+    { content: 'Password:\nFIXTURE-PRIVATE\n需要换垫圈。' },
+    { content: { value: 'NESTED_METADATA' } },
+    { note: 'NOT_DESCRIPTION' },
+  ])), '下水道漏水。\n需要换垫圈。')
+  assert.equal(workerIssueOriginalDescription('[厨房] 下水道漏水'), '[厨房] 下水道漏水')
+  assert.equal(workerIssueOriginalDescription('[{"content":"unfinished"'), null)
+  assert.equal(workerIssueOriginalDescription('{"note":"NOT_DESCRIPTION"}'), null)
+  for (const prefix of ['null', '1', 'true', 'false', '-2.5']) {
+    assert.equal(workerIssueOriginalDescription('[' + prefix + ',{"note":"INTERNAL_ONLY"'), null)
+  }
+  assert.equal(workerIssueOriginalDescription('[厨房] {"note":"INTERNAL_ONLY"'), null)
+  for (const prefix of ['[厨房]: ', '[厨房] 维修说明 ', '[厨房]\n多行备注 ', '［厨房］：']) {
+    for (const tail of ['{"note":"INTERNAL_ONLY"', '[null,{"note":"INTERNAL_ONLY"', '｛"note":"INTERNAL_ONLY"']) {
+      assert.equal(workerIssueOriginalDescription(prefix + tail), null)
+    }
+  }
+  assert.equal(workerIssueOriginalDescription('\u200b［null,｛"note":"INTERNAL_ONLY"'), null)
+  assert.equal(workerIssueOriginalDescription('[厨房]: 下水道漏水'), '[厨房]: 下水道漏水')
+  for (const fragment of ['note:"INTERNAL_ONLY"', 'note：＂INTERNAL_ONLY＂', 'note: \'INTERNAL_ONLY\'', '"note": INTERNAL_ONLY']) {
+    assert.equal(workerIssueOriginalDescription('[厨房] ' + fragment), null)
+  }
+  for (const description of ['[厨房、水槽] 下水道漏水', '[Kitchen & Bath] leak', "[Owner's bathroom] check seal"]) {
+    assert.equal(workerIssueOriginalDescription(description), description)
+  }
+  for (const description of ['[厨房][水槽] 下水道漏水', '[厨房] 检查 [左侧] 水槽', '[区域:厨房] 下水道漏水']) {
+    assert.equal(workerIssueOriginalDescription(description), description)
+    assert.equal(workerIssueOriginalDescription(description + '；{"note":"INTERNAL_ONLY"'), null)
+  }
+  assert.equal(workerIssueOriginalDescription('[1] 换垫圈。'), '[1] 换垫圈。')
+  assert.equal(workerIssueOriginalDescription('[厨房]'), '[厨房]')
   const sc = '00000000-0000-4000-8000-000000000001'
   const visit = `mzapp/worker-deep-clean/${sha('worker')}/${sha('p1')}/${sc}/${sc}/before/${sc}`
   const wrongTask = `mzapp/worker-repair-before/${sha('property_maintenance:r2')}/${sha('worker')}/${sc}`
@@ -131,6 +166,11 @@ async function main() {
     const result = await one.json() as any
     assert.deepEqual(Object.keys(result).sort(), ['before_photos', 'description', 'id'])
     assert.equal(result.description, '门锁松动。\n请检查合页。\nShould replace hinge.')
+    state.legacyDetails = true
+    const legacy = await send(detail(taskId))
+    assert.equal(legacy.status, 200)
+    assert.deepEqual(await legacy.json(), result, 'legacy content is filtered just like plain text and photo evidence is unchanged')
+    state.legacyDetails = false
     assert.equal(result.before_photos.length, 1)
     const photo = result.before_photos[0].url as string
     assert(!photo.includes(before))
