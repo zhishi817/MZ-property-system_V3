@@ -16,6 +16,9 @@ let offlineRows: any[] = []
 let feedbackRows: any[] = []
 let deepProjection:any = null
 let deepRecord:any = null
+let maintenanceProjection: any = null
+let correctionView: any = null
+let correctionLookups = 0
 let canonicalTask:any = {id:'task-a',property_id:'property-a',cleaner_id:'cleaner-a'}
 let authorized = true
 let authorizationCalls = 0
@@ -32,6 +35,12 @@ const fakePool = { async query(sql: string,params:any[]=[]) {
     const [taskId,sourceId,propertyId,actorId]=params
     const matches=deepProjection && taskId===deepProjection.id && sourceId===deepProjection.source_id && propertyId===deepProjection.property_id && deepProjection.source_type==='property_deep_cleaning' && deepProjection.assignee_id===deepProjection.source_assignee_id && !deepProjection.deleted_at
     return {rows:matches?[{assignee_id:deepProjection.source_assignee_id,photo_urls:deepProjection.photo_urls,repair_photo_urls:deepProjection.repair_photo_urls,attachment_urls:deepProjection.attachment_urls,is_admin:actorId==='real-admin'}]:[]}
+  }
+  if (sql.includes("AND source_type = 'property_maintenance'")) {
+    const [workId, recordId, propertyId] = params
+    const matches = maintenanceProjection && workId === maintenanceProjection.id
+      && recordId === maintenanceProjection.record_id && propertyId === maintenanceProjection.property_id
+    return { rows: matches ? [maintenanceProjection] : [] }
   }
   if (sql.includes("w.source_type = 'cleaning_offline_tasks'")) return { rows: offlineRows }
   if (sql.includes("SELECT 'property_maintenance'::text AS feedback_source_type")) return { rows: feedbackRows }
@@ -56,11 +65,18 @@ mzapp.canViewMzappPropertyFeedback = async () => { authorizationCalls++; return 
 mzapp.canViewMzappRecordedCleaningMedia = async () => authorized
 mzapp.canViewMzappOfflineWorkTaskMedia = async () => false
 mzapp.propertyFeedbackSourceTaskAccess = async () => { authorizationCalls++; return { canViewHistory: authorized } }
+const workerCorrection = require('../../src/modules/workerTaskCorrection')
+workerCorrection.loadWorkerMaintenanceCorrection = async (pool: any, taskId: string, userId: string, lock: boolean) => {
+  correctionLookups++
+  assert.equal(pool, fakePool)
+  assert.equal(lock, false)
+  return taskId === 'maintenance-task-a' && userId === 'worker-a' ? correctionView : null
+}
 const media = require('../../src/modules/cleaning_app')
 const route = media.router.stack.find((entry: any) => entry.route?.path === '/media/image' && entry.route.methods.get).route
-async function invoke(query: any = { url: reference }, user:any = { sub: 'cleaner-a', role: 'cleaner' }) {
+async function invoke(query: any = { url: reference }, user:any = { sub: 'cleaner-a', role: 'cleaner' }, session_unverified = false) {
   const res: any = { statusCode: 200, body: undefined, setHeader() {}, status(code: number) { this.statusCode = code; return this }, json(body: any) { this.body = body; return this }, send(body: any) { this.body = body; return this } }
-  await route.stack[route.stack.length - 1].handle({ query, user }, res)
+  await route.stack[route.stack.length - 1].handle({ query, user, session_unverified }, res)
   return res
 }
 const fixture = { feedback_source_type: 'property_deep_cleaning', feedback_source_id: 'deep-a', property_id: 'property-a', source_task_id: 'task-a', photo_urls: [reference] }
@@ -72,6 +88,18 @@ async function denied(query: any) {
 }
 async function main() {
   adapter.hasPg = true
+  const noReadCount = queries.length
+  const worker = {sub:'field-worker',role:'cleaning_inspector'}
+  const noRead = await invoke({key:'cleaning/field-self-work/fixture/asset.jpg'},worker,true)
+  assert.equal(noRead.statusCode,503)
+  assert.equal(queries.length,noReadCount)
+  assert.deepEqual(reads,[])
+  const uploadRoute = media.router.stack.find((entry:any) => entry.route?.path === '/field-self-work/upload').route
+  const blockedServer = { statusCode:200,body:null as any,status(n:number){this.statusCode=n;return this},json(body:any){this.body=body;return this} }
+  await uploadRoute.stack[0].handle({user:worker,session_unverified:true},blockedServer,()=>assert.fail('unverified uploader reached multipart parser'))
+  assert.equal(blockedServer.statusCode,503)
+  assert.equal(queries.length,noReadCount)
+
   feedbackRows = [fixture]
   for (const query of [{ url: reference }, { key: reference }, { url: reference, history_scope: 'property', source_task_id: 'current-task' }]) {
     reads.length = 0
@@ -182,6 +210,46 @@ async function main() {
     assert.equal((await invoke(recordContext,actor)).statusCode,200,'correct record id preserves complete existing source authorization')
   }
   deepProjection={id:'present-task'};reads.length=0;assert.equal((await invoke(recordContext,{sub:'real-admin',role:'admin'})).statusCode,403,'record-only path cannot bypass an existing task projection');assert.deepEqual(reads,[])
+  // The returned repairer has no current assignment, but the current exact
+  // record's correction eligibility still grants its currently stored image.
+  maintenanceProjection = { id: 'maintenance-task-a', record_id: 'maintenance-a', property_id: 'property-a', assignee_id: null }
+  feedbackRows = [{ feedback_source_type: 'property_maintenance', feedback_source_id: 'maintenance-a', property_id: 'property-a', photo_urls: [reference] }]
+  const returnedQuery = { url: reference, work_task_id: 'maintenance-task-a' }
+  const returnedWorker = { sub: 'worker-a', role: 'maintenance_staff' }
+  correctionView = { row: { id: 'maintenance-a' }, view: { before_photo_urls: [reference], after_photo_urls: [] } }
+  reads.length = 0
+  assert.equal((await invoke(returnedQuery, returnedWorker)).statusCode, 200)
+  assert.deepEqual(reads, [key])
+  const lookupsBeforeUnverified = correctionLookups
+  assert(lookupsBeforeUnverified > 0)
+  reads.length = 0
+  assert.equal((await invoke(returnedQuery, returnedWorker, true)).statusCode, 403)
+  assert.equal(correctionLookups, lookupsBeforeUnverified)
+  assert.deepEqual(reads, [], 'unverified session cannot read through the correction fallback')
+  assert.equal((await invoke(returnedQuery, { sub: 'manager', role: 'admin' }, true)).statusCode, 200)
+  assert.equal(correctionLookups, lookupsBeforeUnverified)
+  assert.deepEqual(reads, [key], 'existing manager authorization does not use the correction fallback')
+
+  for (const [query, actor] of [
+    [returnedQuery, { sub: 'worker-b', role: 'maintenance_staff' }],
+    [returnedQuery, { sub: 'worker-a', role: 'cleaner' }],
+    [{ ...returnedQuery, work_task_id: 'wrong-task' }, returnedWorker],
+  ] as const) {
+    reads.length = 0
+    assert.equal((await invoke(query, actor)).statusCode, 403)
+    assert.deepEqual(reads, [])
+  }
+  for (const response of [
+    { row: { id: 'other-record' }, view: { before_photo_urls: [reference], after_photo_urls: [] } },
+    { row: { id: 'maintenance-a' }, view: { before_photo_urls: ['mzapp/other-record.jpg'], after_photo_urls: [] } },
+    { row: { id: 'maintenance-a' }, view: { before_photo_urls: [reference.replace('test-current', 'other-namespace')], after_photo_urls: [] } },
+    null,
+  ]) {
+    correctionView = response
+    reads.length = 0
+    assert.equal((await invoke(returnedQuery, returnedWorker)).statusCode, 403)
+    assert.deepEqual(reads, [])
+  }
   assert(queries.every(sql => /^SELECT\b/.test(sql)))
   console.log('PASS canonical r2 feedback actual route: exact namespace/reference, existing authorization, offline collisions, malformed/query/traversal denied; no live I/O')
 }

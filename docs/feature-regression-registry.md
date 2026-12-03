@@ -58,6 +58,8 @@
 
 - 退房日待办三类卡片保持现有可分派范围、日期、状态、执行人和保存逻辑。已有资源查看权限的人员可看到「位置 · 具体事项」及照片数量。深清优先识别项目具体内容，不用「厨房」「浴室」替代问题意思；日用品保留品名和数量。
 - 点击详情只走既有按资源授权的读取接口，绑定卡片的 source type 与 source ID。同房源的不同任务不得串用详情或照片；关闭旧请求或切换时迟到结果不得覆盖当前详情。
+- 日用品只开放原有资源查看权限下的单条只读详情。存在的记录返回有限字段，不开放通用列表或写入；真正删除或缺失与通用 404、权限不足、读取失败分开提示。
+- 所选日期的有效待办按原始提交时间从早到晚；旧记录缺提交时间时取创建时间，两者皆无则排最后。如实显示墨尔本当地时间，不因改派而变更。
 - 列表不返回新照片链接、不发取图请求。打开详情后，以原记录的历史与当前字段按处理前、处理后及深清历史照片分组；私有媒体沿用现有认证代理和记录归属，未知格式或读图被拒绝不得改走公开直链。
 - 没有上传与照片不可读需区分。该修改不触及单条维修 PDF、移动端、状态或分派写入。
 
@@ -72,7 +74,7 @@
 | 保护点 | 测试文件 | 测试场景 | 覆盖状态 | 执行命令 |
 |---|---|---|---|---|
 | 三类来源及权限 | `backend/scripts/tests/test_task_center_daily_projection.ts` | 维修/深清/日用品摘要和照片计数；分派员权限保留；老数据兼容；不暴露照片键 | sufficient | `npm run test:task-center-daily-projection --prefix backend` |
-| SQL 读取边界 | `backend/scripts/tests/test_task_center_day_read_only.ts` | PostgreSQL 路径发出的 SQL 不写入，只有授权来源才查询所需呈现字段；使用 mock adapter | partial | `npm run test:task-center-day-read-only --prefix backend` |
+| SQL 与日用品详情只读边界 | `backend/scripts/tests/test_task_center_day_read_only.ts` | PostgreSQL 投影时间及升序、授权来源、Express 单条成功/缺失/无权/异常、不开放通用列表或写入；隔离适配器 | partial | `npm run test:task-center-day-read-only --prefix backend` |
 | 分派保存边界 | `backend/scripts/tests/test_property_followup_materialization.ts` | 原记录锁定及有效性审查不变；不带详情扩展字段 | sufficient | `npm run test:property-followup-materialization --prefix backend` |
 | 详情及照片请求模型 | `frontend/src/app/task-center/propertyFollowupDetail.test.ts` | 项目备注、维修字段与日用品、旧附件兼容、保留私有和深清作用域，无未授权回退 | sufficient | `npm run test --prefix frontend -- --run src/app/task-center/propertyFollowupDetail.test.ts --coverage.enabled=false` |
 | 网页实点 | `frontend/scripts/task-center-followup-details-browser-qa.cjs` | 实际 Next 页面及合成 API，三类详情、照片放大、同房不同记录与迟到请求、403 和空照片，零写入 | not-wired | `npm run test:browser:task-center-followup-details --prefix frontend`（预装 Chromium，本地预览） |
@@ -2776,3 +2778,9 @@
 ### 非保护范围
 
 - 模板的付款方式、收款账户、发票存储、已付历史、支付权限和历史账单批量补日期；任何生产账单的确认、上传、付款或数据修复。
+
+## FR-054 — Mobile exact-ID follow-up reads
+
+- The four property follow-up domains use the same authorization and action projection as the dated task list. Anonymous requests fail; wrong-scope and missing rows are indistinguishable.
+- Exact reads use the work-task ID as a query predicate; ordinary cleaning, wide history, and unrelated task pools must not run. GET cannot mutate production/activity state.
+- Regression: `node -r ts-node/register/transpile-only scripts/tests/test_work_task_exact_detail.ts` from `backend`. The paired mobile release must verify exact notification routing, completion, permissions, and weak-network return in Dev.

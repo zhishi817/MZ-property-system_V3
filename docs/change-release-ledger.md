@@ -1,5 +1,880 @@
 # Change Release Ledger
 
+## CRL-20261202-009 — Verify manager-field password notification deduplication
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-091 / MZ-100 / MZ-130 / MZ-124
+- **Request:** Diagnose and correct the full-regression blocker seen on Dev after #466, without weakening notification privacy or retry coverage, merging #471, or touching production.
+- **Outcome:** The regression suite protects the current task-scoped notification identity and exercises real HTTP save and notification queue behavior in an isolated synthetic database.
+
+### Implementation
+
+- Replace the obsolete source-shape assertion for the removed `keyObj` with assertions for task plus operation event identity and the receipt-replay early return.
+- Exercise MZ-100 against the actual per-task formatter and saved-change collector; preserve private inbox, redacted push, and task boundaries.
+- Add isolated HTTP/PostgreSQL cases for old and current client payloads, a distinct second save, no duplicate delivery queue row, no synthetic password in the client notice or push envelope, and exact task and booking association. Existing same-day turnover and key quantity checks remain intact.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_mz091_password_authority_contract.ts` — match the current safe notification identity and replay boundary.
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — add synthetic password notification cases to the existing guarded local PostgreSQL test.
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — update integration hooks and exercise channel behavior with the current builder.
+- `docs/change-release-ledger.md` — audit and validation evidence.
+
+### Impact / Dependencies
+
+- Tests only. No application, dependency, API, database schema, branch protection, mobile, notification-delivery, deployment or OTA changes. Synthetic writes stay in a disposable loopback database. Does not establish production compatibility or real device delivery.
+
+### Validation
+
+- Baseline `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812` reproduced the MZ-091 authority assertion at line 69; the revised one-shot check passes.
+- Local isolated PostgreSQL 16 / Node 22: full MZ-091 HTTP and database integration plus MZ-130 notice-only run passed. Three request formats (operation ID, password request ID only, and legacy without IDs) each persisted one notice and queue row after retry. Verified the actual stored private inbox and redacted push envelope; synthetic data only, delivery worker not started.
+- MZ-100 synthetic notification-channel suite passed. Negative controls that copied synthetic private text into push or substituted a wrong booking identity failed as expected. The original Dev check next failed at a second obsolete MZ-100 source assertion during the first rerun.
+- Root check:full ran the entire backend gate and Web lint, 395 tests across 67 files, and production-mode Web build successfully. Its App step failed to verify Git lineage because the temporary App copy was a Git archive; separate App check:full against the exact detached Git checkout of App Dev 26629a168becd76959bfa12603d29e3cc078ca5f passed (90 suites, 1,017 tests). The combined invocation was not a single successful run. Hosted GitHub checks remain pending.
+- No commit, push, PR, merge, deployment, OTA, real-device or production verification.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_mz091_password_authority_contract.ts` — SHA-256: `5858587209c9f09aa8da1f99ebae3670d9bdd3ce0f81eecc5b9eb4e74664a2e8`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `3d8eff827022c4b70a3a8847f20a559e4c5cbd3d7e570e971e6647bf5024f12c`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `5a254c07ba55f21270a336676f535e0481dd20bd360b2cadaab7e713829966e2`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `878810b659d089a4ea21575ca429c1c482c7a821bec5134cdf35c03aab2c301e`
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `9f7dd2ede8adf484293fd4b8fc9ad7c3c21ede60360c138fae5fe6de9adb6870`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `0a8e9f73665009ba32cd8ce69e9b03dd9c4b33847312cd55ebe847caa5a9e876`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `1cb34b01cd25c638a1639a325a8cf17eb4b7a1b247dc61f9cf953d4778a883c1`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `2061b40720af4c3fba372bdb59a6951ccef0d5d27f9d1c747b34ae6f4e2d9402`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `24e3c541f4571275c92507dddc246dc65f983d6bc8116b43486894f256c07181`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `3e537a9f1ffadda65ea4318a7d8ddf7c1fd43d95aad89d5b4c5448e8411bede0`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `4c8ca0ff91a7c28b1f04d85bc2d37945874efc363296fe7587ea23ec5764ed63`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `8b6d70a1b3bab0f229a1afaba69ad2aafae59c8b9f266cc19b6cd68102403626`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `bda6431057065ed2c0cfc0f096dd10407921f0bfdbd4e66c93a8021a78c8791f`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `bef146f826c7b9938adfc4f6d83c97089f5a20b9fbaaee1682a2f269156f7685`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `df9339ac3fc82e59adbd570e37185b2304a7f45f97e3fc4aa940f8e374e63462`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `e7aff7f8dcdb55eb0fa83817091880c573bc3ea0758b4c9289c06285f992918f`
+- `backend/scripts/tests/test_mz100_notification_password_channels.ts` — SHA-256: `f1c5a9a3d0a6e38cfbb7a62e64e5ec87d2c0abdf1498820a4efca2dc03f8df8c`
+
+### Release Attempts
+
+#### RA-20261202-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-009`
+- Selected CRL identities: `root/CRL-20261202-009`
+- Intended action: `commit`
+- Branch: `codex/mz091-notice-regression-dec02`
+- Base: `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812`; fetched at `2026-12-02T23:08:01Z`; remote ref confirmed unchanged before review.
+- Candidate patch SHA-256: `4deb600f0813eba25ccbba96d686ac7824247d92c88fb6ff420de0a7cfe152e4`; excludes ledger.
+- Commit SHA: not committed.
+- Dependencies: none
+- Required validation: `PASS` for targeted test-only scope; MZ-091/MZ-100/MZ-130, isolated PG real HTTP, Root backend and Web, separate pinned App Dev full check. No hosted candidate run.
+- Shared-hunk review: only the three stated test files and this new CRL section.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; Sentinel_072cdac1a7b081919112d8016346fd09 approves independent review and local commit if it passes. No remote action.
+- Independent review: `GO` for local commit only, 6b10a7ea-da9c-83ec-8590-6796d3b7a0b1; pinned staged patch verified, 17 non-ledger hunks matched, MZ-091 and MZ-100 pure checks rerun, no P0/P1/P2 findings. No new approval to push.
+- Action conclusion: `GO`; blockers: none for the exact local commit. Hosted CI, device and production validation are not performed.
+
+#### RA-20261202-007
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-009`
+- Selected CRL identities: `root/CRL-20261202-009`
+- Intended action: `push`
+- Branch: `codex/mz091-notice-regression-dec02`
+- Base: `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812`; fetched at `2026-12-02T23:08:01Z`.
+- Candidate patch SHA-256: `4deb600f0813eba25ccbba96d686ac7824247d92c88fb6ff420de0a7cfe152e4`; excludes ledger.
+- Commit SHA: `4b31317760754f76f14cd56e4df657917b079caa`; content commit; audit head only appends this receipt.
+- Dependencies: none
+- Required validation: `PASS`; MZ-091/100/130 checks, isolated HTTP and PostgreSQL integration, backend and Web full stages, and pinned App Dev full run separately. Not a single combined or hosted CI pass.
+- Shared-hunk review: `PASS`; 17 independently reviewed non-ledger hunks in three test files; existing CRL identities retained.
+- Generated-file review: `PASS`; no build outputs, credentials or dependency changes in range.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Sentinel_21565c0940e88191b50f357ac0c36485 permits this exact Root content plus only this ledger receipt, pushing to the stated temporary branch and opening its Dev PR. No merge, #471 changes, deployment, database operation, production or OTA.
+- Independent review: `GO`; read-only push review 6b10a7ea-da9c-83ec-8590-6796d3b7a0b1, conditional on matching final range and fresh remote preflight.
+- Action conclusion: `GO`; blockers: none after full exact-range and remote preflight; regular push and opening Dev PR only.
+
+## CRL-20261202-008 — Fix App test branch selection for Root main-to-Dev sync
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-124
+- **Request:** Open a Root CI-only PR against Dev to fix the App test version selected in #468. Do not merge, deploy, or ship OTA.
+- **Outcome:** Same-repository Root main-to-Dev synchronization uses App Dev for existing regression checks. No required check is removed.
+
+### Implementation
+
+- Pass the same-repository PR base ref to both PR resolver steps. Use the App Dev branch for the exact Root main-to-Dev pair. Feature branches, fork behavior, lookup errors and non-PR behavior retain current selection.
+- Add regression coverage for the affected branch pair, both callers, and unchanged selection paths.
+
+### Files / Areas
+
+- `.github/workflows/quality.yml` — pass the sync target into both PR resolver steps.
+- `scripts/ci/resolve_mobile_ci_ref.sh` — use App Dev for the exact sync pair.
+- `scripts/tests/test_root_quality_workflow_contract.py` — contract and selection regressions.
+- `docs/change-release-ledger.md` — release evidence.
+
+### Impact / Dependencies
+
+- CI only; requires existing App Dev. No production or Dev runtime, permissions, API, database, external sync, mobile code, required check policy or OTA changes. Revert this isolated release to undo it. Does not establish production app compatibility.
+
+### Validation
+
+- Bash syntax and whitespace checks passed; 16 workflow tests passed. Controlled same-name lookup selects App main before and App Dev after.
+- Registry audit against the tracked snapshot of GitHub App Dev `26629a168becd76959bfa12603d29e3cc078ca5f`: passed (48 features, 370 mappings).
+- No hosted PR replay, full regression, independent review, device test, or production validation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `.github/workflows/quality.yml` — SHA-256: `2316cc4a947a1565052c0004e9cef0b5da666c00de97f3864e9dc5fbfef2ce39`
+- `.github/workflows/quality.yml` — SHA-256: `2fa3053e9bf1fa91c021c36e6fb0e24415d2c9abb91c95df0e98df356340a6d0`
+- `.github/workflows/quality.yml` — SHA-256: `cf5a646944db96bcc2f25c7dda5eb563fcd15776e312f0c7d7059118b44d515e`
+- `.github/workflows/quality.yml` — SHA-256: `f4e51b95024a4afdbc44941dc11014c360aae772d41d7b63825bbd10981c092b`
+- `scripts/ci/resolve_mobile_ci_ref.sh` — SHA-256: `9443929cef9c05dba4bbb552acb63cb4c5400cd16586c278440746072d7bb286`
+- `scripts/ci/resolve_mobile_ci_ref.sh` — SHA-256: `b8d7269cc2cf7fd969c2633cb3a4a3e8942a34596c32b729155b5b484004db59`
+- `scripts/tests/test_root_quality_workflow_contract.py` — SHA-256: `98f7fc1ae49bc08eafa555f0ae7a2aa252818c4f2df6436c1e755accfaf3281e`
+
+### Release Attempts
+
+#### RA-20261202-004
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-008`
+- Selected CRL identities: `root/CRL-20261202-008`
+- Intended action: `commit`
+- Branch: `codex/mz124-root-sync-ci-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T22:14:10Z`.
+- Candidate patch SHA-256: `9c9b3ca630ac1ca1843a292b840b073bf4c68822f37e4ca5833b2a3564fc2536`; excludes ledger.
+- Commit SHA: not committed.
+- Dependencies: App Dev checkout; test snapshot above.
+- Technical state: `verified` for targeted local checks only.
+- User authorization: `selected-for-commit`; owner requested the CI-only PR. Exact push SHA not yet approved.
+- Independent review: `GO` for commit only (2026-12-02, Codex review 6b10994e-cc04-83ec-bded-ba13d1e0b01f). Exact non-ledger fingerprint matched; no P0/P1/P2 findings. Hosted replay and full regression were not run.
+- Action conclusion: `GO` for commit only; no remote action authorized.
+
+#### RA-20261202-005
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261202-008`
+- Selected CRL identities: `root/CRL-20261202-008`
+- Intended action: `push`
+- Branch: `codex/mz124-root-sync-ci-dec02`
+- Base: `origin/Dev@629935434919586f2453223bee5a2a68d0d20b79`; fetched at `2026-12-02T22:14:10Z`.
+- Candidate patch SHA-256: `9c9b3ca630ac1ca1843a292b840b073bf4c68822f37e4ca5833b2a3564fc2536`.
+- Commit SHA: `9f749d1b5dea59aa794383f5cdb160910f9953a2`; content commit; the audit head adds only this authorization record.
+- Dependencies: none
+- Required validation: `PASS`; 16 workflow tests, Bash syntax, old/new resolver replay, feature-registry audit with App Dev snapshot 26629a168becd76959bfa12603d29e3cc078ca5f, and ledger pre-commit gate. Hosted PR checks and #468 replay have not run on this candidate.
+- Shared-hunk review: `PASS`; 7 non-ledger hunks match the independently reviewed scope; other CRL identities unchanged.
+- Generated-file review: `PASS`; no generated assets, cache, dependency changes or secrets.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Sentinel_9224777797bc81919e5676486d73b056 confirms the exact Root content commit plus one ledger-only record, the stated temporary branch and opening a Dev PR. No merge, #468 action, planned deployment, OTA or production changes.
+- Independent review: `GO`; independent read-only review 6b10994e-cc04-83ec-bded-ba13d1e0b01f approved the exact content plus only this ledger record, conditional on full range audit and remote preflight passing.
+- Action conclusion: `GO`; blockers: none after exact range audit and remote preflight; ordinary push and opening Dev PR only.
+
+## CRL-20261201-014 — 按提交层核对重叠的发布范围
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Board:** MZ-135
+- **Request:** Local-only improvement of the release auditor and its tests for overlapping work in PR #466; do not push, merge or deploy.
+- **Outcome:** An explicit Release Attempt can preserve separate prior hunk receipts and verify their ordered composition without changing application or regression behavior.
+
+### Implementation
+
+- The standard exact final-range scope check remains the default. An optional `Hunk layers` JSON array in the exact Release Attempt can partition selected CRLs into ordered, linear layers, each containing exactly one content commit and optional ledger receipts.
+- Every layer must use full object IDs and match its own scoped paths, patch SHA-256 and textual hunk fingerprints. Every ancestor commit in the selected range is scanned for sensitive information and generated paths hidden from final review. Only the main ledger can change in a receipt-only commit; one designated ledger-only tail may follow the exact candidate.
+- Final-range coverage, whole-patch fingerprint, candidate, authorization, independent review, generated files and sensitive information checks remain in place. Related: root/CRL-20261201-006 through root/CRL-20261201-013; originals unchanged.
+
+### Files / Areas
+
+- `scripts/audit_change_release_ledger.py` — explicit layered verification for committed-range reports.
+- `scripts/tests/test_audit_change_release_ledger.py` — isolated Git regression cases for coalesced scopes and rejected drift.
+- `docs/change-release-ledger.md` — record this exact tooling scope; no other entry edited.
+
+### Impact / Dependencies
+
+- Local release tooling only. No runtime, UI, API, database, workflow configuration, permission, dependency or App change. Does not authorize use of the revised auditor to push itself; obtain independent review before relying on it for the existing PR.
+
+### Validation
+
+- Read-only replay of the existing #466 Dev→published→local layers using their original 196 and 13 hunk declarations: PASS. No remote checks run for this candidate.
+- Standalone ledger regression includes overlapping scopes, wrong hashes, and hidden intermediate changes, including synthetic sensitive content and generated output subsequently removed. Full report fixtures confirm independent review and authorization still gate layered attempts.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `scripts/audit_change_release_ledger.py` — SHA-256: `82b6d35b29055bea4e7f74e859c03fc8e9eeb8e06bee87e588301751c2c4a8a6`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `8a91e840fc876ba45f4392ff2bdc034a7d1d82e101f89d3e544ccd3c2da83a9d`
+- `scripts/tests/test_audit_change_release_ledger.py` — SHA-256: `7394a2fab848e871e8dcaa211b773ba2e4c9f1bbe917cd8f6ba2b8c63dbf8ff8`
+
+### Release Attempts
+
+#### RA-20261201-212
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-014`
+- Selected CRL identities: `root/CRL-20261201-014`
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T10:48:22Z`.
+- Local continuation parent: `d83a2f9cc2dbbf899694921c62d743c50bb67ef6`.
+- Candidate patch SHA-256: `5534addb2cbad688fad665f441980cbdb1e84eea89349d2897ebb31822b7e7cb`, parent-to-candidate excluding the ledger; not the full PR range.
+- Commit SHA: not committed (pre-commit receipt; the resulting SHA is verified separately).
+- Dependencies: none
+- Required validation: `PASS`; 64 isolated ledger tests, read-only verification of the two existing PR layers, and original pre-commit gate.
+- Shared-hunk review: `PASS`; three non-ledger hunks in two authorized files, original CRLs unchanged.
+- Generated-file review: `PASS`; no generated files.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; owner explicitly approved the local-only tooling, test, and ledger commit on 2026-12-01. No push approval for this scope.
+- Independent review: `GO` for local commit only; rereview on this exact non-ledger patch fingerprint closed the earlier P1 with no new findings.
+- Action conclusion: `GO`; blockers: none for local commit. No push, PR, merge, deploy or production validation authorized.
+
+#### RA-20261201-213
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-006`, `CRL-20261201-007`, `CRL-20261201-008`, `CRL-20261201-009`, `CRL-20261201-010`, `CRL-20261201-011`, `CRL-20261201-012`, `CRL-20261201-013`, `CRL-20261201-014`
+- Selected CRL identities: `root/CRL-20261201-006`, `root/CRL-20261201-007`, `root/CRL-20261201-008`, `root/CRL-20261201-009`, `root/CRL-20261201-010`, `root/CRL-20261201-011`, `root/CRL-20261201-012`, `root/CRL-20261201-013`, `root/CRL-20261201-014`
+- Intended action: `commit` (ledger-only receipt for the complete #466 candidate; not push).
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T11:24:47Z`.
+- Candidate patch SHA-256: `15941c8aca711f98d15059e0666c8ca5e446cf04dabafd6543baa77be835f782`.
+- Commit SHA: `9e25a464b55b5fd4132e11c54aac71b964c0a04b`; exact content. The final audit head adds only this receipt.
+- Dependencies: `mobile/CRL-20261201-004@5dffffca2ff3ef1655fac923c55f2a40871aa4ba`
+- Required validation: `PASS`; independently rechecked backend TypeScript, scoped API and media tests, 63 handover cases, 395 web tests, and 64 auditor tests. Earlier App CI is unchanged. GitHub checks for a future new PR head and device verification remain pending.
+- Shared-hunk review: `PASS`; exact, independently reconciled ranges of 196, 13 and 3 hunks. No changes to older scope records.
+- Generated-file review: `PASS`; no generated outputs or sensitive files in reviewed ranges.
+- Technical state: `committed` (candidate content).
+- User authorization: `selected-for-commit`; the owner approved only this ledger-only local receipt. The resulting audit head needs separate explicit push approval.
+- Independent review: `GO` for the exact content and preparation of the local receipt; independent Git and paired-content review found no P0/P1/P2 issue. It is not push authorization.
+- Action conclusion: `GO`; blockers: none for the local receipt commit. Final head audit and exact push approval are separate.
+- Hunk layers: [{"end":"5b432ea403dcd414e4d4969e85a7c01ac429b5c7","crls":["root/CRL-20261201-006","root/CRL-20261201-007","root/CRL-20261201-008","root/CRL-20261201-009","root/CRL-20261201-010","root/CRL-20261201-011","root/CRL-20261201-012"],"patch_sha256":"72a14920112cbf787691d3c37f2df05b6fa0b1d16364dd8d15adf6aedf86e3c4"},{"end":"d83a2f9cc2dbbf899694921c62d743c50bb67ef6","crls":["root/CRL-20261201-013"],"patch_sha256":"4ff8a147236950e1122804a479fc78ae1c5e65958cd3d61f13dd35a193c2ba75"},{"end":"9e25a464b55b5fd4132e11c54aac71b964c0a04b","crls":["root/CRL-20261201-014"],"patch_sha256":"5534addb2cbad688fad665f441980cbdb1e84eea89349d2897ebb31822b7e7cb"}]
+
+#### RA-20261201-214
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-014`
+- Selected CRL identities: `root/CRL-20261201-014`
+- Intended action: `commit` (host section for the ledger-only append; the whole PR uses RA-20261201-213).
+- Branch: `codex/mz-selected-dec01`
+- Base: `d83a2f9cc2dbbf899694921c62d743c50bb67ef6`; already reviewed local content parent; see RA-20261201-213 for fetched Dev.
+- Candidate patch SHA-256: `5534addb2cbad688fad665f441980cbdb1e84eea89349d2897ebb31822b7e7cb`.
+- Commit SHA: `9e25a464b55b5fd4132e11c54aac71b964c0a04b`; existing locally reviewed tooling content.
+- Dependencies: none for the host-section append; complete paired dependency is in RA-20261201-213.
+- Required validation: `PASS`; tooling tests and the exact scope are recorded above.
+- Shared-hunk review: `PASS`; only append receipt lines within the host CRL Release Attempts.
+- Generated-file review: `PASS`; no generated files.
+- Technical state: `committed` (unchanged content).
+- User authorization: `selected-for-commit`; ledger-only local append explicitly authorized.
+- Independent review: `GO`; exact tooling content separately reviewed, whole content independently reviewed for receipt preparation.
+- Action conclusion: `GO`; blockers: none for the append only. Do not use this as the whole PR range audit or push permission.
+
+### Risks / Release Notes
+
+- Do not treat a layered match as a push decision. Fail closed on mismatches; use the original approved audit policy until independent review clears the tooling candidate.
+
+## CRL-20261201-013 — #466 后端回归测试校正
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-01 05:26 UTC
+- **Board:** MZ-135；关联 MZ-122/123、MZ-127
+- **Request:** 修正 #466 的后端回归阻挡；只本地提交六个测试或测试配置文件及本台账。
+- **Outcome:** CI 按当前实现检查原有的错误处理、权限和事务规则，测试失败时正常退出。
+
+### Implementation
+
+- 将静态检查定位到共享任务读路径、维修投影事务和专用日用品照片授权分支，保留原保护断言。
+- 增加真实 HTTP 路由的隔离用例：迁移标记缺失时列表和单条详情均返回 503 且不运行任务数据查询。
+- 将相关测试改为单次执行并把任务详情用例接入原检查命令。
+
+### Files / Areas
+
+- `backend/package.json` — test assertions or test runner only.
+- `backend/scripts/tests/test_cleaning_media_image.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — test assertions or test runner only.
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — test assertions or test runner only.
+- `docs/change-release-ledger.md` — document the exact test-only follow-up.
+
+### Impact / Dependencies
+
+- No runtime, API, data, database migration, dependency installation, App or deployment change.
+- Based on the previously pushed root PR #466 head `5b432ea403dcd414e4d4969e85a7c01ac429b5c7`, related to root/CRL-20261201-007, root/CRL-20261201-008 and root/CRL-20261201-009.
+
+### Validation
+
+- Targeted schema, exact route, daily task visibility and media contracts passed; 63 handover fixture cases passed.
+- Fast regression commands verified in segments, including backend build, web 67 suites / 395 tests and the paired App typecheck. Remote Property Bills browser job has not run on this correction.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/package.json` — SHA-256: `28752cd2ec2828855c9aa339b60e4f42c85d4ab9da02b909dd4c534a68f8eac6`
+- `backend/package.json` — SHA-256: `53bea15e38eb4ef38ebb973161f4e7a3e7ac72ccbf086158b7a71920b926d2ff`
+- `backend/package.json` — SHA-256: `df8473ef3a7fd4192e6d6d434a326796fa7f0859520f7bc082a779f542c93cf8`
+- `backend/scripts/tests/test_cleaning_media_image.ts` — SHA-256: `93f20c6e446db399a1455aa357beafa92a4b7197fe1309cb8f82c7cc597dbd2f`
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — SHA-256: `ba7c243418caf08fda1ed25e03cce1135152cbc98aea829a869a2e5d63e699b8`
+- `backend/scripts/tests/test_daily_task_execution_visibility.ts` — SHA-256: `c090f535c8a8fa3021c7978201f56a9502d70e62c354611c4c9fd05924f62228`
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` — SHA-256: `c596555898a3b7e9de6fbf1387a7225ac57b6e2aa4aab98bedd4e1a0dfbdffb8`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `58c547bba2cc73d053b02186adf259591a4f68e9904727b0650c5beb43c2497c`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `6ca5dbb47e1c3350f83708b47c61592453bfb31a6e3405eb3ae560aaa323de40`
+- `backend/scripts/tests/test_maintenance_workflow_schema_contract.ts` — SHA-256: `cffb877952f5ff9f0b7e01fb834b903643801576eab1a3ebef2bb9f8c552dc5e`
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `129be2df85d4e045327531a1c5962ab0d9714a1ff98470150eff4147437014ec`
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `2b6d6d4df4d51c4049dd929cf8863f4ecbae38b2d99376a6ca3e32e9b9915f9f`
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `64a3a79533e9f25ca86f14fa53dd46bc2198cb3be1fbdaed8d80fadffe787440`
+
+### Release Attempts
+
+#### RA-20261201-211
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-013`
+- Selected CRL identities: `root/CRL-20261201-013`
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T05:26:00Z`.
+- Local continuation parent: `5b432ea403dcd414e4d4969e85a7c01ac429b5c7`.
+- Candidate patch SHA-256: `4ff8a147236950e1122804a479fc78ae1c5e65958cd3d61f13dd35a193c2ba75`; incremental parent-to-candidate patch excluding the ledger, not the entire previously pushed Dev-to-PR range.
+- Commit SHA: not committed.
+- Dependencies: existing PR #466 parent and paired App #84; no App change.
+- Required validation: `PASS` for isolated local commit scope; remote checks remain pending for any new head.
+- Shared-hunk review: `PASS`; only the six verified test and runner paths plus this record.
+- Generated-file review: `PASS`; generated outputs were excluded.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; user approved the six test/configuration files plus this ledger entry, local commit only.
+- Independent review: `GO` for local commit only; independent staged fingerprint matched, six test paths and ledger verified, real-route fixtures passed, no P0/P1. Existing guest-luggage watcher behavior is nonblocking and unchanged.
+- Action conclusion: `GO` for local commit only; the remote browser gate and separate permission to push remain outstanding.
+
+### Risks / Release Notes
+
+- No secrets, customer fixtures, production writes or credentials. Rollback is reverting this test-only change. No push, merge, deployment or OTA is authorized here.
+
+
+## CRL-20261201-006 — MZ-130 同日换客通知准确对应订单
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-130
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 通知保留事件对应的实际任务和变更，不再跨订单借字段；与精确详情入口并存。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: CRL-20261129-001.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — scoped change.
+- `backend/scripts/tests/test_mz130_manager_field_notices.ts` — scoped change.
+- `backend/src/lib/managerFieldNotices.ts` — scoped change.
+- `backend/src/modules/mzapp.ts` — scoped change; shared with MZ-135, MZ-127, MZ-122-123.
+- `backend/src/services/notificationEvents.ts` — scoped change.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_mz091_password_chain_pg_integration.ts` — SHA-256: `d577d8b810ab524b3ac88e5df026631774a43a57a0149c46c269840d47ebf6b9`
+- `backend/scripts/tests/test_mz130_manager_field_notices.ts` — SHA-256: `d15f27eff0b218042db6e0fc29ff440a0c613c3573cd3c95b140bcd6296b5f34`
+- `backend/src/lib/managerFieldNotices.ts` — SHA-256: `3e52e7aeaa3a7d804bdc48d2d9e4ae8f161e6baaf357fb742ff7168159bf81fb`
+- `backend/src/modules/mzapp.ts` — SHA-256: `0b01a222a61e881a9f8f995127a8b835b9f4f72054500cb816004f20749fda8d`
+- `backend/src/modules/mzapp.ts` — SHA-256: `0d36f2386b302d377e2639f9fdbcf45f3af6360c1fc575718f73a108b9a4d485`
+- `backend/src/modules/mzapp.ts` — SHA-256: `0ec044b204f6f5a92c0da62dcf34a9c7520ce265dc9441f0d4b8864129eda1e8`
+- `backend/src/modules/mzapp.ts` — SHA-256: `0febb4d9e3f2cbb64fe871b027aed5269ee00b8dda284b3b34a08db7591bf8ef`
+- `backend/src/modules/mzapp.ts` — SHA-256: `1f0684f531f9c04386fe4cb36ea711daf57a82248c534cbc948b6082fdcf3aba`
+- `backend/src/modules/mzapp.ts` — SHA-256: `227266f4bb6252f1f69a8b1986c6c87aa4f644d4dabe4dffa501835e1558ff1e`
+- `backend/src/modules/mzapp.ts` — SHA-256: `26421dc72678e7207d7b61dd802fa39368047c164e5fc4d82a09e42925d65e1b`
+- `backend/src/modules/mzapp.ts` — SHA-256: `33d730ab9b4a996872df150ca3bb82b103633945546b3eaba7b77ac5a4b350f5`
+- `backend/src/modules/mzapp.ts` — SHA-256: `370b1bc2df1cfbaf8416f6e3ab596854d38d2b70515c12e57a42263d3dee8b39`
+- `backend/src/modules/mzapp.ts` — SHA-256: `3d93f31dd8fda1b6847aa6e67767007a6614032f3a6c2eee07c50bf428e308e1`
+- `backend/src/modules/mzapp.ts` — SHA-256: `3dbe25d457dbf1f30d24998220deae132353a15a159a965208f82f1e4f088706`
+- `backend/src/modules/mzapp.ts` — SHA-256: `46a55d47e8777fe686d90837f1f0d798d56233d30f767d28f4e7b1533e7b833e`
+- `backend/src/modules/mzapp.ts` — SHA-256: `470afc31097dd8f39719bf7f3134a3e77a45095d9a74a64c955a626bbb1a786b`
+- `backend/src/modules/mzapp.ts` — SHA-256: `4a943ca4809c33bb3059b98ad7fb3d0ebdb974d601566b53b9f2f53a43059b86`
+- `backend/src/modules/mzapp.ts` — SHA-256: `4dc8192e7c90280bc8e807b11518ca1a8791c37f7d3d4eba494c6b11b6268b2f`
+- `backend/src/modules/mzapp.ts` — SHA-256: `4e4fc201e2489be406d98062ccae143d7eccc3b40be77a8874fba498b0bd0d44`
+- `backend/src/modules/mzapp.ts` — SHA-256: `5376e8ec9ac17a9740653f853014d5e3099fcef4d784bdf4e9ccd623b7f57c8d`
+- `backend/src/modules/mzapp.ts` — SHA-256: `612ca6a9976bdc214051e08d94c4bc71ace9a094c59790d52195cce0e46402f1`
+- `backend/src/modules/mzapp.ts` — SHA-256: `6fd91bfbd2fb54773586cc8741661a2d19c6f8b478ea6b4acd612d57347ea266`
+- `backend/src/modules/mzapp.ts` — SHA-256: `7d5d9598aa4ff5d0b9bc7caac5a1c498258042391d8a9733f3a0c65739f4b62f`
+- `backend/src/modules/mzapp.ts` — SHA-256: `85fb0e12cf4f4875b4f49c64144c4af82deef5044d225a43c7720bf37d3884af`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9294d5e8273e85bdc6d35f5013c24556fc465f954f2468da92f1747066f3b599`
+- `backend/src/modules/mzapp.ts` — SHA-256: `92b15c30268b608de72e0a1ec14358c028f96f94669ff92333d499de4482603c`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9665c790abedb726c906cdc13f7a10f6c3792d141a0b96bb12e10519bda3ee1d`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9678dcc15a9ec4b8174117492527b290ff7d969cdca4509138ca405346d53be8`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9823e8b84ecc96ee886119459c0e1d3501b7ea734d1a36dcc8683f9245221818`
+- `backend/src/modules/mzapp.ts` — SHA-256: `9d923d158f7ad3f53665142e63d8c2d4b3b7c28a258bc854ba58e66eee7603e9`
+- `backend/src/modules/mzapp.ts` — SHA-256: `a7d6fdea30811b58e8db27722fdda5e4d8b0a78d134bc433a540fa2e6e405d65`
+- `backend/src/modules/mzapp.ts` — SHA-256: `b5b98a4ed680dd81ca9f3cb68e097f7c7556ca8dd5eb49947dc0741cbda4c9e3`
+- `backend/src/modules/mzapp.ts` — SHA-256: `b6b0749768aea3df1bdc60db2ba3080bd8433d53febca4550dfc1a659fbb2369`
+- `backend/src/modules/mzapp.ts` — SHA-256: `c06f61c9f009a592a8e9e69e3719b0b9eb91630146da1b5e953f77214fe93538`
+- `backend/src/modules/mzapp.ts` — SHA-256: `c70193735c80b301c1f85feefcea5ed3e60b481bb1c78495226e7474bb9468d7`
+- `backend/src/modules/mzapp.ts` — SHA-256: `c92aa913892b543ec732d8c6218ec2219417f738ff0c84c18141f5bab47097f2`
+- `backend/src/modules/mzapp.ts` — SHA-256: `d017e499cb8154b4d4229ba4ac1ea26691e180b5e2146d8ae753c6f6503b15e7`
+- `backend/src/modules/mzapp.ts` — SHA-256: `d0ba477c8cade43fe7bf2ae4b08d5f3405a9eb07b9aaccde2cb4281255387b3d`
+- `backend/src/modules/mzapp.ts` — SHA-256: `d3401b6371c7d2d0ef7a60e55b076891a142650a1384911c4bb75430a5928b9b`
+- `backend/src/modules/mzapp.ts` — SHA-256: `e5a2a078f6b2ab404517feebd0160bf4956099cec4b64b28d33eb40e80a1f5fb`
+- `backend/src/modules/mzapp.ts` — SHA-256: `e6d1f1020263b55e684775dcb97efd3fd0e864693abbcee34bffdc66e3bf62b2`
+- `backend/src/modules/mzapp.ts` — SHA-256: `fa3c3fd91d892e43990cba5c552877eea170ffe8ca0f7917b2131740fba87558`
+- `backend/src/services/notificationEvents.ts` — SHA-256: `0f06eec114ea559d4b7112c4ba0554e5dd9614fb058bd7a78b222a4798259d0e`
+
+### Release Attempts
+
+#### RA-20261201-210
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261201-006`, `CRL-20261201-007`, `CRL-20261201-008`, `CRL-20261201-009`, `CRL-20261201-010`, `CRL-20261201-011`, `CRL-20261201-012`
+- Selected CRL identities: `root/CRL-20261201-006`, `root/CRL-20261201-007`, `root/CRL-20261201-008`, `root/CRL-20261201-009`, `root/CRL-20261201-010`, `root/CRL-20261201-011`, `root/CRL-20261201-012`
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dec01`
+- Base: `origin/Dev@32ec5f463789aa49dea78ba02b32336800a5c086`; fetched at `2026-12-01T01:33:01Z`
+- Candidate patch SHA-256: `72a14920112cbf787691d3c37f2df05b6fa0b1d16364dd8d15adf6aedf86e3c4`
+- Commit SHA: `acea2e93f970d72d573b17cef6c18cb644332c5e`; reviewed content commit.
+- Dependencies: `mobile/CRL-20261201-004@5dffffca2ff3ef1655fac923c55f2a40871aa4ba`
+- Required validation: `PASS`; approved isolated database replay and backend scoped routes, backend TypeScript, web whole unit test 395 and Next build, mobile full check:ci 101 suites/1159 tests, schema-only Dev and production evidence; no hardware or production rollout claimed.
+- Shared-hunk review: `PASS`; shared path mapping documented; integrated session guards protect the exact 127/133/135 and worker routes. All staged non-ledger hunks recorded. Scoped 137 extraction excludes unrelated list ordering/pagination and 134 previous branch changes.
+- Generated-file review: `PASS`; no secrets, generated artifacts, migration files, native config/dependency changes or unrelated code.
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; user explicitly requested joint commit and push for exactly MZ-121,129,130,135,127,122,123,133,134,137 after correcting MZ-127; push must be separately approved against exact repo/branch and SHA.
+- Independent review: `GO` for exact local commit only; late session guard delta verified; App build compatibility and Huawei physical acceptance remain staged for their own checks.
+- Action conclusion: `GO`; blockers: none for commit. No PR, push, deployment or OTA performed.
+
+
+## CRL-20261201-007 — MZ-135 移动端按单查任务及返回列表
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-135
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 精确读取可见单条，保留列表状态；旧接口兼容仍保留 122/123 的指定日期查询。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: CRL-20261130-005.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — scoped change.
+- `backend/src/auth.ts` — scoped change; shared with MZ-133.
+- `backend/src/modules/mzapp.ts` — scoped change; shared with MZ-130, MZ-127, MZ-122-123.
+- `docs/feature-regression-registry.md` — scoped change; shared with MZ-133.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_work_task_exact_detail.ts` — SHA-256: `14d23e9171ad9a809dc2d45e7a5955af5aed6683b7b80b4627890ae0e086e33d`
+- `backend/src/auth.ts` — SHA-256: `ef53b57f91e61574a7cc59b60da6d57214db62769915f1c6fccbb3fd1d4c8781`
+- `docs/feature-regression-registry.md` — SHA-256: `254fca65ee59939eebdc3999bf65ad74bb3d08b72b8b202648759a5eb8ae9dda`
+- `docs/feature-regression-registry.md` — SHA-256: `9c33da0583e1c98e0ec24552780533539b63dd3b61c0cb8e3f3de1dcbb3e54db`
+- `docs/feature-regression-registry.md` — SHA-256: `bcdba502db60ae7b996066559df29a0727cb9d64f3f372b6f54649e6c1765baf`
+
+## CRL-20261201-008 — MZ-127 现场登记与深清权限预检
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-127
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 现场人员在明确范围处理本人完工、维修和日用品；深清提交前预检、断线重试保留原记录及审核状态。未核实会话拒绝。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: CRL-20261124-001 / CRL-20261124-002.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_deep_cleaning_workflow.ts` — scoped change.
+- `backend/scripts/tests/test_field_replenishments.ts` — scoped change.
+- `backend/scripts/tests/test_maintenance_self_report.ts` — scoped change.
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — scoped change; shared with MZ-122-123.
+- `backend/src/lib/fieldWorkSelfReport.ts` — scoped change.
+- `backend/src/modules/cleaning_app.ts` — scoped change; shared with MZ-122-123.
+- `backend/src/modules/deep_cleaning_workflow.ts` — scoped change; shared with MZ-122-123.
+- `backend/src/modules/fieldReplenishments.ts` — scoped change.
+- `backend/src/modules/maintenance.ts` — scoped change; shared with MZ-122-123.
+- `backend/src/modules/maintenanceSelfReport.ts` — scoped change.
+- `backend/src/modules/mzapp.ts` — scoped change; shared with MZ-130, MZ-135, MZ-122-123.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_deep_cleaning_workflow.ts` — SHA-256: `41aa5964d067c65693637317176c29a600d58dde7f9d957f27cbdb0dcf42f851`
+- `backend/scripts/tests/test_deep_cleaning_workflow.ts` — SHA-256: `9b16d31ed3439a264c1aa86c4965679deed26d50347ea052d22dab99bbd31c76`
+- `backend/scripts/tests/test_deep_cleaning_workflow.ts` — SHA-256: `ca537e9f667b109e41a60db3daea14ec27c269297722515dde0e81c986f9c7cb`
+- `backend/scripts/tests/test_deep_cleaning_workflow.ts` — SHA-256: `d8daeb12fde9c672bd069c6bfda32f81cfc624ff95d308b8b7b860c526ace3a9`
+- `backend/scripts/tests/test_deep_cleaning_workflow.ts` — SHA-256: `e16cb0bdfccf5e95644efed286493772c725904ef9bd6c783f17f6b62065b890`
+- `backend/scripts/tests/test_field_replenishments.ts` — SHA-256: `9abc962f308c997078f131a7980d669dc0795c5343883c46e9b3fbfae2f1b24d`
+- `backend/scripts/tests/test_maintenance_self_report.ts` — SHA-256: `cf1bc4ae1d6bf59f77ffa40a0e2ba1d9f6c821f2831e5a23149ae54bfede301c`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `5bc38ee2765b0e30a62721e6705317cf6312d8177e58400f3a499fe5f7ae749e`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `5c978296023c73e2407569b6e91d44419eafc2889a59a7b9f05660fe04ab2a02`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `7c7e51db81d5734d658e49b5bd154abf98a8516c8e8af24e99320fbe86c0bbbe`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `9622407fe964d03b4087d40375645e9d2d53d372cd55520827b11add79e4b13c`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `c2c9c320554bdeb8e031a7adb360fa9be2fe2851e0f408bb4d28aa4b5986c061`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `ca3e3b050e0b5373879eb160b45e9256488f7b2cd7206f5fe37ec8e9240a64c4`
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — SHA-256: `fa5d4c3986ced0f66af729825ca35ea361a01d6432cb8ee3d45f0ab56e23b535`
+- `backend/src/lib/fieldWorkSelfReport.ts` — SHA-256: `44123fe817bff105293c7f27277edd9b10de980ccc772a8d8a28312321e87996`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `17ed6b82b38b3a39960d1aa4d86509191da212e4a3636fce413f0f54f99a15e0`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `6f9fa88d384cbfa4240a144106a038d1e76a490721950b0575cd03f0489af652`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `9073c33234200acef95fe955bb581f16e1ce325f0967eeaac42a742ca4d76187`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `9c82f3a323b957d23cf58ac61fa2294bcd5fe700059b1fe33daa51de1e5d1a5b`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `a583e6451938a96231abc6c6074a0b17aacf33a65a998dfec5fa6dcfbd98cdd0`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `d07e861b557fce354505abbbcb85e97b79396e9b157705f9d17721b0166e9f26`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `d6fe394bebd0b27c7263634ffa0fa48c40992b7f4fec78436a5771981cd639ee`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `de6d11e2faaf6e9d7067da456ea57a2008d51a8c91987f7cab6b3439c82dc8e3`
+- `backend/src/modules/cleaning_app.ts` — SHA-256: `fc0c0addcb823968c24c95c51ae74c66e20bc99af168df71d3c0fc82dd7fd23b`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `03be3706088fd1a93950e77f6e156327844cd9933d08997b9facf8c4495b9aa8`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `2352cb2fde3bd63f1136d1704f270b0fd7fecda582c6f8d9e6d1ba0fef5c9b18`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `31390c3b2d6573af54838a4868e6803193a38a586858014ac4ab5f657f605cd8`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `3441b0930944ebc5818562784fd7da73575969b553e5ff6112464bb00e7c32c9`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `34ecae3b1024af407bcf5282aaa8614aedc0ed55d10ea4c2df16cb7dd6871097`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `3550e8da4fbb59fcaa8f66da528d8aa752a8e4d90720c4b5a3519ec7cc911db9`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `35eb3770bb58b73069c4b5cad7e5f243a8d076ae917ed9cb04332ce7011b3471`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `4d1a245926c5eaae0b3efb5c06f4279872973c63d85d434fe9ddda68d6dc536c`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `55e2c9f598bc3945dea16c300f01e6e26f418576a11d104a57230b265cfa7d58`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `5edec6da360113022c8dfcc62c212068b9732e344248b51fc05c4512ba47c581`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `608e4ab45d3afdaf625b39066109e20be274932cafedee5bd8faa7c7b8c28c8b`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `74e1138cde44a0498654279cd7b394b8fd1d3a574078adc49be30045c362f5ce`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `85cc9b2366427849833cad963d4e7625ad3550c70b6c6b3929651978c41046dc`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `ab074c73d52bc7766db6cc12f0c9332c541ba57b357d606c4f974e49884d9b66`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `b2c3b08caf0d5daa7467f2af43183f99023909cd00f612fb02b88a683e8d153f`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `eea19f69845b5ff503db712a374cfc598a0af9f097ed5cec72aa01338eac7987`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `ef9fed7900fc9a0dd82c37a5c02fdadc755c9ed9a342d055b1dc691264a5459a`
+- `backend/src/modules/deep_cleaning_workflow.ts` — SHA-256: `f22aac002e281a376d3e417d5c08b01f65b8d39d6d0d2f2a82df0144f4059d79`
+- `backend/src/modules/fieldReplenishments.ts` — SHA-256: `c662fb593c28c39e53f8edc3d301d62d00bfc35ce3f6906b59c6ce2de50bb468`
+- `backend/src/modules/maintenance.ts` — SHA-256: `070ddd7bbe3deb58a56476c1d56e319298a5763c123ed5f6e9ba1f75c45c7929`
+- `backend/src/modules/maintenance.ts` — SHA-256: `31f8fd7b0858f2f970ecf73574dd782a31d95ae1f372e3499d0ddc6fc21656b5`
+- `backend/src/modules/maintenance.ts` — SHA-256: `c2a5818c2e63caa523e48d0455717dff8c98afebf98f1678c7b873a26bab3e2a`
+- `backend/src/modules/maintenance.ts` — SHA-256: `cf3c4d4d0f5b25fa8674dad2a1dfa15aee89f77b0f111ad490da2833f1403394`
+- `backend/src/modules/maintenance.ts` — SHA-256: `e39f4e43f15268748e8e5e23c75978518def9b85ab9eac6655f29b6ad3b39d70`
+- `backend/src/modules/maintenance.ts` — SHA-256: `f28f09c38dd22e49095cf0482c4c32da030e555baca2f77b46c86300783146e3`
+- `backend/src/modules/maintenanceSelfReport.ts` — SHA-256: `91c5884d05ca68b895e75cfefcf4c8f0e18febee67f1f5dbeae173e4bc32781e`
+
+## CRL-20261201-009 — MZ-122-123 维修详情、同址填报和更正
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-122-123
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 原单回顾、更正和补充；新增的内部维修／深清分别登记。已有外部维修详情保留，外部新增原型严格排除。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: CRL-20261201-003.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_camera_exif_shutter.ts` — scoped change.
+- `backend/scripts/tests/test_property_feedback_r2_media_routes.ts` — scoped change; shared with MZ-127.
+- `backend/scripts/tests/test_worker_deep_clean_intake_pg.ts` — scoped change.
+- `backend/scripts/tests/test_worker_intake_legacy_maintenance_route.ts` — scoped change.
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — scoped change.
+- `backend/scripts/tests/test_worker_repair_before_photos.ts` — scoped change.
+- `backend/scripts/tests/test_worker_task_correction.ts` — scoped change.
+- `backend/scripts/tests/test_worker_task_correction_pg.ts` — scoped change.
+- `backend/scripts/tests/test_worker_visit_context.ts` — scoped change.
+- `backend/src/lib/cameraExifShutter.ts` — scoped change.
+- `backend/src/lib/deepCleaningCompletionStore.ts` — scoped change.
+- `backend/src/lib/workerIssueSupplementIdentity.ts` — scoped change.
+- `backend/src/lib/workerPhotoEvidence.ts` — scoped change.
+- `backend/src/lib/workerTaskCorrection.ts` — scoped change.
+- `backend/src/modules/audits.ts` — scoped change.
+- `backend/src/modules/cleaning_app.ts` — scoped change; shared with MZ-127.
+- `backend/src/modules/deep_cleaning_workflow.ts` — scoped change; shared with MZ-127.
+- `backend/src/modules/maintenance.ts` — scoped change; shared with MZ-127.
+- `backend/src/modules/mzapp.ts` — scoped change; shared with MZ-130, MZ-135, MZ-127.
+- `backend/src/modules/workerDeepCleanIntake.ts` — scoped change.
+- `backend/src/modules/workerIssueSupplements.ts` — scoped change.
+- `backend/src/modules/workerRepairBeforePhotos.ts` — scoped change.
+- `backend/src/modules/workerTaskCorrection.ts` — scoped change.
+- `backend/src/modules/workerVisitContext.ts` — scoped change.
+- `backend/src/r2.ts` — scoped change.
+- `frontend/src/app/deep-cleaning/records/page.tsx` — scoped change.
+- `frontend/src/app/maintenance/records/page.tsx` — scoped change; shared with MZ-137.
+- `frontend/src/components/RepairSupplementsSection.tsx` — scoped change.
+- `frontend/src/lib/repairSupplements.test.ts` — scoped change.
+- `frontend/src/lib/repairSupplements.ts` — scoped change.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_camera_exif_shutter.ts` — SHA-256: `16d270b5f3fd2ec3c53c190b70125221218bb940ac2ba77f3b2763219d1a7738`
+- `backend/scripts/tests/test_worker_deep_clean_intake_pg.ts` — SHA-256: `72670ea130ecabc3d84f3a50e6d581dcec025966c8f1e5635cd1cf5a670cd33b`
+- `backend/scripts/tests/test_worker_intake_legacy_maintenance_route.ts` — SHA-256: `735bbe0146687c86ab34ea2aee3f61be93ee14d37ac93a59697a3ef30ef818e6`
+- `backend/scripts/tests/test_worker_issue_original_evidence.ts` — SHA-256: `f7f2ff40f5510bb1728778d4090469873c77d82d46ef7a800782445e9092c9e0`
+- `backend/scripts/tests/test_worker_repair_before_photos.ts` — SHA-256: `97a427019afc1a5bc483d63b0717e3ac22be1fe3356c42c786471c210b289bdd`
+- `backend/scripts/tests/test_worker_task_correction.ts` — SHA-256: `905e22ddb1b39e9efc0b83b2b7fe747e9a4991dfdd31ad5d3c92d2ddd81e5eb1`
+- `backend/scripts/tests/test_worker_task_correction_pg.ts` — SHA-256: `8ee4069e9533bd2db4dfcd42262c51a887e2a182f941aea2351d2c9cb3c1ed2c`
+- `backend/scripts/tests/test_worker_visit_context.ts` — SHA-256: `350acaeb23924d75c26fb9e31092d43a3a24f9dede231df841b5c88dcf7d3a12`
+- `backend/src/lib/cameraExifShutter.ts` — SHA-256: `ab6a08937f5ac953fdf90b51c5685c4c864a50d7ee7ebc6a205c17f1c06bc1a4`
+- `backend/src/lib/deepCleaningCompletionStore.ts` — SHA-256: `dcdbdbd37e1e9f1044497b2009e9e81805464a7543c26a6d0ac954ca7ec1a330`
+- `backend/src/lib/workerIssueSupplementIdentity.ts` — SHA-256: `87f8ba3be147e1eb130cf1fef9da43a9f3df6f3ad0a6adc76e805262bb85ce40`
+- `backend/src/lib/workerPhotoEvidence.ts` — SHA-256: `4a7878d6c93741ff94114fb9ef6c1d75e6bca2cca5f25e66d979d9995377674a`
+- `backend/src/lib/workerTaskCorrection.ts` — SHA-256: `6fa04639b186c286d9a34ca5915eb05242bed22eb5c04b3978d36d1d78e37c72`
+- `backend/src/modules/audits.ts` — SHA-256: `2f87ded038e91fae9e5f944a38a54cfea8e6853f67615bd37d67ba157ef489d8`
+- `backend/src/modules/audits.ts` — SHA-256: `dd6c64b8a67a899f2d9dfdd937302d969cf4816b2117d9b0baa1f9ef57d9fe80`
+- `backend/src/modules/audits.ts` — SHA-256: `df3f5934faa7e9b027abd61a077e42d70978c78a8ce8d17d38ea034e87c28f8c`
+- `backend/src/modules/audits.ts` — SHA-256: `f05eff455513b6d5a865ce24f2cd14a68dd55723a22d9a6ebbfbb66b26ce34e9`
+- `backend/src/modules/workerDeepCleanIntake.ts` — SHA-256: `5e352a7617acd2cebad49a77082b2bb59da4d769f27c27646a63930b1af12113`
+- `backend/src/modules/workerIssueSupplements.ts` — SHA-256: `4ca9762959033e1d3f2dcb2af613720de1739dc2d429e2d10ea66cb2eee10826`
+- `backend/src/modules/workerRepairBeforePhotos.ts` — SHA-256: `22184c316dbdaac46466c95d503f9afe138ab2ebd82c192a920a1bd4e852fc2c`
+- `backend/src/modules/workerTaskCorrection.ts` — SHA-256: `10854d453c604eb15f289efd2809741b9ff7f1d9351e4f39ef23c03f0f2ed17d`
+- `backend/src/modules/workerVisitContext.ts` — SHA-256: `fe96c0ac233de7a7fea60dd4e6893e627b8af059166547e16755565c452de2a7`
+- `backend/src/r2.ts` — SHA-256: `59321d1f8e8fbd8109aac95f621496ec4ea78eca42dc67276c98db0297d76a79`
+- `frontend/src/app/deep-cleaning/records/page.tsx` — SHA-256: `131ccc03a128280166b0222a0aa814289e3c0c16f5db75c95772e350eb12dc45`
+- `frontend/src/app/deep-cleaning/records/page.tsx` — SHA-256: `5efcf45beefccca261cd9b94ce0f257a5ec6e7461bb502b384033ff2e1c0c8f2`
+- `frontend/src/app/deep-cleaning/records/page.tsx` — SHA-256: `a1667a2ef5cd96605ec794fc7b696137e2c24d141f034388eba94e128aa3bff5`
+- `frontend/src/app/deep-cleaning/records/page.tsx` — SHA-256: `e8245c5c6619ff8c8e0dde62d041701f8cf7f1b162d431e213bdf8e14ac4ccb5`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `0e92e5b4501623dc6b2f8573b40818fbec5c684f6d27f1c3a507319a4feab384`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `1941547511bdb0a8050592b907b2c581e6f2711801fdc1ea6a7ac025b9a19013`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `38d4d707a6d90eaa987805088e82841bbcaa7c5a0ce75d2b45146daf30b5788f`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `6736f0820981fc5bad451d3b5344d4fd70bc01daa92eb0d8c749af088c9957e8`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `9c6a2714c08bae6a90cc8edb6bf5f8bd10df2d14efd874dc241e82e78010e74d`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `ba4bc8ec007388a33deef8d76426758625f5469e97d0770368f954240a78be51`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `c0150e80a7a4f54be7cb08bd93324946521a00c781e92b34dede24db28e46a0e`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `dc7b7f759eb794306e88b9e8ab8dd493653d01bfbf7378eb37c7ce2a36c198e8`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `edfc5f442d2e49155ba0d71969ff74b2ac7463c3a38b0fe54dd0cb4edaece409`
+- `frontend/src/components/RepairSupplementsSection.tsx` — SHA-256: `57c278f1ee51cca6bf8b8bcacdca83d0705e17d711946c57c776defd95390a23`
+- `frontend/src/lib/repairSupplements.test.ts` — SHA-256: `6de2d8485c1409a38d921d96c92728889ace0b4a6e8cdf91bfce1fe94b9861f2`
+- `frontend/src/lib/repairSupplements.ts` — SHA-256: `d7384eba545d14d8ee329370def2a67b3b030b0d5c184711c96c2bdb417249c0`
+
+## CRL-20261201-010 — MZ-133 任务安排日用品详情和提交时间
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-133
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 有效待办可读详情，按提交时间区分先后；未扩大列表或写权限。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: root/CRL-20261130-004.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_task_center_day_read_only.ts` — scoped change.
+- `backend/src/auth.ts` — scoped change; shared with MZ-135.
+- `backend/src/modules/crud.ts` — scoped change.
+- `backend/src/modules/task_center.ts` — scoped change.
+- `docs/feature-regression-registry.md` — scoped change; shared with MZ-135.
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — scoped change.
+- `frontend/src/app/task-center/page.tsx` — scoped change.
+- `frontend/src/app/task-center/propertyFollowupDetail.test.ts` — scoped change.
+- `frontend/src/app/task-center/propertyFollowupDetail.ts` — scoped change.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_task_center_day_read_only.ts` — SHA-256: `02f03ffa933d7632eb16e56ea18098ef2b0b6cd641fe39ab7a76625e70290b2d`
+- `backend/scripts/tests/test_task_center_day_read_only.ts` — SHA-256: `05615cf5d2c0bcb862c89b05d37833c3efffa61243ae19c877597b5f5d911317`
+- `backend/scripts/tests/test_task_center_day_read_only.ts` — SHA-256: `1bb967f25ba93e0ae2671e51b451b3f82f90c5074af14f5e81aa2f677c9d6ded`
+- `backend/scripts/tests/test_task_center_day_read_only.ts` — SHA-256: `f063beb6a21a4c6d71858dad796f0c008ee723a5356b816e06ebd3fb8c267d85`
+- `backend/src/modules/crud.ts` — SHA-256: `64eabf53f8e3a969fd43c28092fb708c011d866b93c391178e0019dae9afe87f`
+- `backend/src/modules/crud.ts` — SHA-256: `c9d9ef43e81250411ddc836c89acc8285eab7755d08780a1568bb966383a2a7c`
+- `backend/src/modules/task_center.ts` — SHA-256: `22d4e834568d68af8493990703591212853595f14f13dfb6fc120f271389a83e`
+- `backend/src/modules/task_center.ts` — SHA-256: `22f70fc58dd8b2590658a1cc33d27ffa4f810506b6d1f1f548fbc11edf3dc371`
+- `backend/src/modules/task_center.ts` — SHA-256: `30c3d61bea62c70b978628b006fa6b7f85b7685dba574b3f58561beb4b34fa3d`
+- `backend/src/modules/task_center.ts` — SHA-256: `4d7c4b7d07ed88e9843832d0b34693ecf400b9b00b812f56d10382cf5a4fd8fa`
+- `backend/src/modules/task_center.ts` — SHA-256: `8907d6a3cec633ed0122fd2a35545ad0a377a7bbcaa6ced751b14f4efbcbb518`
+- `backend/src/modules/task_center.ts` — SHA-256: `895cadd96572a59c7bc2ef3eb0e9d34ab93e88f5b7ed23ec3f5f774282283b5f`
+- `backend/src/modules/task_center.ts` — SHA-256: `8cb499c9e5e699fd9f0863f235bfd17077f2bb6e12dbcf0d222710eeb9f1810f`
+- `backend/src/modules/task_center.ts` — SHA-256: `c14d6df195b2df453ac8d608606f54a40c9e982ad7c656d87086716ab9733dad`
+- `backend/src/modules/task_center.ts` — SHA-256: `cf7700f59c8e434b43d2b926329484bf6cd59f84e657d64959b280923005a3fe`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `474cfeb64dcac33d31445767f507019f356d9662dc13eb34a90d689dda2f501f`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `6b93fe5de7b60f34d4ad773eb7d60560792f1a15a99dc708acda4d5cff730a72`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `6f24b778944fc01d6ac60b3e0eacf9f7a15164b0db70ef03804c483140079e2c`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `c60346ad5e24bbeeaf7199432440308deb501849b2edfc58bee0dff2574c1c48`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `d09740b1a21fe68e4a8f3dbd940d403ea71dd530c3fae9e22baab2ccc8089131`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `de3797d836abb993a8450ad03b2f8c9f922ee9059f90132171a8e0283b9667cb`
+- `frontend/scripts/task-center-followup-details-browser-qa.cjs` — SHA-256: `ed6b5c955183563ac5871982aa1e2289950080d91852c7c0e684edb7d30c5dae`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `28589aa79a42bf91f8de56f22a7c7087e644bc50f249fc36dad3492f5de35a65`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `28b4bdc1bf9f5865255dc3e686ec8a49fd5843a3006819983ae0fedb956b4e79`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `5bfd29f46410e254194adb27852d54e6ce9edc1681a7a92c4af9dcb3d48ca5be`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `7e4772b19c9382a615eb7cc78e5b99b2156d19d236226aca6b0aee6e313d7a3a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `95fcc602abe9109396d436512296489fde6cb3c53ea3148656457905150c926b`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c51dd3cd4fca7027ea070c1751767fca535641e1ce5fe03c7364ebf27127d915`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c9b6a662407c86fc086fc3710d97f7de313eef298a4a4acd6b998d5eb7d0f5e2`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e0ee08c621f920c135a2acd51aca0f60f309b6bb19dd7d45058b0b51bc6620c0`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e1ab914b17acc942c29e2bed7f17e13a3b0784d77340a17c158d0bb8d16baada`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e842c9a56417b966b80f97c81c5a9606fa53fecd5b836b31ba848da982b586a3`
+- `frontend/src/app/task-center/propertyFollowupDetail.test.ts` — SHA-256: `c3050eb6a1cb3ae3e273318296dbc80815a7d319e66e4cf386d6c7ce05d18cbb`
+- `frontend/src/app/task-center/propertyFollowupDetail.test.ts` — SHA-256: `f133f9f592b70fd43bae18c673adb8c84e16b373b1304272ed5aec5cb248d6d6`
+- `frontend/src/app/task-center/propertyFollowupDetail.ts` — SHA-256: `ac29eb2479eea4ff89fd7932bd96175558e5f6aa60fe3c1db162b07998720e64`
+
+## CRL-20261201-011 — MZ-134 已付维修发票 Bill To 房号与地址
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-134
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 沿用现有地址栏，填入“房号 / 地址”；预览、编辑和 PDF 保持一致。无批量回写或额外字段。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: root/CRL-20261201-002.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — scoped change.
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — scoped change.
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — scoped change.
+- `backend/src/modules/invoices.ts` — scoped change.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — SHA-256: `a2e9d63e1584ff8c79685dff827a4695e0a7a7cc6f08f23c7e927c58f2ea9fb7`
+- `backend/scripts/tests/test_maintenance_invoice_draft.ts` — SHA-256: `e040b7fde4450ea671d95400ca8e3c01d1dce4b4d0177617312901c8308a636a`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `1423c760f1c7ac26a15c4167e42b64b0740d282288b7311556a1deea4f9742b4`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `407dce2db960f41dfd0c18526d8d5e6d589691d73239f6ca92ef39b784749f4e`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `434d1dbc39015a1dbc7705dc65b3d52b284a96917623271e25e90a8903593df6`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `672115f9f825a91982e9e5089b21580737b00128119dc826e7b06e8bcdcd659c`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `6cc74d056cb180604f3ab075b7d2ff20ae0d733fce9a182e4cea68e8148628e2`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `77db97cdc1f994f4fb0add3b2be550da12a4ca8837e09b320328750c1b54abc7`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `8d2bb50101ff12481f84087b4f7bc8f79d817a98a94172f4f26c0fd772fb18ba`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `91dcb457af0902fd119134a4e90973eff0a3c5dcea7e2c03116d566e8505493f`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `a333072e141304cc529eb74ebb479476c9f66ec89a14f01d0ecd8aa99c3eae86`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `a3f3b92b92088092fbb8c264482fc2c2fa2a4f30333c35d69efee0cbc2ead4ec`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `d0be174c8f606357cb2d753565442c1a00a6a0875ba72424bf6877a6b1f2f726`
+- `backend/scripts/tests/test_maintenance_paid_invoice_pg.ts` — SHA-256: `d68321ca537042866774bc70295613fb5e76eb969dfa16084d41ff9055208082`
+- `backend/src/lib/maintenanceInvoiceDraft.ts` — SHA-256: `b6009c82fb9a7340da3ef6f14cab21b99e34d5718f5d9eff859c35e3207532cb`
+- `backend/src/modules/invoices.ts` — SHA-256: `3594e65170df002cba9fcbacefcfca04ffbdaa037e8efd55566204e9f9930bd7`
+- `backend/src/modules/invoices.ts` — SHA-256: `953d19295ea9f3f0499405736f959f47ebac84a5e31a91950adbf54e57dc1b75`
+- `backend/src/modules/invoices.ts` — SHA-256: `a8011d060fd8bf32b51b705b14a02f6df79fd62f932e6440446413468278b3f6`
+- `backend/src/modules/invoices.ts` — SHA-256: `b31a1d0b04aa3bfff66fabe68eef5c0e940eb7e93d385126ad05419488500aaa`
+- `backend/src/modules/invoices.ts` — SHA-256: `eb49e719c4ed9eb563fc0b528acf1609786d650e91ca1284d2751af8e7e8b4f8`
+- `backend/src/modules/invoices.ts` — SHA-256: `f84d61b09339c628437b6742825ab4e5170f9a9ce67c315e512e8b3a1136315b`
+
+## CRL-20261201-012 — MZ-137 网页维修提交审核的实际维修人员
+
+- **Repository:** `root`
+- **Status:** in-progress; versioned in the selected release candidate only
+- **Updated:** 2026-12-01 UTC
+- **Board:** MZ-137
+- **Request:** User selected this exact unit for the joint 2026-12-01 MZ release batch, after processing MZ-127.
+- **Outcome:** 预先校验并传入实际维修人员，避免普通字段先保存、审核再失败；未包含混合工作区分页和按钮变动。
+
+### Implementation
+
+- Consolidate the scoped source and tests into the latest Dev base. Earlier local source evidence: root/CRL-20261130-003.
+- Reconciled shared routes and UI; unrelated prior candidates and external worker new intake remain excluded.
+
+### Files / Areas
+
+- `frontend/src/app/maintenance/records/page.tsx` — scoped change; shared with MZ-122-123.
+- `frontend/src/lib/maintenanceWorkflowActions.test.ts` — scoped change.
+- `frontend/src/lib/maintenanceWorkflowActions.ts` — scoped change.
+
+- `docs/change-release-ledger.md` — tracking current batch scope.
+
+### Impact / Dependencies
+
+- No database migration or updated native dependency. Backend and app components must deploy compatibly where both are selected. None has been deployed from this batch.
+
+### Validation
+
+- See the joint QA record; production and physical Huawei validation were not performed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `frontend/src/lib/maintenanceWorkflowActions.test.ts` — SHA-256: `0cb94d427d9efde3619e832950cffa45984c4194e981e7721881684ec6350530`
+- `frontend/src/lib/maintenanceWorkflowActions.test.ts` — SHA-256: `4e9c31936afd41bc79f705c406f173effae4f0a4a60e9fd377f47e6f1d1baba7`
+- `frontend/src/lib/maintenanceWorkflowActions.ts` — SHA-256: `97dc452126793480f2c8b55d09d096e90a069870384deeec957e4d29b1a04993`
+
+
 ## CRL-20261130-002 — 房东支付维修单从原版发票预览开票
 
 - **Repository:** `root`

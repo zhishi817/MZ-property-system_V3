@@ -554,6 +554,155 @@ async function main() {
       try { body = bodyText ? JSON.parse(bodyText) : null } catch { body = bodyText }
       return { status: result.status, body, bodyText }
     }
+    // MZ-130: capture the actual stored inbox payload from the same HTTP save.
+    const noticeRecipient = `${prefix}_notice_manager`
+    await pgPool!.query("INSERT INTO users(id,username,password_hash,role) VALUES ($1,$1,'fixture','admin')", [noticeRecipient])
+    await pgPool!.query("UPDATE orders SET keys_required=2 WHERE id=$1", [orders.turnoverOutgoing])
+    await pgPool!.query("UPDATE cleaning_tasks SET keys_required=2, guest_special_request='OUTGOING ONLY' WHERE id=$1", [turnoverCheckoutTask])
+    await pgPool!.query("UPDATE cleaning_tasks SET guest_special_request='INCOMING ONLY' WHERE id=$1", [turnoverCheckinTask])
+    const previousInboxSetting = process.env.NOTIFICATION_INBOX_PASSWORD_VALUES_ENABLED
+    try {
+      const timeOnly = await managerFields({
+        task_ids: [turnoverCheckoutTask, turnoverCheckinTask],
+        items: [{ id: turnoverCheckinTask, checkin_time: '4pm' }],
+      })
+      assert.equal(timeOnly.status, 201, timeOnly.bodyText)
+      const [preview] = timeOnly.body.manager_field_notices
+      assert.equal(timeOnly.body.manager_field_notices.length, 1)
+      assert.equal(preview.taskId, turnoverCheckinTask)
+      assert.equal(preview.orderId, orders.turnoverIncoming)
+      assert.doesNotMatch(preview.body, /钥匙|OUTGOING ONLY|INCOMING ONLY/)
+      let inbox: any
+      for (let attempt = 0; attempt < 100 && !inbox; attempt += 1) {
+        const stored = await pgPool!.query('SELECT entity_id,body,data,changes FROM user_notifications WHERE event_id=$1 AND user_id=$2', [preview.eventId, noticeRecipient])
+        inbox = stored.rows[0]
+        if (!inbox) await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+      assert.ok(inbox, 'the receiving manager must get the real persistent notice')
+      assert.equal(inbox.entity_id, turnoverCheckinTask)
+      assert.equal(inbox.data.changed_task_id, turnoverCheckinTask)
+      assert.equal(inbox.data.changed_order_id, orders.turnoverIncoming)
+      assert.deepEqual(inbox.data.task_ids, [turnoverCheckinTask])
+      assert.deepEqual(inbox.changes, ['time'])
+      assert.equal(inbox.data.task_date, '2026-12-12')
+      assert.equal(inbox.data.keys_required, undefined)
+      assert.equal(inbox.data.guest_special_request, undefined)
+      assert.doesNotMatch(inbox.body, /钥匙|OUTGOING ONLY|INCOMING ONLY/)
+      const unchanged = await pgPool!.query('SELECT id,keys_required FROM orders WHERE id=ANY($1::text[])', [[orders.turnoverOutgoing, orders.turnoverIncoming]])
+      assert.equal(Number(unchanged.rows.find((row) => row.id === orders.turnoverOutgoing)?.keys_required), 2)
+      assert.equal(Number(unchanged.rows.find((row) => row.id === orders.turnoverIncoming)?.keys_required ?? 1), 1)
+
+      const clearAndKeys = {
+        task_ids: [turnoverCheckoutTask, turnoverCheckinTask],
+        items: [{ id: turnoverCheckinTask, guest_special_request: null }],
+        keys_required: 2,
+        operation_id: `${prefix}_mz130_real_keys`,
+      }
+      const changed = await managerFields(clearAndKeys)
+      assert.equal(changed.status, 201, changed.bodyText)
+      assert.equal(changed.body.manager_field_notices.length, 1)
+      const [realChange] = changed.body.manager_field_notices
+      assert.equal(realChange.orderId, orders.turnoverIncoming)
+      assert.match(realChange.body, /客人需求：已清空/)
+      assert.match(realChange.body, /需挂钥匙套数：2（原：1）/)
+      assert.doesNotMatch(realChange.body, /OUTGOING ONLY/)
+      const retry = await managerFields(clearAndKeys)
+      assert.equal(retry.body.replayed, true)
+      assert.equal(retry.body.manager_field_notices[0]?.eventId, realChange.eventId)
+      let savedCount = 0
+      for (let attempt = 0; attempt < 100 && !savedCount; attempt += 1) {
+        const saved = await pgPool!.query('SELECT id FROM user_notifications WHERE event_id=$1 AND user_id=$2', [realChange.eventId, noticeRecipient])
+        savedCount = saved.rowCount || 0
+        if (!savedCount) await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+      assert.equal(savedCount, 1)
+
+      // MZ-091: real HTTP/PG notifications from receipt-aware and older clients.
+      const passwordOrder = `${prefix}_order_password_notice`
+      orderIds.push(passwordOrder)
+      await insertOrder(passwordOrder, properties.editing, '2027-01-02', '2027-01-04')
+      const passwordTask = taskId('password_notice_checkout')
+      await insertTask({
+        id: passwordTask, orderId: passwordOrder, propertyId: properties.editing,
+        taskType: 'checkout_clean', taskDate: '2027-01-04',
+        oldCode: 'SYNTH_NOTICE_BEFORE', oldAuthority: 'manual_confirmed',
+      })
+      const { notificationPushContent } = require('../../src/lib/notificationChannelContent') as typeof import('../../src/lib/notificationChannelContent')
+      const passwordNoticeRows = () => pgPool!.query(
+        'SELECT event_id, entity_id, body, data, changes FROM user_notifications WHERE user_id=$1 AND entity_id=$2',
+        [noticeRecipient, passwordTask],
+      )
+      process.env.NOTIFICATION_INBOX_PASSWORD_VALUES_ENABLED = 'true'
+      for (const [index, mode] of ['operation', 'password-request', 'legacy'].entries()) {
+        const operationAware = mode === 'operation'
+        const syntheticCode = `SYNTH_NOTICE_AFTER_${index}`
+        const operation = `${prefix}_notice_password_op_${index}`
+        const payload = {
+          task_ids: [passwordTask],
+          password_task_ids: [passwordTask],
+          old_code: syntheticCode,
+          ...(mode === 'legacy' ? {} : {
+            password_verification: {
+              fields: ['old_code'], request_id: `${prefix}_notice_password_request_${index}`, client: 'mobile',
+            },
+          }),
+          ...(operationAware ? { operation_id: operation } : {}),
+        }
+        const saved = await managerFields(payload)
+        assert.equal(saved.status, 201, saved.bodyText)
+        const [notice] = saved.body.manager_field_notices
+        assert.equal(saved.body.manager_field_notices.length, 1)
+        assert.equal(notice.taskId, passwordTask)
+        assert.equal(notice.orderId, passwordOrder)
+        assert.deepEqual(notice.changes, ['password'])
+        assert.match(notice.body, /已更新/)
+        assert.doesNotMatch(JSON.stringify(notice), /SYNTH_NOTICE_/)
+        if (operationAware) assert.equal(notice.eventId, `manager_fields:${passwordTask}:${operation}`)
+        const replay = await managerFields(payload)
+        assert.ok([200, 201].includes(replay.status), replay.bodyText)
+        if (operationAware) {
+          assert.equal(replay.body.replayed, true)
+          assert.equal(replay.body.manager_field_notices[0]?.eventId, notice.eventId)
+        } else {
+          assert.deepEqual(replay.body.manager_field_notices ?? [], [])
+        }
+        let storedRows: any[] = []
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          storedRows = (await passwordNoticeRows()).rows
+          if (storedRows.some((row) => row.event_id === notice.eventId)) break
+          await new Promise((resolve) => setTimeout(resolve, 30))
+        }
+        assert.equal(storedRows.length, index + 1, 'one stored notice per distinct password save')
+        const storedNotice = storedRows.find((row) => row.event_id === notice.eventId)
+        assert.ok(storedNotice, 'the changed task must have a stored password notice')
+        assert.equal(storedNotice.entity_id, passwordTask)
+        assert.equal(storedNotice.data.changed_order_id, passwordOrder)
+        assert.deepEqual(storedNotice.changes, ['password'])
+        assert.ok(storedNotice.data._inbox_body?.includes(syntheticCode), 'the private inbox path is exercised before checking push scrubbing')
+        const push = notificationPushContent(storedNotice.body, storedNotice.data)
+        assert.match(push.body, /已更新/)
+        assert.doesNotMatch(JSON.stringify(push), /SYNTH_NOTICE_/)
+        const queued = await pgPool!.query('SELECT count(*)::int AS n FROM event_queue WHERE user_id=$1 AND event_id=$2', [noticeRecipient, notice.eventId])
+        assert.equal(queued.rows[0].n, 1, 'a receipt or legacy retry must not duplicate the delivery queue row')
+        assert.equal((await readTask(passwordOrder, 'checkout_clean')).old_code, syntheticCode)
+      }
+
+    } finally {
+      if (previousInboxSetting === undefined) delete process.env.NOTIFICATION_INBOX_PASSWORD_VALUES_ENABLED
+      else process.env.NOTIFICATION_INBOX_PASSWORD_VALUES_ENABLED = previousInboxSetting
+      await pgPool!.query("UPDATE orders SET keys_required=1 WHERE id=ANY($1::text[])", [[orders.turnoverOutgoing, orders.turnoverIncoming]])
+      await pgPool!.query("UPDATE cleaning_tasks SET keys_required=1, guest_special_request=NULL WHERE id=$1", [turnoverCheckoutTask])
+      await pgPool!.query("UPDATE cleaning_tasks SET guest_special_request=NULL, checkin_time=NULL, keys_required=1 WHERE id=$1", [turnoverCheckinTask])
+      await pgPool!.query('DELETE FROM event_queue WHERE user_id=$1', [noticeRecipient])
+      await pgPool!.query('DELETE FROM user_notifications WHERE user_id=$1', [noticeRecipient])
+      await pgPool!.query('DELETE FROM users WHERE id=$1', [noticeRecipient])
+    }
+
+    if (process.env.MZ130_NOTICE_ONLY === 'yes') {
+      console.log('MZ-130 live HTTP and PostgreSQL inbox regression: ok')
+      return
+    }
+
     const exactPasswordTargets = (card: any, fields: Array<'old_code' | 'new_code'>) => {
       const targets = fields.map((field) => String(
         field === 'old_code'

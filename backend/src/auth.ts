@@ -416,7 +416,10 @@ export function shouldTouchSessionForRequest(method: unknown, requestPath: unkno
   // MZ-030: this diagnostic/scheduling projection has an explicit zero-write
   // GET contract. Authentication still verifies the session; only its optional
   // activity heartbeat is suppressed for this exact endpoint.
-  return !(normalizedMethod === 'GET' && normalizedPath === '/task-center/day')
+  return !(normalizedMethod === 'GET' && (
+    normalizedPath === '/task-center/day' || /^\/mzapp\/work-tasks\/detail\/[^/]+$/.test(normalizedPath)
+    || /^\/crud\/property_daily_necessities\/[^/]+$/.test(normalizedPath)
+  ))
 }
 
 export async function warmupAuthModule() {

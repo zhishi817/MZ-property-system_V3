@@ -13,8 +13,9 @@ import { sortProperties } from '../../../lib/properties'
 import TableRowActions from '../../../components/TableRowActions'
 import MaintenanceFeedbackImage from '../../../components/MaintenanceFeedbackImage'
 import { loadMaintenanceFeedbackMedia, maintenanceAfterPhotoReferences, maintenancePhotoReferences } from '../../../lib/maintenanceFeedbackMedia'
-import { approveInternalMaintenance, assignInternalMaintenance, correctInternalMaintenanceCompletion, createInternalMaintenanceFeedback, deleteInternalMaintenanceFeedback, internalMaintenanceAssignmentChanged, internalMaintenanceCompletionCorrectionOrdinaryChanges, internalMaintenanceHasNewCompletionPhoto, manageInternalMaintenanceWorkflow, shouldAutoApproveInternalMaintenanceSettlement, shouldUpdateInternalMaintenanceRecordViaCrud } from '../../../lib/maintenanceWorkflowActions'
+import { approveInternalMaintenance, assignInternalMaintenance, correctInternalMaintenanceCompletion, createInternalMaintenanceFeedback, deleteInternalMaintenanceFeedback, internalMaintenanceAssignmentChanged, internalMaintenanceCompletionPlan, internalMaintenanceCompletionCorrectionOrdinaryChanges, internalMaintenanceHasNewCompletionPhoto, manageInternalMaintenanceWorkflow, shouldAutoApproveInternalMaintenanceSettlement, shouldUpdateInternalMaintenanceRecordViaCrud } from '../../../lib/maintenanceWorkflowActions'
 import { runWorkRecordPdfJob } from '../../../lib/workRecordPdfJobs'
+import RepairSupplementsSection from '../../../components/RepairSupplementsSection'
 import styles from './records.module.scss'
 
 type RepairOrder = {
@@ -555,22 +556,23 @@ export default function MaintenanceRecordsUnified() {
       if (pendingReviewActualRepairerRequired && !nextAssigneeId) {
         throw new Error('请选择实际维修人员后再审核关闭')
       }
-      const canRecordActualRepairerWithCompletion = canManageMaintenanceWorkflow
-        && assignmentChanged
-        && ['pending_assignment', 'assigned', 'in_progress'].includes(currentWorkflowStatus)
-        && (['pending_review', 'closed'].includes(requestedWorkflowStatus)
-          || (requestedWorkflowStatus === currentWorkflowStatus && repairPhotos.length > 0 && hasNewCompletionPhoto))
-      if (assignmentChanged && requestedWorkflowStatus !== currentWorkflowStatus && !canRecordActualRepairerWithCompletion) {
+      const completion = internalMaintenanceCompletionPlan({
+        canManageWorkflow: canManageMaintenanceWorkflow,
+        currentStatus: currentWorkflowStatus,
+        targetStatus: requestedWorkflowStatus,
+        photoCount: repairPhotos.length,
+        hasNewPhoto: hasNewCompletionPhoto,
+        selectedAssigneeId: nextAssigneeId,
+        currentAssigneeId: editing.assignee_id,
+      })
+      if (completion.completing && !completion.actualAssigneeId) {
+        throw new Error('请先选择实际维修人员，再提交审核或关闭工单')
+      }
+      const recordActualRepairerWithCompletion = assignmentChanged && completion.completing
+      if (assignmentChanged && requestedWorkflowStatus !== currentWorkflowStatus && !recordActualRepairerWithCompletion) {
         throw new Error('分配维修人员和修改状态请分两次保存，避免覆盖流程记录')
       }
-      const shouldAutoCompleteAfterPhoto = canManageMaintenanceWorkflow
-        && requestedWorkflowStatus === currentWorkflowStatus
-        && ['pending_assignment', 'assigned', 'in_progress'].includes(currentWorkflowStatus)
-        && repairPhotos.length > 0
-        && hasNewCompletionPhoto
-      const targetWorkflowStatus = shouldAutoCompleteAfterPhoto ? 'pending_review' : requestedWorkflowStatus
-      const recordActualRepairerWithCompletion = canRecordActualRepairerWithCompletion
-        && ['pending_review', 'closed'].includes(targetWorkflowStatus)
+      const targetWorkflowStatus = completion.targetStatus
       const workflowReason = String(v.workflow_reason || '').trim()
       const currentCompletionPhotoUrls = maintenanceAfterPhotoReferences(editing)
       const nextCompletionPhotoUrls = Array.from(new Set(repairPhotos.map((url) => String(url || '').trim()).filter(Boolean)))
@@ -803,7 +805,7 @@ export default function MaintenanceRecordsUnified() {
           message.loading({ key: 'maint-record-save', content: '提交维修后照片中…', duration: 0 })
           const completedAt = v.completed_at ? dayjs(v.completed_at).format('YYYY-MM-DD') : undefined
           await runWorkflowAction('manager_complete', {
-            assigneeId: recordActualRepairerWithCompletion ? nextAssigneeId : undefined,
+            assigneeId: completion.actualAssigneeId || undefined,
             completionPhotoUrls: repairPhotos,
             completionNote: String(v.repair_notes || '').trim() || null,
             completedAt,
@@ -827,7 +829,7 @@ export default function MaintenanceRecordsUnified() {
         message.loading({ key: 'maint-record-save', content: '提交维修后照片中…', duration: 0 })
         const completedAt = v.completed_at ? dayjs(v.completed_at).format('YYYY-MM-DD') : undefined
         await runWorkflowAction('manager_complete', {
-          assigneeId: recordActualRepairerWithCompletion ? nextAssigneeId : undefined,
+          assigneeId: completion.actualAssigneeId || undefined,
           completionPhotoUrls: repairPhotos,
           completionNote: String(v.repair_notes || '').trim() || null,
           completedAt,
@@ -948,12 +950,15 @@ export default function MaintenanceRecordsUnified() {
     && ((editTargetWorkflowStatus === 'cancelled' && editTargetWorkflowStatus !== editCurrentWorkflowStatus)
       || (editTargetWorkflowStatus === 'pending_assignment' && editCurrentWorkflowStatus === 'pending_review')
       || (editTargetWorkflowStatus === 'in_progress' && editCurrentWorkflowStatus === 'closed'))
-  const completionPhotoRequired = canManageMaintenanceWorkflow
-    && ['pending_review', 'closed'].includes(editTargetWorkflowStatus)
-    && ['pending_assignment', 'assigned', 'in_progress'].includes(editCurrentWorkflowStatus)
-  const recordingCompletion = canManageMaintenanceWorkflow
-    && ['pending_review', 'closed'].includes(editTargetWorkflowStatus)
-    && ['pending_assignment', 'assigned', 'in_progress'].includes(editCurrentWorkflowStatus)
+  const previewCompletion = internalMaintenanceCompletionPlan({
+    canManageWorkflow: canManageMaintenanceWorkflow,
+    currentStatus: editCurrentWorkflowStatus,
+    targetStatus: editTargetWorkflowStatus,
+    photoCount: repairPhotos.length,
+    hasNewPhoto: internalMaintenanceHasNewCompletionPhoto(maintenanceAfterPhotoReferences(editing), repairPhotos),
+  })
+  const completionPhotoRequired = previewCompletion.completing
+  const recordingCompletion = previewCompletion.completing
   const pendingReviewActualRepairerRequired = canManageMaintenanceWorkflow
     && editCurrentWorkflowStatus === 'pending_review'
     && !String(editing?.assignee_id || '').trim()
@@ -1609,6 +1614,7 @@ function issueAreaLabel(r?: any): string {
                 })()}
               </Descriptions.Item>
             </Descriptions>
+            {viewOpen && canManageMaintenanceWorkflow ? <RepairSupplementsSection source="property_maintenance" recordId={viewRow.id} /> : null}
           </>
         ) : null}
       </Drawer>
@@ -1787,6 +1793,8 @@ function issueAreaLabel(r?: any): string {
             />
           </div>
 
+          {open && editing && canManageMaintenanceWorkflow && editCurrentWorkflowStatus === 'pending_review'
+            ? <RepairSupplementsSection source="property_maintenance" recordId={editing.id} /> : null}
           <div className={styles.workflowActionPanel}>
             <div className={styles.workflowActionHeading}>
               <div>

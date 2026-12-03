@@ -82,7 +82,7 @@ assert.match(mediaRoute, /hasGuestLuggageContext\s*=\s*Boolean\(guestLuggageId\)
 assert.match(mediaRoute, /hasGuestLuggageContext\s*\?\s*\{ rows: await findGuestLuggageMediaRows/, 'temporary-notice lookup rows must retain the route result shape')
 assert.match(mediaRoute, /selectUniqueGuestLuggageMediaRow\(matchingGuestLuggageRows, guestLuggageId\)/, 'resolved media must match the requested notification id')
 assert.match(mediaRoute, /hasGuestLuggageSourceConflict/, 'cross-source temporary-notice collisions must remain fail closed')
-assert.match(mediaRoute, /const canView = hasGuestLuggageContext\s*\?\s*!hasGuestLuggageSourceConflict/, 'a request carrying guest_luggage_id must not fall through to another media source')
+assert.match(mediaRoute, /const canView = key\.startsWith\(FIELD_REPLENISHMENT_PROOF_PREFIX\)\s*\? !hasGuestLuggageContext[^?]*?&& await canViewFieldReplenishmentProof\([^\n]*\)\s*:\s*hasGuestLuggageContext\s*\?\s*!hasGuestLuggageSourceConflict/, 'a request carrying guest_luggage_id must not fall through to another media source')
 assert.match(mediaRoute, /isExclusiveDayEndHandoverMedia\(/, 'day-end collision protection must remain intact')
 assert.match(mediaRoute, /canViewMzappGuestLuggageNoticeMedia/, 'temporary-notice media must re-check the current authenticated user')
 

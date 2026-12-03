@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import vm from 'vm'
 import ts from 'typescript'
+import { buildManagerFieldNotices } from '../../src/lib/managerFieldNotices'
 import { notificationInboxContent, notificationPushContent } from '../../src/lib/notificationChannelContent'
 
 // Synthetic fixtures only. Never import cleaning/routes/workers: their module setup
@@ -115,66 +116,69 @@ const mobileManager = source('modules/mzapp.ts')
 const managerStart = mobileManager.indexOf('async function handleManagerFields')
 const managerEnd = mobileManager.indexOf("router.patch('/cleaning-tasks/manager-fields'", managerStart)
 const manager = mobileManager.slice(managerStart, managerEnd)
-assert.ok(manager.includes('inboxBody,') && manager.includes('const inboxBody = lines.flatMap('), 'existing mobile manager notice must pass a separate inbox body')
-assert.ok(manager.includes('transactionResult.passwordNoticeChanges || []).filter('), 'mobile inbox must use saved transaction password changes')
-assert.ok(manager.includes("const body = lines.join('\\n')"), 'mobile push must retain the original redacted lines')
+assert.match(manager, /body: notice\.body,\s*inboxBody: notice\.inboxBody,/, 'mobile delivery must pass distinct redacted and inbox bodies')
+assert.match(manager, /manager_field_notices: notices\.map\(\(\{ inboxBody, \.\.\.notice \}\) => notice\)/,
+  'the save response must omit the private inbox body from notices')
+assert.match(manager, /for \(const change of passwordNoticeChanges\) \{\s*const task = lockedTasks\.find\(\(row: any\) => String\(row\.id\) === change\.taskId\)\s*if \(task\) noticeChanges\.push\(\{ \.\.\.change, task \}\)/,
+  'password notices must attach to the exact locked task that changed')
+assert.ok(manager.includes('buildManagerFieldNotices(noticeChanges)'), 'delivery must use the actual task-scoped notice builder')
 assert.ok(manager.includes('RETURNING old_code, new_code'), 'notice values must come from UPDATE RETURNING')
 assert.ok(manager.includes('const passwordWriteFields = claimedFields.filter((field) => passwordEntryByField.has(field))'), 'unclaimed/replayed fields must never be included as writes')
 assert.ok(manager.includes('const lockedPasswordTasks = lockedTasks.filter(') && manager.includes('FOR UPDATE'), 'before snapshots must come from the locked task set')
-for (const [field, label] of [['old_code', '旧密码'], ['new_code', '新密码']]) {
-  const savedChange = `(transactionResult.passwordNoticeChanges || []).some((change) => change.field === '${field}')`
-  assert.ok(manager.includes(`if (${savedChange}) lines.push('${label}：已更新（值已隐藏）')`), 'password line presence must use committed changes rather than a stale pre-transaction snapshot')
-  assert.ok(manager.includes(`if (${savedChange}) changes.push('password')`), 'password event markers must reflect saved changes only')
-  assert.ok(manager.includes(`${field}_changed: ${savedChange}`), 'password dedupe flags must reflect saved changes only')
-  assert.ok(!manager.includes(`parsed.data.${field} !== undefined && !eqNorm(parsed.data.${field}, prevRow?.${field})`), 'stale request comparison must not suppress a concurrent saved password change or invent a replay change')
+for (const field of ['old_code', 'new_code']) {
+  assert.ok(!manager.includes(`parsed.data.${field} !== undefined && !eqNorm(parsed.data.${field}, prevRow?.${field})`), 'stale request comparison must not override committed changes')
 }
 const replayGuardAt = manager.indexOf('if (transactionResult.replayed)')
 const sideEffectsAt = manager.indexOf('setImmediate(', replayGuardAt)
 assert.ok(replayGuardAt >= 0 && sideEffectsAt > replayGuardAt && manager.slice(replayGuardAt, sideEffectsAt).includes('return res.status('), 'operation receipt replay must return before notification side effects')
 
-// Execute the actual collection loop and formatting expression with synthetic
-// locked/returned rows. Do not run the transaction callback or any query.
+// Run the real saved-row collector with synthetic locked/returned rows,
+// then pass its output through the same pure formatter the route uses.
 const managerAst = ts.createSourceFile('manager.ts', manager, ts.ScriptTarget.Latest, true)
 let collectLoop: ts.ForOfStatement | undefined
-let inboxExpression: ts.Expression | undefined
 const findPasswordSnippets = (node: ts.Node) => {
   if (ts.isForOfStatement(node) && node.expression.getText(managerAst) === 'passwordWriteFields' && node.statement.getText(managerAst).includes('passwordNoticeChanges.push')) collectLoop = node
-  if (ts.isVariableDeclaration(node) && node.name.getText(managerAst) === 'inboxBody') inboxExpression = node.initializer
   ts.forEachChild(node, findPasswordSnippets)
 }
 findPasswordSnippets(managerAst)
-assert.ok(collectLoop && inboxExpression, 'the real saved-change collector and inbox formatter must exist')
-const transpileSnippet = (text: string) => ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2019 } }).outputText
-const collector = transpileSnippet(collectLoop!.getText(managerAst))
-const formatter = transpileSnippet(`this.result = (${inboxExpression!.getText(managerAst)});`)
+assert.ok(collectLoop, 'the real saved-change collector must exist')
+const collector = ts.transpileModule(collectLoop!.getText(managerAst), {
+  compilerOptions: { target: ts.ScriptTarget.ES2019 },
+}).outputText
+type Task = { id: string; order_id: string }
 const norm = (value: any) => String(value ?? '').replace(/\s+/g, ' ').trim()
-const fmt = (label: string, after: any, before: any) => `${label}：${norm(after) || '-'}（原：${norm(before) || '-'}）`
-const oldRedacted = '旧密码：已更新（值已隐藏）'
-const newRedacted = '新密码：已更新（值已隐藏）'
-const evaluateSavedNotice = (passwordWriteFields: string[], row: any, writtenRow: any, lines: string[]) => {
-  const context: any = { passwordWriteFields, row, writtenRow, passwordNoticeChanges: [], eqNorm: (left: any, right: any) => norm(left) === norm(right) }
+const collect = (task: Task, passwordWriteFields: string[], row: any, writtenRow: any) => {
+  const context: any = { taskId: task.id, passwordWriteFields, row, writtenRow, passwordNoticeChanges: [], eqNorm: (left: any, right: any) => norm(left) === norm(right) }
   vm.runInNewContext(collector, context, { timeout: 1000 })
-  const render: any = { lines, transactionResult: { passwordNoticeChanges: context.passwordNoticeChanges }, fmt }
-  vm.runInNewContext(formatter, render, { timeout: 1000 })
-  return { changes: JSON.parse(JSON.stringify(context.passwordNoticeChanges)), body: render.result }
+  return Array.from(context.passwordNoticeChanges as Array<{ taskId: string; field: 'old_code' | 'new_code'; before: unknown; after: unknown }>, (change) => {
+    assert.equal(change.taskId, task.id)
+    return { ...change, task }
+  })
 }
-const saved = evaluateSavedNotice(['old_code', 'new_code'], previous, next, [oldRedacted, newRedacted, '非密码详情'])
-assert.equal(saved.body, '旧密码：SYNTH-OLD-B（原：SYNTH-OLD-A）\n新密码：SYNTH-NEW-B（原：SYNTH-NEW-A）\n非密码详情')
-assert.equal(saved.changes.length, 2)
-const clearSaved = evaluateSavedNotice(['new_code'], previous, { new_code: null }, [newRedacted])
-assert.equal(clearSaved.body, '新密码：-（原：SYNTH-NEW-A）')
+const outgoing = { id: 'synthetic-checkout', order_id: 'synthetic-outgoing' }
+const incoming = { id: 'synthetic-checkin', order_id: 'synthetic-incoming' }
+const notices = buildManagerFieldNotices([
+  ...collect(outgoing, ['old_code'], previous, next),
+  ...collect(incoming, ['new_code'], previous, next),
+  { task: incoming, field: 'checkin_time', before: '3pm', after: '4pm' },
+])
+assert.equal(notices.length, 2)
+assert.deepEqual(notices.map((notice) => [notice.taskId, notice.orderId, notice.changes]), [
+  [outgoing.id, outgoing.order_id, ['password']],
+  [incoming.id, incoming.order_id, ['password', 'time']],
+])
+assert.equal(notices[0].inboxBody, '旧密码：SYNTH-OLD-B（原：SYNTH-OLD-A）')
+assert.equal(notices[1].inboxBody, '新密码：SYNTH-NEW-B（原：SYNTH-NEW-A）\n入住时间：4pm（原：3pm）')
+assert.equal(notices[0].body, '旧密码：已更新（值已隐藏）')
+assert.equal(notices[1].body, '新密码：已更新（值已隐藏）\n入住时间：4pm（原：3pm）')
+const [clearedNotice] = buildManagerFieldNotices(collect(incoming, ['new_code'], previous, { new_code: null }))
+assert.equal(clearedNotice.inboxBody, '新密码：-（原：SYNTH-NEW-A）')
+assert.doesNotMatch(clearedNotice.body, /SYNTH-/)
 for (const [fields, written] of [[[], next], [['old_code'], previous], [['old_code'], undefined]] as Array<[string[], any]>) {
-  const skipped = evaluateSavedNotice(fields, previous, written, [oldRedacted])
-  assert.deepEqual(skipped.changes, [], 'replayed/unclaimed, unchanged or missing returned rows must not manufacture saved password changes')
-  assert.equal(skipped.body, oldRedacted, 'no saved change must retain redacted fallback')
+  const unchanged = collect(outgoing, fields, previous, written)
+  assert.deepEqual(unchanged, [], 'replayed/unclaimed, unchanged or missing returned rows must not manufacture saved password changes')
+  assert.deepEqual(buildManagerFieldNotices(unchanged), [])
 }
-const multiple: any = { lines: [oldRedacted], transactionResult: { passwordNoticeChanges: [
-  { field: 'old_code', before: 'SYNTH-LOCKED-1', after: 'SYNTH-SAVED-1' },
-  { field: 'old_code', before: 'SYNTH-LOCKED-2', after: 'SYNTH-SAVED-2' },
-  { field: 'new_code', before: 'SYNTH-OTHER-1', after: 'SYNTH-OTHER-2' },
-] }, fmt }
-vm.runInNewContext(formatter, multiple, { timeout: 1000 })
-assert.equal(multiple.result, '旧密码：SYNTH-SAVED-1（原：SYNTH-LOCKED-1）\n旧密码：SYNTH-SAVED-2（原：SYNTH-LOCKED-2）', 'multiple saved task changes must retain their corresponding locked before values and field scope')
 const calls: ts.CallExpression[] = []
 const visit = (node: ts.Node) => {
   if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && /^buildCleaningTask(Update|Create)NoticeDetails$/.test(node.expression.text)) calls.push(node)

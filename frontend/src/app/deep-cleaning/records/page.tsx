@@ -5,10 +5,11 @@ import type { UploadFile, UploadProps } from 'antd'
 import dayjs from 'dayjs'
 import { CheckCircleOutlined, EnvironmentOutlined, InfoCircleOutlined, PictureOutlined, ShareAltOutlined } from '@ant-design/icons'
 import { API_BASE, apiCreate, apiDelete, apiUpdate, authHeaders, getJSON } from '../../../lib/api'
-import { hasPerm } from '../../../lib/auth'
+import { getRole, hasPerm } from '../../../lib/auth'
 import { downloadNamedBlob } from '../../../lib/download'
 import { sortProperties } from '../../../lib/properties'
 import DeepCleaningMedia from '../../../components/DeepCleaningMedia'
+import RepairSupplementsSection from '../../../components/RepairSupplementsSection'
 import TableRowActions from '../../../components/TableRowActions'
 import { deepCleaningExecutionUploadReference, deepCleaningCompletionPayload, deepCleaningCanAct, deepCleaningExecutorLabel, mergeDeepCleaningAuthoritativeRow, deepCleaningNeedsReviewAssignee, deepCleaningReviewPayload, newDeepCleaningOperationId } from '../../../lib/deepCleaningWorkflow'
 import { DEEP_CLEANING_AREAS, deepCleaningSubmitterEditPatch, deepCleaningSubmitterDisplay, deepCleaningAreas, deepCleaningDetails, deepCleaningSummary, deepCleaningDisplayCost, deepCleaningMediaReferences, deepCleaningDate, deepCleaningDateBound, deepCleaningVisibleAttachments } from '../../../lib/deepCleaningRecordDisplay'
@@ -1107,6 +1108,7 @@ export default function DeepCleaningRecordsPage() {
             <Divider orientation="left">清洁前照片</Divider><DeepCleaningMedia context={workflow?.row} references={workflow?.row.photo_urls} />
             <Divider orientation="left">清洁后照片</Divider><DeepCleaningMedia context={workflow?.row} references={workflow?.row.repair_photo_urls} />
             <Descriptions size="small"><Descriptions.Item label="执行说明">{workflow?.row.repair_notes || '-'}</Descriptions.Item></Descriptions>
+            {workflow?.action === 'review' ? <RepairSupplementsSection source="property_deep_cleaning" recordId={workflow.row.id} /> : null}
             <Alert type="info" message="确认的是整单最终费用，已包含耗材，不会再次叠加。固定价格无需填写工时。本次不进入人员结算。" style={{ marginBottom: 16 }} />
             {workflow && deepCleaningNeedsReviewAssignee(workflow.row) ? <>
               <Alert type="warning" message="这条历史记录尚未关联真实执行人。请选择人员，随本次审核一起确认；不会自动按旧姓名匹配。" style={{ marginBottom: 16 }} />
@@ -1228,6 +1230,9 @@ export default function DeepCleaningRecordsPage() {
                 <DeepCleaningMedia context={viewing} references={viewing.repair_photo_urls} />
               </Descriptions.Item>
             </Descriptions>
+
+            {mounted && (getRole() === 'admin' || viewing.can_review === true)
+              ? <RepairSupplementsSection source="property_deep_cleaning" recordId={viewing.id} /> : null}
 
             {(() => {
               const attachments = deepCleaningVisibleAttachments(viewing.attachment_urls, viewing.photo_urls, viewing.repair_photo_urls)
