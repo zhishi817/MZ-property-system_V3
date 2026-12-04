@@ -150,12 +150,22 @@ export type GuestSiteInquiry = {
   updated_at?: string
 }
 
+export function getGuestSiteInquiryPropertyLabel(row: Pick<GuestSiteInquiry, 'property_id' | 'property_code' | 'property_address'>) {
+  const code = row.property_code?.trim()
+  const address = row.property_address?.trim()
+  const id = row.property_id?.trim()
+  const primary = code || address || id || '未关联房源'
+  return { primary, secondary: code ? (address && address !== code ? address : '') : (address && id ? `房源 ID：${id}` : '') }
+}
+
 export type GuestSiteContactMessage = {
   id: string
   submission_id: string
   guest_name: string
   guest_email: string
   message: string
+  message_body?: string
+  contact_topic?: 'booking' | 'property_management' | 'rent_while_selling' | 'staging' | 'other' | null
   status: 'new' | 'contacted' | 'closed'
   admin_note?: string | null
   handled_by?: string | null

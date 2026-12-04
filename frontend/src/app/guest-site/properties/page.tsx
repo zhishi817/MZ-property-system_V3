@@ -22,6 +22,7 @@ import {
 import type { UploadProps } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import TableRowActions from '../../../components/TableRowActions'
+import HomepageFeaturedEditor from './HomepageFeaturedEditor'
 import { API_BASE, authHeaders, getJSON, patchJSON, postJSON } from '../../../lib/api'
 import { hasPerm, preloadRolePerms } from '../../../lib/auth'
 import {
@@ -617,12 +618,13 @@ export default function Page() {
           type="info"
           showIcon
           message="中文后台维护，英文网站发布"
-          description="公开房源按排序值升序展示，首页取前 3 套。设施只有标记为“已提供”的项目才会公开；待确认和不提供都不会出现在网站。"
+          description="全部房源按排序值升序展示，首页可单独设置推荐房源。设施只有标记为“已提供”的项目才会公开；待确认和不提供都不会出现在网站。"
           className={styles.pageAlert}
         />
         <Typography.Paragraph type="secondary">
           当前区域：{regionSummary.length ? regionSummary.join(' / ') : '暂无'}。标题、图片、人数、价格和位置不会在模板或复制操作中自动覆盖。
         </Typography.Paragraph>
+        <HomepageFeaturedEditor rows={data} canWrite={canWriteProperties} />
         <Card size="small" title="显式批量跟随公司规则" style={{ marginBottom: 16 }}>
           <Space wrap>
             <Select aria-label="批量跟随分区" value={bulkPolicySection} onChange={setBulkPolicySection} style={{ width: 220 }} options={STAY_POLICY_SECTIONS.map((section) => ({ value: section, label: STAY_POLICY_META[section].title }))} />

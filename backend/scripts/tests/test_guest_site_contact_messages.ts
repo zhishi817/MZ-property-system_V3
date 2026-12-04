@@ -22,6 +22,10 @@ let recentTotalCount = 0
 let contactConcurrencyMode = false
 let contactConcurrencyCount = 0
 let contactLockTail = Promise.resolve()
+const featuredFixtureIds = Array.from({ length: 6 }, (_, index) => `20000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`)
+const unavailableFeaturedId = '20000000-0000-4000-8000-000000000007'
+let featuredFixtureSelection: string[] = []
+let useFeaturedPropertyFixtures = false
 let schemaMarkers = [
   '20261001_guest_site_public_content_schema',
   '20261001_guest_site_contact_messages',
@@ -104,6 +108,7 @@ dbAdapter.pgPool = {
       return { rows: schemaMarkers.map((version) => ({ version })), rowCount: schemaMarkers.length }
     }
     if (/SELECT data FROM guest_site_configs/.test(sql)) {
+      if (params[0] === 'home_featured_properties') return { rows: [{ data: { property_ids: featuredFixtureSelection } }], rowCount: 1 }
       return {
         rows: [{ data: {
           banner_title: 'CMS headline',
@@ -124,6 +129,13 @@ dbAdapter.pgPool = {
       }
     }
     if (/FROM properties p[\s\S]*LEFT JOIN guest_site_property_displays/.test(sql)) {
+      if (useFeaturedPropertyFixtures) return {
+        rows: featuredFixtureIds.map((id, index) => ({
+          id, is_published: true, sort_order: index + 1, hero_title: `Stay ${index + 1}`,
+          first_published_at: index === 0 ? new Date() : null,
+        })),
+        rowCount: featuredFixtureIds.length,
+      }
       return {
         rows: [{
           id: 'published-1',
@@ -159,6 +171,13 @@ dbAdapter.pgPool = {
         rowCount: 1,
       }
     }
+    if (/SELECT p\.id FROM properties p/.test(sql)) {
+      return { rows: (params[0] as string[]).filter((id) => featuredFixtureIds.includes(id)).map((id) => ({ id })) }
+    }
+    if (/INSERT INTO guest_site_configs/.test(sql) && params[0] === 'home_featured_properties') {
+      featuredFixtureSelection = JSON.parse(String(params[1])).property_ids
+      return { rows: [], rowCount: 1 }
+    }
     if (/COUNT\(\*\)::int AS properties_managed_to_date[\s\S]*FROM properties/.test(sql)) {
       return { rows: [{ properties_managed_to_date: 121, as_of: '2026-10-01T00:00:00.000Z' }], rowCount: 1 }
     }
@@ -170,6 +189,7 @@ dbAdapter.pgPool = {
 
 const guestSiteSchema = require('../../src/lib/guestSiteSchema')
 const { publicRouter, adminRouter } = require('../../src/modules/guest_site')
+const { isGuestSiteNewListing } = require('../../src/lib/guestSitePropertyDisplay')
 
 function routeHandler(router: any, routePath: string, method: string) {
   const layer = router.stack.find((candidate: any) => candidate?.route?.path === routePath && candidate.route.methods?.[method])
@@ -258,7 +278,8 @@ async function main() {
   assert.match(moduleSource, /adminRouter\.get\('\/guest-site\/contact-messages', requirePerm\('guest_site_inquiries\.view'\)/)
   assert.match(moduleSource, /adminRouter\.patch\('\/guest-site\/contact-messages\/:id', requirePerm\('guest_site_inquiries\.write'\)/)
   assert.match(adminSource, /title="网站咨询"/)
-  assert.match(adminSource, /<MessageBlock>\{editingContact\.message\}<\/MessageBlock>/, 'admin detail must show the complete persisted enquiry')
+  assert.match(adminSource, /<MessageBlock>\{editingContact\.message_body \?\? editingContact\.message\}<\/MessageBlock>/, 'admin detail must show the complete enquiry body')
+  assert.match(adminSource, /label="咨询类型"/, 'admin detail must show the topic separately')
 
   poolCalls.length = 0
   const config = await invoke(publicConfigRoute.handler, { query: { locale: 'en' } })
@@ -318,6 +339,48 @@ async function main() {
   assert.equal(previewAttempt.statusCode, 404, 'anonymous preview=1 must not expose unpublished listings')
   const internalCodeAttempt = await invoke(publicPropertyRoute.handler, { params: { id: 'INTERNAL-CODE' }, query: { locale: 'en' } })
   assert.equal(internalCodeAttempt.statusCode, 404, 'public property lookup must not accept an internal code as an identifier')
+
+  const featuredGet = routeHandler(adminRouter, '/guest-site/homepage-featured', 'get')
+  const featuredPut = routeHandler(adminRouter, '/guest-site/homepage-featured', 'put')
+  assert.equal(featuredGet.middlewareCount, 1)
+  assert.equal(featuredPut.middlewareCount, 1)
+  assert.equal((await invokeMiddleware(featuredPut.middleware[0], {})).statusCode, 401)
+  assert.equal((await invokeMiddleware(featuredPut.middleware[0], { user: { role: 'homepage_contact_no_access' } })).statusCode, 403)
+  const selected = [featuredFixtureIds[1], featuredFixtureIds[0]]
+  const saveFeatured = (ids: string[]) => invoke(featuredPut.handler, { body: { property_ids: ids }, user: { role: 'admin' } })
+  const overLimit = Array.from({ length: 7 }, (_, index) => `20000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`)
+  for (const ids of [[unavailableFeaturedId], [selected[0], selected[0]], overLimit]) {
+    assert.equal((await saveFeatured(ids)).statusCode, 400)
+  }
+  assert.equal((await saveFeatured(selected)).statusCode, 200)
+  assert.deepEqual((await invoke(featuredGet.handler, {})).body, { property_ids: selected })
+  useFeaturedPropertyFixtures = true
+  const publicFeed = (featured: boolean) => invoke(publicPropertiesRoute.handler, { query: { locale: 'en', featured: String(featured) } })
+  const featuredFeed = await publicFeed(true)
+  assert.deepEqual(featuredFeed.body.map((row: any) => [row.id, row.homepage_feature_rank]), [[selected[0], 1], [selected[1], 2]])
+  const normalFeed = await publicFeed(false)
+  assert.deepEqual(normalFeed.body.map((row: any) => row.id), featuredFixtureIds)
+  assert(normalFeed.body.every((row: any) => !('homepage_feature_rank' in row)))
+  assert.equal(normalFeed.body[0].is_new_listing, true)
+  assert(normalFeed.body.every((row: any) => !('first_published_at' in row)))
+  const six = [...featuredFixtureIds].reverse()
+  assert.equal((await saveFeatured(six)).statusCode, 200)
+  assert.deepEqual((await publicFeed(true)).body.map((row: any) => row.id), six)
+  featuredFixtureSelection = [unavailableFeaturedId, selected[0]]
+  assert.deepEqual((await publicFeed(true)).body.map((row: any) => row.id), [selected[0]], 'skip unpublished selections without filling the manual slots')
+  featuredFixtureSelection = [unavailableFeaturedId]
+  assert.deepEqual((await publicFeed(true)).body.map((row: any) => row.id), featuredFixtureIds, 'fall back to normal order when all selections are unavailable')
+  assert.equal((await saveFeatured([])).statusCode, 200)
+  assert.deepEqual((await invoke(featuredGet.handler, {})).body, { property_ids: [] })
+  useFeaturedPropertyFixtures = false
+
+  const day = 24 * 60 * 60 * 1000
+  const clock = Date.parse('2026-12-02T00:00:00Z')
+  assert(isGuestSiteNewListing(true, new Date(clock - 30 * day + 1), clock))
+  assert(!isGuestSiteNewListing(true, new Date(clock - 30 * day), clock))
+  assert(!isGuestSiteNewListing(false, new Date(clock), clock))
+  assert(!isGuestSiteNewListing(true, '-infinity', clock))
+  assert(!isGuestSiteNewListing(true, new Date(clock + 1), clock))
 
   poolCalls.length = 0
   const stats = await invoke(publicStatsRoute.handler, {})
@@ -468,6 +531,56 @@ async function main() {
   assert.equal(invalidProperty.statusCode, 400)
   assert.equal(invalidProperty.body.message, 'invalid_contact_message')
 
+  const classifiedBase = {
+    submission_id: '945fc73e-faf0-433a-9baa-23d2890f3d01',
+    inquiry_type: 'website_contact',
+    name: 'SingleName',
+    email: 'topic@example.com',
+    message: 'I would like to ask about this service.',
+  }
+  for (const topic of ['booking', 'staging', 'other', 'property_management', 'rent_while_selling']) {
+    const ownerDetails = topic === 'property_management' || topic === 'rent_while_selling'
+      ? { property_area: 'Docklands', property_type: 'Apartment', current_use: 'Short-term rental' }
+      : {}
+    clientCalls.length = 0
+    const classified = await invoke(publicRoute.handler, { body: { ...classifiedBase, ...ownerDetails, contact_topic: topic } })
+    assert.equal(classified.statusCode, 201)
+    const insert = clientCalls.find((call) => /INSERT INTO guest_site_contact_messages/.test(call.sql))
+    assert(insert)
+    assert.equal(insert.params[2], 'SingleName')
+    const body = Object.keys(ownerDetails).length
+      ? 'Property area / suburb: Docklands\nProperty type: Apartment\nCurrent use: Short-term rental\n\n' + classifiedBase.message
+      : classifiedBase.message
+    assert.equal(insert.params[4], `Enquiry topic: ${topic}\n\n${body}`)
+    const originalMessage = savedContact.message
+    try {
+      savedContact.message = String(insert.params[4])
+      const listedTopic = await invoke(adminListRoute.handler, { query: {} })
+      assert.equal(listedTopic.body[0].message, savedContact.message, 'preserve the original message field')
+      assert.equal(listedTopic.body[0].contact_topic, topic)
+      assert.equal(listedTopic.body[0].message_body, body)
+    } finally {
+      savedContact.message = originalMessage
+    }
+  }
+  for (const topic of ['unrecognised', 'rent_while_selling']) {
+    const invalidTopic = await invoke(publicRoute.handler, { body: { ...classifiedBase, contact_topic: topic } })
+    assert.equal(invalidTopic.statusCode, 400)
+  }
+
+  clientCalls.length = 0
+  const homepageClassified = await invoke(publicRoute.handler, { body: {
+    submission_id: classifiedBase.submission_id,
+    first_name: 'Home',
+    last_name: 'Guest',
+    email: classifiedBase.email,
+    message: classifiedBase.message,
+    contact_topic: 'staging',
+  } })
+  assert.equal(homepageClassified.statusCode, 201)
+  assert.equal(clientCalls.find((call) => /INSERT INTO guest_site_contact_messages/.test(call.sql))?.params[4],
+    `Enquiry topic: staging\n\n${classifiedBase.message}`)
+
   clientCalls.length = 0
   duplicateId = 'existing-contact'
   const duplicate = await invoke(publicRoute.handler, {
@@ -489,6 +602,8 @@ async function main() {
   const listed = await invoke(adminListRoute.handler, { query: { status: 'new' } })
   assert.equal(listed.statusCode, 200)
   assert.equal(listed.body[0].id, savedContact.id)
+  assert.equal(listed.body[0].contact_topic, null)
+  assert.equal(listed.body[0].message_body, savedContact.message)
   assert.deepEqual(poolCalls.at(-1)?.params, ['new'])
 
   const patched = await invoke(adminPatchRoute.handler, {

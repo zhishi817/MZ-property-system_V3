@@ -226,7 +226,7 @@ function PropertyCard({ property, filters }: { property: GuestSiteProperty; filt
           {image
             ? <img src={image} alt={`${title} published property image`} />
             : <div className={styles.photoPending}><span>Photography coming soon</span></div>}
-          <span className={styles.publishedBadge}>Published listing</span>
+          <span className={styles.publishedBadge}>{property.is_new_listing ? 'New Listing' : 'Published listing'}</span>
         </div>
         <div className={styles.propertyCopy}>
           <p className={styles.propertyRegion}>{region}</p>

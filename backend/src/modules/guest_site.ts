@@ -21,12 +21,14 @@ import {
   GuestSiteStayPoliciesSchemaNotReady,
   isGuestSiteAmenitySelectionsSchemaReady,
   isGuestSiteAmenityTemplatesSchemaReady,
+  isGuestSiteFirstPublicationSchemaReady,
   isGuestSiteStayPoliciesSchemaReady,
   assertGuestSiteStayPoliciesSchemaReady,
 } from '../lib/guestSiteSchema'
 import {
   amenityCatalogPayload,
   amenitySelectionSchema,
+  isGuestSiteNewListing,
   companyDefaultAmenityConflicts,
   guestSiteTimeForStorage,
   legacyAmenityCandidateSelections,
@@ -280,11 +282,14 @@ const inquiryPatchSchema = z.object({
   admin_note: z.string().max(4000).nullable().optional(),
 })
 
+const websiteContactTopicSchema = z.enum(['booking', 'property_management', 'rent_while_selling', 'staging', 'other'])
+
 const homepageContactMessageCreateSchema = z.object({
   submission_id: z.string().trim().uuid(),
   first_name: z.string().trim().min(1).max(80),
   last_name: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(180),
+  contact_topic: websiteContactTopicSchema.optional(),
   message: z.string().trim().min(1).max(2000),
 })
 
@@ -301,6 +306,16 @@ const propertyManagementContactMessageCreateSchema = z.object({
 })
 
 const contactMessageCreateSchema = z.union([
+  propertyManagementContactMessageCreateSchema
+    .partial({ property_area: true, property_type: true, current_use: true })
+    .extend({ inquiry_type: z.literal('website_contact'), contact_topic: websiteContactTopicSchema })
+    .superRefine((value, ctx) => {
+      const needsOwnerDetails = value.contact_topic === 'property_management' || value.contact_topic === 'rent_while_selling'
+      if (!needsOwnerDetails) return
+      for (const key of ['property_area', 'property_type', 'current_use'] as const) {
+        if (!value[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required for this enquiry topic' })
+      }
+    }),
   propertyManagementContactMessageCreateSchema,
   homepageContactMessageCreateSchema,
 ])
@@ -367,6 +382,22 @@ function propertyManagementContactMessage(payload: z.infer<typeof propertyManage
     'Enquiry details:',
     payload.message,
   ].join('\n')
+}
+
+const WEBSITE_CONTACT_TOPIC_PREFIX = 'Enquiry topic: '
+function formatWebsiteContactMessage(topic: z.infer<typeof websiteContactTopicSchema>, message: string) {
+  return `${WEBSITE_CONTACT_TOPIC_PREFIX}${topic}\n\n${message}`
+}
+
+function staffContactMessage(row: GuestSiteContactMessage) {
+  const message = row.message || ''
+  const separator = message.indexOf('\n\n')
+  if (separator > 0 && message.startsWith(WEBSITE_CONTACT_TOPIC_PREFIX)) {
+    const topic = websiteContactTopicSchema.safeParse(message.slice(WEBSITE_CONTACT_TOPIC_PREFIX.length, separator))
+    if (topic.success) return { ...row, contact_topic: topic.data, message_body: message.slice(separator + 2) }
+  }
+  const legacyOwnerEnquiry = message.startsWith('Property management enquiry\nPhone: ')
+  return { ...row, contact_topic: legacyOwnerEnquiry ? 'property_management' : null, message_body: message }
 }
 
 function stringList(v: any): string[] {
@@ -609,6 +640,22 @@ async function getSiteConfigRecord() {
   return normalizeSiteConfig(row.data)
 }
 
+const HOMEPAGE_FEATURED_CONFIG_ID = 'home_featured_properties'
+const homepageFeaturedSchema = z.object({
+  property_ids: z.array(z.string().uuid().transform((id) => id.toLowerCase())).max(6),
+}).refine(({ property_ids }) => new Set(property_ids).size === property_ids.length, {
+  path: ['property_ids'],
+  message: 'duplicate_property_ids',
+})
+
+async function getHomepageFeaturedConfig(): Promise<{ property_ids: string[] }> {
+  if (!hasPg || !pgPool) return { property_ids: [] }
+  assertGuestSiteSchemaReady()
+  const result = await pgPool.query('SELECT data FROM guest_site_configs WHERE id=$1 LIMIT 1', [HOMEPAGE_FEATURED_CONFIG_ID])
+  const parsed = homepageFeaturedSchema.safeParse(result?.rows?.[0]?.data)
+  return parsed.success ? parsed.data : { property_ids: [] }
+}
+
 async function saveSiteConfigRecord(data: GuestSiteConfig, userId: string | null) {
   if (!hasPg || !pgPool) {
     fallbackStore.config = { ...data }
@@ -635,6 +682,9 @@ async function listPropertiesWithDisplay(includeUnpublished: boolean) {
     const amenitySelectionsColumn = isGuestSiteAmenitySelectionsSchemaReady()
       ? 'd.amenity_selections'
       : "'[]'::jsonb AS amenity_selections"
+    const firstPublishedColumn = isGuestSiteFirstPublicationSchemaReady()
+      ? 'CASE WHEN isfinite(d.first_published_at) THEN d.first_published_at END AS first_published_at'
+      : 'NULL::timestamptz AS first_published_at'
     const rs = await pgPool.query(
       `SELECT
          p.id,
@@ -671,6 +721,7 @@ async function listPropertiesWithDisplay(includeUnpublished: boolean) {
          d.location_note,
          d.price_label,
          d.booking_highlights,
+         ${firstPublishedColumn},
          d.updated_at
        FROM properties p
        LEFT JOIN guest_site_property_displays d ON d.property_id = p.id
@@ -836,6 +887,7 @@ function shapePublicPropertySummary(row: any) {
     stay_services: effectivePolicy.stay_services,
     sort_order: Number(row?.sort_order || 0),
     is_published: !!row?.is_published,
+    ...(isGuestSiteNewListing(row?.is_published === true, row?.first_published_at) ? { is_new_listing: true as const } : {}),
     bedroom_count: row?.bedroom_count == null ? inferred.bedroom_count : Number(row.bedroom_count),
     bathroom_count: row?.bathroom_count == null ? inferred.bathroom_count : Number(row.bathroom_count),
     bed_count: row?.bed_count == null ? null : Number(row.bed_count),
@@ -1229,8 +1281,15 @@ publicRouter.get('/guest-site/properties', async (req, res) => {
     const featuredOnly = String((req.query as any)?.featured || '').trim() === 'true'
     const locale = normalizeLocale((req.query as any)?.locale)
     const rows = await listPropertiesWithDisplay(false)
-    const list = await Promise.all(rows.map((row: any) => translatePropertySummary(shapePublicPropertySummary(row), locale)))
-    const out = featuredOnly ? list.slice(0, 6) : list
+    const selectedIds = featuredOnly ? (await getHomepageFeaturedConfig()).property_ids : []
+    const rowsById = new Map(rows.map((row: any) => [String(row.id), row]))
+    const selectedRows = selectedIds.flatMap((id) => rowsById.has(id) ? [rowsById.get(id)] : [])
+    const manual = featuredOnly && selectedRows.length > 0
+    const displayRows = manual ? selectedRows : featuredOnly ? rows.slice(0, 6) : rows
+    const out = await Promise.all(displayRows.map(async (row: any, index: number) => {
+      const summary = await translatePropertySummary(shapePublicPropertySummary(row), locale)
+      return manual ? { ...summary, homepage_feature_rank: index + 1 } : summary
+    }))
     return res.json(out)
   } catch (e: any) {
     return guestSiteReadError(res, e, 'guest_site_properties_failed')
@@ -1339,12 +1398,22 @@ publicRouter.post('/guest-site/contact-messages', async (req, res) => {
   const payload = parsed.data
   let guestName = ''
   let message = ''
-  if ('inquiry_type' in payload) {
+  if ('inquiry_type' in payload && payload.inquiry_type === 'website_contact') {
+    guestName = payload.name.replace(/\s+/g, ' ').trim()
+    const ownerTopic = payload.contact_topic === 'property_management' || payload.contact_topic === 'rent_while_selling'
+    const context = [
+      payload.phone ? `Phone: ${payload.phone}` : '',
+      ownerTopic && payload.property_area ? `Property area / suburb: ${payload.property_area}` : '',
+      ownerTopic && payload.property_type ? `Property type: ${payload.property_type}` : '',
+      ownerTopic && payload.current_use ? `Current use: ${payload.current_use}` : '',
+    ].filter(Boolean)
+    message = formatWebsiteContactMessage(payload.contact_topic, context.length ? `${context.join('\n')}\n\n${payload.message}` : payload.message)
+  } else if ('inquiry_type' in payload) {
     guestName = payload.name.replace(/\s+/g, ' ').trim()
     message = propertyManagementContactMessage(payload)
   } else {
     guestName = `${payload.first_name} ${payload.last_name}`.replace(/\s+/g, ' ').trim()
-    message = payload.message
+    message = payload.contact_topic ? formatWebsiteContactMessage(payload.contact_topic, payload.message) : payload.message
   }
   const guestEmail = payload.email.toLowerCase()
   const dedupeHash = contactMessageDedupeHash({ guestName, guestEmail, message })
@@ -1692,6 +1761,42 @@ adminRouter.get('/guest-site/properties', requirePerm('guest_site_properties.vie
   }
 })
 
+adminRouter.get('/guest-site/homepage-featured', requirePerm('guest_site_properties.view'), async (_req, res) => {
+  try {
+    return res.json(await getHomepageFeaturedConfig())
+  } catch (error: any) {
+    return guestSiteReadError(res, error, 'guest_site_homepage_featured_load_failed')
+  }
+})
+
+adminRouter.put('/guest-site/homepage-featured', requirePerm('guest_site_properties.write'), async (req, res) => {
+  const parsed = homepageFeaturedSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'invalid_homepage_featured_properties' })
+  if (!hasPg || !pgPool) return res.status(503).json({ message: 'guest_site_homepage_featured_storage_unavailable' })
+  const selectedIds = parsed.data.property_ids
+  try {
+    assertGuestSiteSchemaReady()
+    if (selectedIds.length) {
+      const eligible = await pgPool.query(
+        `SELECT p.id FROM properties p
+          JOIN guest_site_property_displays d ON d.property_id = p.id
+         WHERE p.id = ANY($1) AND NOT COALESCE(p.archived, false) AND d.is_published = true`,
+        [selectedIds],
+      )
+      if (eligible.rows.length !== selectedIds.length) return res.status(400).json({ message: 'homepage_featured_properties_must_be_published' })
+    }
+    await pgPool.query(
+      `INSERT INTO guest_site_configs (id, data, updated_at, updated_by)
+       VALUES ($1, $2::jsonb, now(), $3)
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+      [HOMEPAGE_FEATURED_CONFIG_ID, JSON.stringify(parsed.data), String((req as any).user?.sub || '').trim() || null],
+    )
+    return res.json(parsed.data)
+  } catch (error: any) {
+    return guestSiteReadError(res, error, 'guest_site_homepage_featured_save_failed')
+  }
+})
+
 adminRouter.get('/guest-site/amenity-catalog', requirePerm('guest_site_properties.view'), (_req, res) => {
   return res.json(amenityCatalogPayload())
 })
@@ -1918,7 +2023,7 @@ adminRouter.get('/guest-site/contact-messages', requirePerm('guest_site_inquirie
              FROM guest_site_contact_messages
             ORDER BY created_at DESC`,
         )
-    return res.json((Array.isArray(rs?.rows) ? rs.rows : []) as GuestSiteContactMessage[])
+    return res.json((Array.isArray(rs?.rows) ? rs.rows : []).map(staffContactMessage))
   } catch (e: any) {
     return res.status(500).json({ message: String(e?.message || 'guest_site_contact_message_list_failed') })
   }
@@ -1956,7 +2061,7 @@ adminRouter.patch('/guest-site/contact-messages/:id', requirePerm('guest_site_in
     )
     const row = rs?.rows?.[0]
     if (!row) return res.status(404).json({ message: 'contact_message_not_found' })
-    return res.json(row as GuestSiteContactMessage)
+    return res.json(staffContactMessage(row as GuestSiteContactMessage))
   } catch (e: any) {
     return res.status(500).json({ message: String(e?.message || 'guest_site_contact_message_save_failed') })
   }

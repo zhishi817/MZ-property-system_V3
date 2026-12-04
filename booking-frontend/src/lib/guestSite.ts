@@ -59,6 +59,7 @@ export type GuestSiteProperty = {
   house_rules: string[]
   sort_order: number
   is_published: boolean
+  is_new_listing?: true
   bedroom_count?: number
   bathroom_count?: number
   bed_count?: number
