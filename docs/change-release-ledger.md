@@ -1,5 +1,68 @@
 # Change Release Ledger
 
+## CRL-20261205-003 — PR #480 executable Guest Site regression mapping
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Continue fixing the failed mandatory checks on the existing five-item website PR #480.
+- **Outcome:** FR-038 registers an executable npm command that runs the identical Guest Site CI suite; no check is relaxed or bypassed.
+
+### Implementation
+
+- The registry audit accepts the repository's npm or ts-node command format. The earlier bare Bash invocation failed FR-038 row 10 and prevented the focused Guest Site step from running in the remote Fast Regression job.
+- Register `npm run test:guest-site:ci` as a wrapper for the unchanged `scripts/ci/run_guest_site.sh`. The GitHub workflow continues to call the same script.
+
+### Files / Areas
+
+- `package.json` — executable root npm alias for the existing suite.
+- `docs/feature-regression-registry.md` — correct the FR-038 execution command.
+- `docs/change-release-ledger.md` — exact scope and verification evidence.
+
+### Impact / Dependencies
+
+- CI tooling/documentation only. No website behavior, API, dependency, lockfile, schema, environment, check predicate or workflow changes. Roll back by reverting the two source hunks together.
+- Existing PR branch head `528e51cc0f29e0b12b45f0ff7cd2f4196ab157b6`; related root/CRL-20261204-002 through root/CRL-20261204-006. MZ-004/141 remain regression only.
+
+### Validation
+
+- `npm run check:feature-registry`: reproduced failure before changes and now passes all 48 sections and 371 mappings (97 mobile file checks deferred because the mobile checkout is absent).
+- `npm run test:guest-site:ci`: PASS, including temporary PostgreSQL 16 publication and HTTP/editorial checks. No hosted databases were accessed.
+- Local Fast Regression passed the 18 workflow-contract checks, 64 ledger tests, registry audit and backend build; stopped at an unrelated localhost test because the Mac tool sandbox denied loopback (EPERM). This is not a full Fast or hosted pass.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `docs/feature-regression-registry.md` — SHA-256: `2ebbba1b1899125dd7b17af1bfa7c10d183009d44d0caea889bdc707df795de8`
+- `package.json` — SHA-256: `2dd2c62a0a777b48e0fae36fe94f0bac6dc8e7663689f6ea1f1caf4e8e5c7f9b`
+
+### Release Attempts
+
+#### RA-20261205-pr480-registry-commit
+
+- Repository: `root`
+- Selected CRLs: CRL-20261205-003
+- Selected CRL identities: root/CRL-20261205-003
+- Intended action: `commit`
+- Branch: `codex/mz-website-five-dec05`
+- Base: `origin/Dev@a96bd99d32e668f19da98ab6e27703a65ab003eb`; fetched at `2026-12-05T07:21:23Z`; exact incremental parent `528e51cc0f29e0b12b45f0ff7cd2f4196ab157b6`.
+- Candidate patch SHA-256: `84ef649c62db1873994a7764e296dde2e5490328bc38363f6307c29622acbc43` (incremental staged source, excluding ledger)
+- Commit SHA: not committed
+- Dependencies: existing PR #480 head.
+- Required validation: PASS; original failure reproduced, registry gate and exact full Guest Site suite passed locally. Hosted checks pending.
+- Shared-hunk review: PASS; only FR-038 command and root npm alias modified against exact PR head.
+- Generated-file review: PASS; none staged.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; user asked to continue the specified FR-038 correction and checks on this PR.
+- Independent review: GO for local commit only. Exact two-hunk source and final ledger reviewed; no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for local commit. No push, merge or deployment authorization.
+
+### Risks / Release Notes
+
+- Existing isolated PostgreSQL test runner owns a new private data directory and Unix socket. No production credentials or database changes.
+- Git state: uncommitted.
+
 ## CRL-20261204-002 — MZ-145 gallery editing and proportional photo layout
 
 - **Repository:** `root`
