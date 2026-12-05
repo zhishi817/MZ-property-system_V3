@@ -62,3 +62,33 @@ export function loadGuestSiteAvailability(propertyId: string, checkin: string, c
     { noStore: true },
   )
 }
+
+export function loadPublicOurStory() {
+  return serverRequest<{ content: import('../app/our-story/storyContent').StoryContent | null }>(
+    '/public/guest-site/content/our-story',
+    { noStore: true },
+  )
+}
+
+export type EditorialAvailability = { terms: boolean; privacy: boolean; blog: boolean }
+export type EditorialCopy = { title: string; summary: string; body: string }
+export type EditorialPublished = EditorialCopy & { publishedAt: string; updatedAt: string }
+export type BlogSummary = { slug: string; title: string; summary: string; publishedAt: string }
+
+const editorialBase = '/public/guest-site/editorial'
+export function loadEditorialAvailability() {
+  return serverRequest<EditorialAvailability>(editorialBase + '/availability', { noStore: true })
+}
+export function loadBlogPage(page: number) {
+  return serverRequest<{ items: BlogSummary[]; hasMore: boolean }>(
+    editorialBase + '/blog?page=' + page, { noStore: true },
+  )
+}
+export async function loadEditorialPage(kind: 'legal' | 'blog', key: string) {
+  try {
+    return await serverRequest<EditorialPublished>(editorialBase + '/' + kind + '/' + encodeURIComponent(key), { noStore: true })
+  } catch (e) {
+    if (e instanceof Error && e.message === 'HTTP 404') return null
+    throw e
+  }
+}

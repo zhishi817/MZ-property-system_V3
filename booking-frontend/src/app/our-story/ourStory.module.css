@@ -92,3 +92,16 @@
 }
 @media (max-width:360px){.heroCopy h1{font-size:3.7rem}.chapter{width:calc(100% - 1.5rem)}}
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition-duration:.01ms!important}}
+
+.hero h1, .chapter h2, .growth h2, .lessons h2, .contactCta h2, .heroNote {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.chapterBody p, .growthBody p, .lessonsCopy p, .heroIntro {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.eyebrow, .textLink, .contactButton, .timeline > div, .storyImage figcaption, .pullQuote, .contactCta p {
+  overflow-wrap: anywhere;
+}

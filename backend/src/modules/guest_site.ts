@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { editorialAdminRouter, editorialPublicRouter } from './guest_site_content'
 import fs from 'fs'
 import multer from 'multer'
 import path from 'path'
@@ -6,7 +7,9 @@ import { z } from 'zod'
 import { requirePerm } from '../auth'
 import { hasPg, pgPool } from '../dbAdapter'
 import { v4 as uuidv4 } from 'uuid'
-import { createHash } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
+import sharp from 'sharp'
+import { defaultStoryContent, emptyStory, storyDraftSchema, storyPublishSchema, storyRecordSchema, type StoryRecord } from '../lib/guestSiteStory'
 import { hasR2, r2Upload } from '../r2'
 import { resizeUploadImage } from '../lib/uploadImageResize'
 import {
@@ -640,6 +643,32 @@ async function getSiteConfigRecord() {
   return normalizeSiteConfig(row.data)
 }
 
+const OUR_STORY_CONFIG_ID = 'page_our_story'
+const storyUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 } })
+
+async function getStoryRecord(): Promise<StoryRecord> {
+  if (!hasPg || !pgPool) return emptyStory
+  assertGuestSiteSchemaReady()
+  const result = await pgPool.query('SELECT data FROM guest_site_configs WHERE id=$1 LIMIT 1', [OUR_STORY_CONFIG_ID])
+  return result.rows[0] ? storyRecordSchema.parse(result.rows[0].data) : emptyStory
+}
+
+async function writeStoryRecord(before: StoryRecord, data: StoryRecord, userId: string | null) {
+  if (!hasPg || !pgPool) return false
+  const params = [OUR_STORY_CONFIG_ID, JSON.stringify(data), userId]
+  const result = before.revision === 0
+    ? await pgPool.query(
+        'INSERT INTO guest_site_configs (id, data, updated_by) VALUES ($1, $2::jsonb, $3) ON CONFLICT (id) DO NOTHING',
+        params,
+      )
+    : await pgPool.query(
+        `UPDATE guest_site_configs SET data=$2::jsonb, updated_by=$3, updated_at=now()
+         WHERE id=$1 AND data->>'revision'=$4`,
+        [...params, String(before.revision)],
+      )
+  return result.rowCount === 1
+}
+
 const HOMEPAGE_FEATURED_CONFIG_ID = 'home_featured_properties'
 const homepageFeaturedSchema = z.object({
   property_ids: z.array(z.string().uuid().transform((id) => id.toLowerCase())).max(6),
@@ -1171,6 +1200,8 @@ async function updateAmenityTemplate(
 
 export const publicRouter = Router()
 export const adminRouter = Router()
+publicRouter.use(editorialPublicRouter)
+adminRouter.use(editorialAdminRouter)
 
 function guestSiteReadError(res: any, error: any, fallbackMessage: string) {
   if (error instanceof GuestSiteSchemaNotReady || error?.code === 'guest_site_schema_not_ready') {
@@ -1250,6 +1281,15 @@ publicRouter.get('/guest-site/config', async (_req, res) => {
     return res.json(data)
   } catch (e: any) {
     return guestSiteReadError(res, e, 'guest_site_config_failed')
+  }
+})
+
+publicRouter.get('/guest-site/content/our-story', async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store')
+    return res.json({ content: (await getStoryRecord()).published })
+  } catch (e: any) {
+    return guestSiteReadError(res, e, 'guest_site_story_read_failed')
   }
 })
 
@@ -1500,6 +1540,81 @@ adminRouter.post('/guest-site/config/hero-images/upload', requirePerm('guest_sit
     return res.status(201).json({ url })
   } catch (e: any) {
     return res.status(500).json({ message: String(e?.message || 'guest_site_hero_upload_failed') })
+  }
+})
+
+adminRouter.get('/guest-site/content/our-story', requirePerm('guest_site_settings.view'), async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store')
+    if (!hasPg || !pgPool) return res.status(503).json({ message: 'guest_site_story_storage_unavailable' })
+    return res.json({ ...(await getStoryRecord()), defaults: defaultStoryContent })
+  } catch (e: any) {
+    return guestSiteReadError(res, e, 'guest_site_story_read_failed')
+  }
+})
+
+adminRouter.put('/guest-site/content/our-story/draft', requirePerm('guest_site_settings.write'), async (req, res) => {
+  const parsed = storyDraftSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'guest_site_story_invalid', fields: parsed.error.issues.map(issue => issue.path.join('.')) })
+  try {
+    if (!hasPg || !pgPool) return res.status(503).json({ message: 'guest_site_story_storage_unavailable' })
+    const current = await getStoryRecord()
+    const next = { ...current, draft: parsed.data.content, revision: current.revision + 1 }
+    const userId = String((req as any)?.user?.sub || '').trim() || null
+    if (current.revision !== parsed.data.revision || !(await writeStoryRecord(current, next, userId))) {
+      return res.status(409).json({ message: 'guest_site_story_version_conflict' })
+    }
+    return res.json(next)
+  } catch (e: any) {
+    return guestSiteReadError(res, e, 'guest_site_story_save_failed')
+  }
+})
+
+adminRouter.post('/guest-site/content/our-story/publish', requirePerm('guest_site_settings.write'), async (req, res) => {
+  const parsed = storyPublishSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'guest_site_story_invalid' })
+  try {
+    if (!hasPg || !pgPool) return res.status(503).json({ message: 'guest_site_story_storage_unavailable' })
+    const current = await getStoryRecord()
+    if (current.revision !== parsed.data.revision) return res.status(409).json({ message: 'guest_site_story_version_conflict' })
+    if (!current.draft) return res.status(409).json({ message: 'guest_site_story_no_draft' })
+    const next = { revision: current.revision + 1, draft: null, published: current.draft }
+    const userId = String((req as any)?.user?.sub || '').trim() || null
+    if (!(await writeStoryRecord(current, next, userId))) return res.status(409).json({ message: 'guest_site_story_version_conflict' })
+    return res.json(next)
+  } catch (e: any) {
+    return guestSiteReadError(res, e, 'guest_site_story_publish_failed')
+  }
+})
+
+adminRouter.post('/guest-site/content/our-story/images', requirePerm('guest_site_settings.write'), (req, res, next) => {
+  storyUpload.single('file')(req, res, err => {
+    if (err) return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ message: 'guest_site_story_image_upload_invalid' })
+    next()
+  })
+}, async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'missing_file' })
+  let image: Buffer
+  try {
+    const decoder = sharp(req.file.buffer, { limitInputPixels: 40_000_000, failOn: 'warning' })
+    const metadata = await decoder.metadata()
+    if (!['jpeg', 'png', 'webp'].includes(metadata.format || '') || (metadata.pages || 1) > 1) {
+      return res.status(415).json({ message: 'guest_site_story_image_type' })
+    }
+    image = await decoder.rotate().resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).webp({ quality: 86 }).toBuffer()
+  } catch {
+    return res.status(415).json({ message: 'guest_site_story_image_type' })
+  }
+  const filename = randomUUID() + '.webp'
+  try {
+    if (hasR2) return res.status(201).json({ url: await r2Upload('guest-site/story/' + filename, 'image/webp', image) })
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ message: 'guest_site_story_image_storage_unavailable' })
+    const dir = path.join(process.cwd(), 'uploads', 'guest-site', 'story')
+    await fs.promises.mkdir(dir, { recursive: true })
+    await fs.promises.writeFile(path.join(dir, filename), image, { flag: 'wx' })
+    return res.status(201).json({ url: '/uploads/guest-site/story/' + filename })
+  } catch {
+    return res.status(500).json({ message: 'guest_site_story_image_upload_failed' })
   }
 })
 
