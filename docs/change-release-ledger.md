@@ -58,6 +58,65 @@
 - Independent review: GO for local commit only. Exact two-hunk source and final ledger reviewed; no P0/P1/P2 findings.
 - Action conclusion: `GO`; blockers: none for local commit. No push, merge or deployment authorization.
 
+#### RA-20261205-pr480-registry-increment-receipt
+
+- Repository: `root`
+- Selected CRLs: CRL-20261205-003
+- Selected CRL identities: root/CRL-20261205-003
+- Intended action: `commit`
+- Branch: `codex/mz-website-five-dec05`
+- Base: `528e51cc0f29e0b12b45f0ff7cd2f4196ab157b6`; fetched at `2026-12-05T07:21:23Z` as the exact existing PR branch boundary. Combined Dev base is recorded below.
+- Candidate patch SHA-256: `84ef649c62db1873994a7764e296dde2e5490328bc38363f6307c29622acbc43`
+- Commit SHA: `34821c956beacb7b0fd52fd5623e1f615c704b67`
+- Dependencies: existing PR #480 head.
+- Required validation: PASS for local registry and Guest Site scope; hosted and full fast checks pending.
+- Shared-hunk review: PASS for the two exact incremental hunks.
+- Generated-file review: PASS.
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; use this receipt only for local metadata.
+- Independent review: GO for the exact incremental local commit.
+- Action conclusion: `GO`; blockers: none for local commit. No push authorization.
+
+#### RA-20261205-pr480-registry-range
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-002, CRL-20261204-003, CRL-20261204-004, CRL-20261204-005, CRL-20261204-006, CRL-20261205-003
+- Selected CRL identities: root/CRL-20261204-002, root/CRL-20261204-003, root/CRL-20261204-004, root/CRL-20261204-005, root/CRL-20261204-006, root/CRL-20261205-003
+- Intended action: `commit`
+- Branch: `codex/mz-website-five-dec05`
+- Base: `origin/Dev@a96bd99d32e668f19da98ab6e27703a65ab003eb`; fetched at `2026-12-05T07:21:23Z`.
+- Candidate patch SHA-256: `a03b647df05e561296bd7a1e07b24181f7ac9456da4a699508c29d523c0309aa`
+- Commit SHA: `34821c956beacb7b0fd52fd5623e1f615c704b67`
+- Hunk layers: [{"end":"528e51cc0f29e0b12b45f0ff7cd2f4196ab157b6","crls":["root/CRL-20261204-002","root/CRL-20261204-003","root/CRL-20261204-004","root/CRL-20261204-005","root/CRL-20261204-006"],"patch_sha256":"6c7a7b395e6a90711cf7b5a2c6051df481fa0c55eda8ef0c2a40bc1f3f5ea4fe"},{"end":"34821c956beacb7b0fd52fd5623e1f615c704b67","crls":["root/CRL-20261205-003"],"patch_sha256":"84ef649c62db1873994a7764e296dde2e5490328bc38363f6307c29622acbc43"}]
+- Dependencies: none
+- Required validation: PASS for local change scope; exact registry gate and Guest Site CI passed; hosted checks pending, and local full Fast suite could not complete under loopback sandbox restrictions.
+- Shared-hunk review: PASS; separate immutable website and FR-038 correction layers isolate the same registry file.
+- Generated-file review: PASS; no generated data or dependency changes in the commit chain.
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; prior five approved units plus the specified CI follow-up. Push of a new exact head not yet authorized.
+- Independent review: GO for local commits only; original five-item source reviewed on the earlier attempt, incremental two-hunk candidate independently reviewed on this attempt.
+- Action conclusion: `GO`; blockers: none for local commit. This receipt does not grant push, merge or deployment.
+
+#### RA-20261205-pr480-registry-push
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-002, CRL-20261204-003, CRL-20261204-004, CRL-20261204-005, CRL-20261204-006, CRL-20261205-003
+- Selected CRL identities: root/CRL-20261204-002, root/CRL-20261204-003, root/CRL-20261204-004, root/CRL-20261204-005, root/CRL-20261204-006, root/CRL-20261205-003
+- Intended action: `push`
+- Branch: `codex/mz-website-five-dec05`
+- Base: `origin/Dev@a96bd99d32e668f19da98ab6e27703a65ab003eb`; fetched at `2026-12-05T07:35:15Z`.
+- Candidate patch SHA-256: `a03b647df05e561296bd7a1e07b24181f7ac9456da4a699508c29d523c0309aa`
+- Commit SHA: `34821c956beacb7b0fd52fd5623e1f615c704b67`
+- Hunk layers: [{"end":"528e51cc0f29e0b12b45f0ff7cd2f4196ab157b6","crls":["root/CRL-20261204-002","root/CRL-20261204-003","root/CRL-20261204-004","root/CRL-20261204-005","root/CRL-20261204-006"],"patch_sha256":"6c7a7b395e6a90711cf7b5a2c6051df481fa0c55eda8ef0c2a40bc1f3f5ea4fe"},{"end":"34821c956beacb7b0fd52fd5623e1f615c704b67","crls":["root/CRL-20261205-003"],"patch_sha256":"84ef649c62db1873994a7764e296dde2e5490328bc38363f6307c29622acbc43"}]
+- Dependencies: none
+- Required validation: PASS for local change scope; exact registry gate and Guest Site CI passed; hosted checks pending, and local full Fast suite could not complete under loopback sandbox restrictions.
+- Shared-hunk review: PASS; separate immutable website and FR-038 correction layers isolate the same registry file.
+- Generated-file review: PASS; no generated data or dependency changes in the commit chain.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; the owner permitted adding only the push ledger receipt, then pushing the unchanged Root content commit `34821c956beacb7b0fd52fd5623e1f615c704b67` to `codex/mz-website-five-dec05` for existing PR #480. No merge or deployment. The report supplies the exact resulting receipt-bearing HEAD.
+- Independent review: GO for the exact content and hunk scope; initial push review independently rehashed both layers and found only the missing push receipt. Exact receipt-bearing push requires a separate final independent GO before execution.
+- Action conclusion: `GO`; blockers: none for the recorded range and authorization, contingent on final independent push GO. No merge or deployment.
+
 ### Risks / Release Notes
 
 - Existing isolated PostgreSQL test runner owns a new private data directory and Unix socket. No production credentials or database changes.
