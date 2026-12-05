@@ -1,17 +1,26 @@
 "use client"
 
-import { App, Button, Card, Col, Form, Input, Row, Space, Typography, Upload } from 'antd'
+import { App, Button, Card, Col, Form, Input, Row, Space, Tabs, Typography, Upload } from 'antd'
 import type { UploadFile } from 'antd/es/upload/interface'
 import { useEffect, useState } from 'react'
 import { API_BASE, authHeaders, getJSON, putJSON } from '../../../lib/api'
 import type { GuestSiteConfig } from '../../../lib/guestSite'
 import StayPolicyManager from './StayPolicyManager'
+import OurStoryEditor from './OurStoryEditor'
+import EditorialEditor from './EditorialEditor'
 
 export default function Page() {
   const [form] = Form.useForm<GuestSiteConfig>()
   const { message } = App.useApp()
   const [heroImages, setHeroImages] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
+  const [tab, setTab] = useState('general')
+
+  useEffect(() => {
+    const section = window.location.hash.slice(1)
+    if (section === 'website-content') setTab('our-story')
+    else if (['our-story', 'terms', 'privacy', 'blog'].includes(section)) setTab(section)
+  }, [])
 
   useEffect(() => {
     getJSON<GuestSiteConfig>('/cms/guest-site/config')
@@ -62,20 +71,10 @@ export default function Page() {
     url,
   }))
 
-  return (
+  const general = (
     <>
-    <Card
-      title="预定网站设置"
-      extra={
-        <Space>
-          <Button type="primary" onClick={submit}>
-            保存设置
-          </Button>
-        </Space>
-      }
-    >
-      <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
-        管理首页 Banner、轮播背景图、品牌介绍、联系方式和 FAQ，这些内容会直接展示在独立的预定网站前台。
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
+        管理首页横幅、品牌简介、联系方式、常见问题及入住服务。编辑官网 Our Story，请切换到同名标签。
       </Typography.Paragraph>
       <Form form={form} layout="vertical" initialValues={{ hero_background_urls: [] }}>
         <Form.Item name="hero_background_urls" hidden>
@@ -228,8 +227,31 @@ export default function Page() {
           </Form.List>
         </Card>
       </Form>
-    </Card>
-    <StayPolicyManager />
+      <div style={{ marginTop: 16 }}><StayPolicyManager /></div>
     </>
+  )
+
+  return (
+    <Card
+      title="预订网站设置"
+      extra={tab === 'general' ? <Button type="primary" onClick={submit}>保存设置</Button> : null}
+    >
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => {
+          setTab(key)
+          const url = new URL(window.location.href)
+          url.hash = key === 'general' ? '' : key
+          window.history.replaceState(window.history.state, '', url)
+        }}
+        items={[
+          { key: 'general', label: '常规设置', children: general },
+          { key: 'our-story', label: 'Our Story', children: <OurStoryEditor /> },
+          { key: 'terms', label: 'Terms & Conditions', children: <EditorialEditor kind="terms" /> },
+          { key: 'privacy', label: 'Privacy Policy', children: <EditorialEditor kind="privacy" /> },
+          { key: 'blog', label: 'Blog', children: <EditorialEditor kind="blog" /> },
+        ]}
+      />
+    </Card>
   )
 }

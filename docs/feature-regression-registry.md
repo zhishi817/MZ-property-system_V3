@@ -759,6 +759,7 @@
 | 详情五宽浏览器流程 | `booking-frontend/tests/property-detail-browser-qa.cjs` | fixture/只读 DEV 浏览器覆盖相册、地图、日期与错误恢复 | partial | `npm run test:browser:property-detail --prefix booking-frontend`; Mac Chrome 当前运行验收另记 CRL |
 | Contact 持久化、去重、失败关闭和后台权限 | `backend/scripts/tests/test_guest_site_contact_messages.ts` | adapter 契约覆盖稳定 submission ID、去重、数据库失败与权限 | sufficient | `npm run test:guest-site-contact-messages --prefix backend` |
 | Contact 七字段表单防重、重试与输入保留 | `booking-frontend/tests/contact-design-browser-qa.cjs` | 五宽 mock 覆盖校验、防重、失败保留与重试；真实 DEV + 登录后台 E2E 仍需单独证据 | partial | `npm run test:browser:contact-design --prefix booking-frontend` |
+| 官网编辑权限、版本冲突、草稿隔离、独立发布与 Blog 状态 | `backend/scripts/tests/test_guest_site_editorial.cjs` | 临时 PostgreSQL + 真实 HTTP：Our Story、条款、隐私、Blog；后台标签读取实际 API 状态字段 | sufficient | `npm run test:guest-site:ci` |
 | guest-site 服务 fail-closed、loopback 与活动会话停止 | `scripts/tests/test_dev_guest_site_services.mjs` | 预览身份检查、活动 token/origin、端口归属、停止与连接释放 | sufficient | `npm run test:dev-guest-site-services` |
 | 登记 DEV 身份、worker 关闭和生产指纹隔离 | `scripts/tests/test_dev_preview_guard.mjs` | 预览环境净化、生产对照与危险 worker 门禁 | sufficient | `npm run test:dev-preview-guard` |
 
@@ -777,6 +778,8 @@
 ### 相关 CRL
 
 - root/CRL-20261014-006：从冻结共享工作树精确恢复展示官网到最新 Dev 基线，并修正首页搜索漏斗。
+
+- root/CRL-20261204-004 / 005 / 006：官网编辑发布及 Blog 状态；使用私有测试库做本地与 CI 回归。
 
 ### 非保护范围
 

@@ -1,5 +1,7 @@
 "use client"
 
+import EditorialLinks from '../../editorial/EditorialLinks'
+
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
@@ -13,6 +15,8 @@ import {
 import type { GuestSiteAvailability, GuestSiteConfig, GuestSiteProperty, GuestSiteStayService } from '../../../lib/guestSite'
 import HomeHeader from '../../home/HomeHeader'
 import { SITE_NAV_ITEMS } from '../../home/siteNavigation'
+import { publicPropertyFaq } from '../../../lib/publicPropertyFaq'
+import PropertyPhotoGallery from './PropertyPhotoGallery'
 import styles from './propertyDetail.module.css'
 
 type DialogName = 'dates' | 'enquiry' | 'photos' | 'rules' | 'cancellation' | null
@@ -498,6 +502,10 @@ export default function PropertyDetailClient({
     const hero = property?.hero_image_url ? [property.hero_image_url] : []
     return [...new Set([...hero, ...source].map(resolveAssetUrl).filter(Boolean))]
   }, [property])
+  const photoTour = useMemo(() => {
+    const source = Array.isArray(property?.gallery_urls) ? property.gallery_urls : []
+    return [...new Set([...source.map(resolveAssetUrl), ...gallery].filter(Boolean))]
+  }, [gallery, property])
   const guestsCapacity = Math.max(1, Number(property?.public_capacity_override || property?.capacity || 1))
   const bedroomCount = Number(property?.bedroom_count || 0)
   const bathroomCount = Number(property?.bathroom_count || 0)
@@ -547,6 +555,8 @@ export default function PropertyDetailClient({
   const checkinTime = formatListingTime(String(property?.checkin_time || '')) || '3PM'
   const checkoutTime = formatListingTime(String(property?.checkout_time || '')) || '10AM'
   const stayServices = publicStayServices(property?.stay_services)
+  const commonQuestions = publicPropertyFaq(initialConfig?.faq_items)
+  const hasQuestions = stayServices.length > 0 || commonQuestions.length > 0
   const contactEmail = String(initialConfig?.contact_email || 'info@mzproperty.com.au').trim()
   const contactPhone = String(initialConfig?.contact_phone || '+61 434 782 499').trim()
   const contactAddress = String(initialConfig?.contact_address || '130 Gladstone St, South Melbourne, VIC 3205').trim()
@@ -761,10 +771,29 @@ export default function PropertyDetailClient({
             <div className={styles.arrivalHeader}><p className={styles.eyebrow}>Stay essentials</p><h2 id="arrival-title">Before you arrive</h2><p>Standard arrival times, optional requests and the key information to review before your stay.</p></div>
             <div className={styles.arrivalTimes} aria-label="Standard check-in and check-out times"><div><span>Check-in</span><strong>{checkinTime}</strong></div><div><span>Check-out</span><strong>{checkoutTime}</strong></div></div>
             <div className={styles.arrivalRequests} id="stay-requests" aria-labelledby="stay-requests-title">
-              <div className={styles.arrivalRequestHeading}><h3 id="stay-requests-title">Frequently asked questions</h3><p>{stayServices.length ? 'Ask in advance. Each request is confirmed manually and depends on availability.' : 'Optional stay-request information has not been published for this property.'}</p></div>
-              {stayServices.length ? <div className={styles.arrivalRequestGrid}>
-                {stayServices.map((service) => <article key={service.key}><span>Q&amp;A</span><h4>{STAY_SERVICE_QUESTIONS[service.key] || service.title}</h4><strong>{service.headline}</strong><p>{service.description}</p><a href="/#contact">Ask the property team <Icon name="arrow" /></a></article>)}
-              </div> : <p className={styles.arrivalServiceEmpty}>Please ask the property team which optional requests are available before making plans.</p>}
+              <div className={styles.arrivalRequestHeading}>
+                <h3 id="stay-requests-title">Frequently asked questions</h3>
+                <div className={styles.arrivalQuestionAction}><a href="/#contact">Ask the property team <Icon name="arrow" /></a></div>
+                <p>{stayServices.length ? 'Stay requests need advance notice and confirmation from the property team.' : hasQuestions ? 'Helpful information before you plan your stay.' : 'Optional stay-request information has not been published for this property.'}</p>
+              </div>
+              {hasQuestions ? (
+                <div className={styles.arrivalQuestionList}>
+                  {stayServices.map((service) => (
+                    <article key={service.key} data-faq-kind="stay-service">
+                      <span className={styles.arrivalQuestionLabel}>Q&amp;A</span>
+                      <h4>{STAY_SERVICE_QUESTIONS[service.key] || service.title}</h4>
+                      <div><strong>{service.headline}</strong><p>{service.description}</p></div>
+                    </article>
+                  ))}
+                  {commonQuestions.map(({ question, answer }) => (
+                    <article key={question} data-faq-kind="common">
+                      <span className={styles.arrivalQuestionLabel}>Q&amp;A</span>
+                      <h4>{question}</h4>
+                      <div><p>{answer}</p></div>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className={styles.arrivalServiceEmpty}>Optional requests can be discussed with our team before making plans.</p>}
             </div>
             {bookingHighlights.length ? <div className={styles.mobileBookingNotes}><strong>Property booking notes</strong><ul>{bookingHighlights.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
             <div className={styles.arrivalDetails}>
@@ -776,7 +805,7 @@ export default function PropertyDetailClient({
         </section>
       </main>
 
-      <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</div><div><h2>Contact</h2><a href={`mailto:${contactEmail}`}>{contactEmail}</a><a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}>{contactPhone}</a><address>{contactAddress}</address></div><div><h2>Legal</h2><span>Terms &amp; Conditions — coming soon</span><span>Privacy Policy — coming soon</span></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd <span>Property detail preview</span></div></footer>
+      <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}<EditorialLinks section="menu" /></div><div><h2>Contact</h2><a href={`mailto:${contactEmail}`}>{contactEmail}</a><a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}>{contactPhone}</a><address>{contactAddress}</address></div><div><h2>Legal</h2><EditorialLinks section="legal" /></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd <span>Property detail preview</span></div></footer>
       <div className={styles.mobileStayBar} data-mobile-stay-bar><button type="button" onClick={(event) => openDialog('dates', event.currentTarget)}><span>{form.checkin && form.checkout ? `${formatDateDisplay(form.checkin)} – ${formatDateDisplay(form.checkout)}` : 'Choose dates'}</span><small>Price confirmed by the team</small></button><button className={styles.primaryButton} data-date-dialog-trigger type="button" onClick={(event) => openDialog('dates', event.currentTarget)}>Select dates <Icon name="arrow" /></button></div>
 
       {dialog ? <div className={styles.dialogOverlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><div ref={dialogRef} className={`${styles.dialog} ${dialog === 'dates' ? styles.dateDialog : ''} ${dialog === 'photos' ? styles.photoDialog : ''}`} role="dialog" aria-modal="true" aria-labelledby="property-dialog-title"><button className={styles.dialogClose} type="button" onClick={closeDialog} disabled={enquiryPending}>Close <Icon name="close" /></button>
@@ -805,7 +834,7 @@ export default function PropertyDetailClient({
             </div>
           </form>}
         </> : null}
-        {dialog === 'photos' ? <><p className={styles.eyebrow}>Property gallery</p><h2 id="property-dialog-title">{property.hero_title}</h2><div className={styles.photoDialogGrid}>{gallery.map((url, index) => <img key={`${url}-modal`} src={url} alt={`${property.hero_title}, photo ${index + 1}`} />)}</div></> : null}
+        {dialog === 'photos' ? <><p className={styles.eyebrow}>Property gallery</p><h2 id="property-dialog-title">{property.hero_title}</h2><PropertyPhotoGallery photos={photoTour} title={property.hero_title} /></> : null}
         {dialog === 'rules' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">House rules</h2><p className={styles.dialogIntro}>{houseRules.length ? 'Review the house rules supplied for this property before your stay.' : 'No property-specific house rules are shown here. Please ask the property team if you need guidance before arrival.'}</p><div className={styles.readingBody}>{houseRules.length ? houseRules.map((rule, index) => <section key={rule}><span>{String(index + 1).padStart(2, '0')}</span><div><h3>Property guidance</h3><p>{rule}</p></div></section>) : <section><span>—</span><div><h3>Need guidance?</h3><p>Please contact the property team if you need guidance before your stay.</p></div></section>}</div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
         {dialog === 'cancellation' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">Cancellation policy</h2><p className={styles.dialogIntro}>{cancellationPolicy ? 'Review the cancellation terms supplied for this property.' : 'Cancellation terms for this property are not shown here.'}</p><div className={styles.readingBody}><section><span>—</span><div><h3>{cancellationPolicy ? 'Cancellation terms' : 'Confirm before booking'}</h3><p>{cancellationPolicy || 'Please ask the property team for the cancellation and refund terms that would apply to your stay before making a decision.'}</p></div></section></div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
       </div></div> : null}
