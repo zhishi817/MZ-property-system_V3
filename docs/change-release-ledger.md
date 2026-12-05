@@ -70,12 +70,12 @@
 - Branch: `codex/mz-website-five-dec05`
 - Base: `origin/Dev@a96bd99d32e668f19da98ab6e27703a65ab003eb`; fetched at `2026-12-05T06:34:56Z`
 - Candidate patch SHA-256: `6c7a7b395e6a90711cf7b5a2c6051df481fa0c55eda8ef0c2a40bc1f3f5ea4fe`
-- Commit SHA: not committed
-- Dependencies: Existing Root Dev guest-site schema/config; five units selected as one scope. No new migration, dependency, or outside release unit.
+- Commit SHA: `0ae7cdc94eb552b5c9ffe760ed05b7e5ad4c6e70`
+- Dependencies: none
 - Required validation: PASS; local `scripts/ci/run_guest_site.sh` completed, including private PostgreSQL first-publication regression. 52/52 booking tests, 13/13 admin editor tests, three backend guest-site contracts, booking and backend TypeScript, isolated Chromium/temporary PostgreSQL for visitor content, photos, FAQs, and enquiry UI. Baseline two admin finance test typing errors unchanged. Hosted object storage not covered.
 - Shared-hunk review: PASS; original selected worktrees three-way integrated for property detail and style; shared paths with earlier scopes use only selected new hunks. Staged coverage: 44 paths and 92 exact source hunks; no unselected paths.
 - Generated-file review: PASS; no dependencies, environment files, generated build outputs or caches staged.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit` (12/05 user replied 提交 to the reviewed five-item scope; no push authorization).
 - Independent review: GO for commit only, independent read-only Codex review 2026-12-05 for the exact staged source fingerprint. Re-review cleared both original P1 findings: Blog API/UI state fields and a repeatable private PostgreSQL HTTP suite mapped to FR-038. Full revised guest-site CI passed. JWT/session integration, hosted object storage and production stay out of commit evidence.
 - Action conclusion: `GO`; blockers: none for local commit. Push authorization is absent.
