@@ -50,7 +50,7 @@ async function checkViewport(browser, config) {
   await openMenuIfNeeded(page, config)
   await page.locator('#mz-primary-nav a[href="/our-story"]').click()
   await page.waitForURL(`${baseUrl}/our-story`)
-  assert.equal(await page.locator('h1').textContent(), 'Built one property at a time.')
+  assert.equal((await page.locator('h1').textContent()).replace(/\s+/g, ' '), 'Built one property at a time.')
   assert.doesNotMatch(await page.locator('main').innerText(), /\bhomes?\b/i, `${config.name} still contains home/homes in Our Story copy`)
   assert.equal(await page.locator('#mz-primary-nav a[aria-current="page"]').textContent(), 'Our Story')
   assert.equal(await page.locator('footer a[href="/our-story"]').count(), 1)

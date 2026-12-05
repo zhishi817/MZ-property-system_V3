@@ -354,6 +354,40 @@ export default function Page() {
     message.success('房源图片上传成功')
   }
 
+  function editGalleryPhoto(index: number, action: 'remove' | 'earlier' | 'later') {
+    const urls = parseLineList(form.getFieldValue('gallery_urls_text') || '')
+    if (!canWriteProperties || index < 0 || index >= urls.length) return
+    const hero = String(form.getFieldValue('hero_image_url') || '').trim()
+    if (action === 'remove') {
+      const [removed] = urls.splice(index, 1)
+      const isDeletingCover = removed === hero && !urls.includes(hero)
+      const nextHero = isDeletingCover ? urls[0] || '' : hero
+      const apply = () => {
+        const current = parseLineList(form.getFieldValue('gallery_urls_text') || '')
+        current.splice(index, 1)
+        if (JSON.stringify(current) !== JSON.stringify(urls) || String(form.getFieldValue('hero_image_url') || '').trim() !== hero) {
+          message.warning('照片列表已更新，请再试一次。')
+          return
+        }
+        form.setFieldsValue({ gallery_urls_text: formatLineList(urls), hero_image_url: nextHero })
+      }
+      if (isDeletingCover) {
+        modal.confirm({
+          title: '删除当前封面照？',
+          content: nextHero ? '删除后，第一张剩余照片会成为封面，你也可以再选其他照片。' : '删除后封面为空，需要重新选一张才可发布。',
+          okText: '删除照片',
+          cancelText: '取消',
+          onOk: apply,
+        })
+      } else apply()
+      return
+    }
+    const destination = action === 'earlier' ? index - 1 : index + 1
+    if (destination < 0 || destination >= urls.length) return
+    ;[urls[destination], urls[index]] = [urls[index], urls[destination]]
+    form.setFieldValue('gallery_urls_text', formatLineList(urls))
+  }
+
   const uploadProps: UploadProps = {
     multiple: true,
     showUploadList: false,
@@ -735,7 +769,7 @@ export default function Page() {
                 <Form.Item label="图片管理">
                   <Space direction="vertical" size={12} className={styles.fullWidth}>
                     <Upload {...uploadProps}><Button>上传房源图片（可多选）</Button></Upload>
-                    <Typography.Text type="secondary">上传仅追加图片，不会覆盖现有照片；点击缩略图按钮可设封面。</Typography.Text>
+                    <Typography.Text type="secondary">上传只追加照片。删除只影响本房源图库，不删除原文件；调整后请保存。封面独立设置。</Typography.Text>
                     {(watchedHeroImageUrl || currentGallery.length) ? (
                       <div className={styles.imageGrid}>
                         {currentGallery.map((url, index) => {
@@ -743,7 +777,15 @@ export default function Page() {
                           return (
                             <div className={isCover ? styles.imageCardCover : styles.imageCard} key={`${url}-${index}`}>
                               <img src={url} alt={`房源图 ${index + 1}`} />
-                              <div><Typography.Text>{isCover ? `图片 ${index + 1} · 当前封面` : `图片 ${index + 1}`}</Typography.Text><Button size="small" type={isCover ? 'primary' : 'default'} onClick={() => form.setFieldValue('hero_image_url', url)}>{isCover ? '封面照' : '设为封面'}</Button></div>
+                              <div>
+                                <Typography.Text>{isCover ? `图片 ${index + 1} · 当前封面` : `图片 ${index + 1}`}</Typography.Text>
+                                <Button size="small" type={isCover ? 'primary' : 'default'} disabled={!canWriteProperties || isCover} onClick={() => form.setFieldValue('hero_image_url', url)}>{isCover ? '封面照' : '设为封面'}</Button>
+                                <Space size={4} wrap>
+                                  <Button size="small" disabled={!canWriteProperties || index === 0} aria-label={`前移图片 ${index + 1}`} onClick={() => editGalleryPhoto(index, 'earlier')}>前移</Button>
+                                  <Button size="small" disabled={!canWriteProperties || index === currentGallery.length - 1} aria-label={`后移图片 ${index + 1}`} onClick={() => editGalleryPhoto(index, 'later')}>后移</Button>
+                                  <Button size="small" danger disabled={!canWriteProperties} aria-label={`删除图片 ${index + 1}`} onClick={() => editGalleryPhoto(index, 'remove')}>删除</Button>
+                                </Space>
+                              </div>
                             </div>
                           )
                         })}

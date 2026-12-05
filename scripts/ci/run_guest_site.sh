@@ -48,3 +48,13 @@ trap cleanup EXIT
 pg_env "$pg_bin/initdb" -D "$tmp/data" -A trust --no-locale
 pg_env "$pg_bin/pg_ctl" -D "$tmp/data" -l "$tmp/postgres.log" -o "-c listen_addresses='' -k $tmp" -w start
 pg_env "$pg_bin/psql" -X -h "$tmp" -d postgres -v ON_ERROR_STOP=1 -f "$root/backend/scripts/tests/test_guest_site_first_publication.sql"
+
+# Separate private fixture; never use DATABASE_URL or hosted credentials.
+pg_env "$pg_bin/createdb" -h "$tmp" guest_site_editorial_test
+pg_env "$pg_bin/psql" -X -h "$tmp" -d guest_site_editorial_test -v ON_ERROR_STOP=1 \
+  -c 'CREATE TABLE schema_migrations (version text PRIMARY KEY);' \
+  -f "$root/backend/scripts/migrations/20261001_guest_site_public_content_schema.sql"
+(
+  cd backend
+  pg_env node -r ts-node/register/transpile-only scripts/tests/test_guest_site_editorial.cjs "$tmp"
+)

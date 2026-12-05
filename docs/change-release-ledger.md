@@ -1,5 +1,398 @@
 # Change Release Ledger
 
+## CRL-20261204-002 — MZ-145 gallery editing and proportional photo layout
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Individually delete and reorder listing photos; pack mixed orientations without blank columns, using the owner's reference.
+- **Outcome:** Dev preview candidate: per-photo delete and move actions, and naturally proportioned public photo rows without a fixed Airbnb pattern.
+
+### Implementation
+
+- Admin edits the existing ordered gallery field using per-photo move or remove controls. No physical file removal; when the last reference matching the cover is removed, the current draft chooses its first remaining photo or clears the cover. Confirm replacement UX before acceptance.
+- Candidate public photo dialog uses intrinsic orientation to pack adjacent photos with no order sorting, and keeps intrinsic proportions in single-column phone mode. Does not add room-level classification or change existing cover-first public browsing.
+- Candidate does not yet implement duplicate-upload warnings. No deployment or on-site data changes.
+
+- Owner confirmed adaptive full-width rows based on intrinsic image aspect ratios, no hard-coded tall/landscape layout or room categories. Preserve editor order in the photo tour separately from the cover shown in the header. Mobile stacks originals.
+- Admin deletes gallery references only, can move each item earlier or later, and confirms replacement when deleting the cover. No automatic physical file deletion.
+
+### Files / Areas
+
+- `frontend/src/app/guest-site/properties/page.tsx` — scoped gallery form controls.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — connect the photo dialog.
+- `booking-frontend/src/app/properties/[id]/PropertyPhotoGallery.tsx` — orientation-aware photo dialog rendering.
+- `booking-frontend/src/app/properties/[id]/photoGalleryRows.ts` — ordered adjacent photo grouping.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — desktop row geometry and mobile stacking.
+- `booking-frontend/tests/photo-gallery-rows.test.mjs` — mixed dimensions, panorama, singleton and invalid aspect-ratio tests.
+- `docs/change-release-ledger.md` — local evidence.
+
+### Impact / Dependencies
+
+- UI only. No migration, API change, file deletion, dependency change, or Production write. Rollback is to discard/revert this candidate. Risks to verify: load-time layout changes, cover replacement, original orientation, manual order and mobile display.
+
+### Validation
+
+- `git diff --check` passed; booking-frontend typecheck, 19 detail tests and 2 gallery row tests passed.
+- Chromium: real Dev detail opened and loaded three real photos; simulated landscape/portrait geometry verified preserved aspect, tight desktop adjacency and vertical mobile order.
+- Isolated admin browser fixture: remove repeated URL, move younger item before older item, confirm cover replacement, save one intercepted PATCH with exact sequence and updated cover; no real data was written. Admin targeted lint had only the existing image-tag warning.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none` after selecting exact candidate source; no generated paths.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `4f5fe090e01ef8b7dafa4bfe7446f55dade2fb5edb9581775499b4abcc3cef76`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `5242801990beecf446f022a952632bcc4d18a0a3c899c764f074aa54377c90ce`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `590a701cfd6e46b316bf6cce5af499ee6a7e1611ca6c61c484a38b7b902dfb26`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `656d14d2d111048313f88308140ac1467528ab861d50232912a600712704af4a`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `8250d024acce829bad1f6dc6cf44b97f0d86a2d5deeae020b78c07ac27cf848c`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `9afd9e8dc92a8079b9602eb6450d6d66ca8112bb40515a41db6469d19dd91011`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `c33e0bc1de616c96b1147b7fa76a1192d9c932c6a5ec7adbd2c2d8d46cd438dc`
+- `booking-frontend/src/app/properties/[id]/PropertyPhotoGallery.tsx` — SHA-256: `84a62f0eb2993ebc3f859d9c04f7e52321da1bf4869075b6835b643f23e569af`
+- `booking-frontend/src/app/properties/[id]/photoGalleryRows.ts` — SHA-256: `f8cc2582a5d18914a699da4d035779fa0c9f2bedb604b3ca60a3478398aed0e7`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `61c4f474d1579c286b49ff33a6c6253ab660ad562efa4b96190c9e859bbea252`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `633301f62344d49cbefb6b3f7d501b7cf9985cc48d79e6e5fb1d952eb832c94d`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `aff9ea5d7d488b7c14354bacb1e4de675a4a4835ea4205351be8dbca58cc2abc`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `fc7893e83b018a179c723dbbeb7b047266a1c17c13819b8f1f866f04f097d6bc`
+- `booking-frontend/tests/photo-gallery-rows.test.mjs` — SHA-256: `9485bdaa6b78fc69f2d171128553a2e37726b9cbcbc204c89608f9306c8c41fe`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `1851210001faf7fde476248c362c4134c52557e3d37a53f4a3bf5a9ba9ed8fc1`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `29827d818281728c41db6cd0c4eb3c15d1e2f67547eb42a9820067aceb231745`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `d7115a2fb8c921dcbb27dcebfab9a3a79c58b556c0aef9697c7d856d3ddabcfb`
+
+### Release Attempts
+
+#### RA-20261205-website-five-commit
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-002, CRL-20261204-003, CRL-20261204-004, CRL-20261204-005, CRL-20261204-006
+- Selected CRL identities: root/CRL-20261204-002, root/CRL-20261204-003, root/CRL-20261204-004, root/CRL-20261204-005, root/CRL-20261204-006
+- Intended action: `commit`
+- Branch: `codex/mz-website-five-dec05`
+- Base: `origin/Dev@a96bd99d32e668f19da98ab6e27703a65ab003eb`; fetched at `2026-12-05T06:34:56Z`
+- Candidate patch SHA-256: `6c7a7b395e6a90711cf7b5a2c6051df481fa0c55eda8ef0c2a40bc1f3f5ea4fe`
+- Commit SHA: not committed
+- Dependencies: Existing Root Dev guest-site schema/config; five units selected as one scope. No new migration, dependency, or outside release unit.
+- Required validation: PASS; local `scripts/ci/run_guest_site.sh` completed, including private PostgreSQL first-publication regression. 52/52 booking tests, 13/13 admin editor tests, three backend guest-site contracts, booking and backend TypeScript, isolated Chromium/temporary PostgreSQL for visitor content, photos, FAQs, and enquiry UI. Baseline two admin finance test typing errors unchanged. Hosted object storage not covered.
+- Shared-hunk review: PASS; original selected worktrees three-way integrated for property detail and style; shared paths with earlier scopes use only selected new hunks. Staged coverage: 44 paths and 92 exact source hunks; no unselected paths.
+- Generated-file review: PASS; no dependencies, environment files, generated build outputs or caches staged.
+- Technical state: `verified`
+- User authorization: `selected-for-commit` (12/05 user replied 提交 to the reviewed five-item scope; no push authorization).
+- Independent review: GO for commit only, independent read-only Codex review 2026-12-05 for the exact staged source fingerprint. Re-review cleared both original P1 findings: Blog API/UI state fields and a repeatable private PostgreSQL HTTP suite mapped to FR-038. Full revised guest-site CI passed. JWT/session integration, hosted object storage and production stay out of commit evidence.
+- Action conclusion: `GO`; blockers: none for local commit. Push authorization is absent.
+
+- 2026-12-05 `root/website-five-integration-01`: local integration and testing only, as approved in the discussion. Selected units: `root/CRL-20261204-002`, `root/CRL-20261204-003`, `root/CRL-20261204-004`, `root/CRL-20261204-005`, `root/CRL-20261204-006`. Destination for a later PR: Root `Dev`; no release branch created. Base `origin/Dev` at `a96bd99d32e668f19da98ab6e27703a65ab003eb`, fetched 2026-12-05T06:21:17Z. Source patch SHA-256, including untracked source and excluding this ledger: `bd072f030f6502504ac816c21f0a30e110aac27f02141d277b70620b2a07c4b7`; this is not a staged or committed fingerprint. Source-only candidate; no commit, push, PR, deployment or OTA authorization. Commit gate not verified: separate approval, exact staged-scope check and independent review not performed.
+- Combined check: both PropertyDetail imports are retained; photo viewer, FAQ and editorial links coexist in the same renderer. MZ-004 and MZ-141 are regression scope only, not included as changes. The existing settings table is reused; no new migration, dependency or production data change.
+- Combined validation: guest tests 52/52, property-editor tests 13/13, three backend guest-site contract suites, guest and backend TypeScript, whitespace and ledger coverage passed. Full admin typecheck still has the two unchanged finance-test errors. Isolated Chromium passed mobile/desktop gallery and FAQ, ordered photo save with intercepted fixture, stay enquiry at 390 and 1280 px with intercepted submission, and story/editorial publish-to-public-page against temporary PostgreSQL. No hosted Dev upload to R2 or production validation was performed.
+
+## CRL-20261204-003 — MZ-007 pull site FAQ into the public property detail
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Show the CMS FAQ on the property's Before you arrive section, not on Contact us; keep per-property stay-service policies authoritative.
+- **Outcome:** Verified local Dev preview. General questions display in the existing detail FAQ alongside applicable stay services without duplicate policy questions.
+
+### Implementation
+
+- Render saved config FAQ entries in the existing detail FAQ only. Keep early check-in, late check-out and luggage policy sourced only from effective property stay services.
+- Owner’s latest follow-up: three desktop columns flowing into multiple rows, one mobile column; each separated card retains a vertical question and answer, and the sole contact link appears on the FAQ header’s top right, and every card displays its Q&A label.
+- Suppress duplicate or untranslated entries; map the two known Dev legacy questions and answers. For Netflix/streaming, display conditional own-account guidance without asserting availability at every property.
+
+### Files / Areas
+
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — render both question sources in one detail panel.
+- `booking-frontend/src/lib/publicPropertyFaq.ts` — sanitize entries, filter managed stay topics, map known legacy content and handle streaming.
+- `booking-frontend/tests/public-property-faq.test.mjs` — focused duplication, legacy text and non-guarantee tests.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — responsive spaced FAQ cards and shared contact link.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — keep managed questions in the revised markup.
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — verify responsive columns, vertical answers, and a single contact link.
+- `docs/change-release-ledger.md` — candidate record.
+
+### Impact / Dependencies
+
+- Frontend only. Reuses the existing public config and property endpoint. No API, schema, settings, dependencies, production write, or CMS migration. Can revert this frontend diff without changing existing stored content.
+- The public property-detail preview uses Dev's actual data. The production Netflix entry is absent from Dev. Its conditional wording is verified through an isolated detail render fed with read-only public CMS content; no production deployment occurred.
+
+### Validation
+
+- Booking frontend typecheck, 19 existing property detail checks and 3 focused tests passed.
+- Chrome Dev preview: same detail section showed three stay services and two saved Dev FAQ items; original fee and 3PM/10AM values remained visible. No writes.
+- Isolated detail render using production's public FAQ and the published Dev A$20 late-checkout service: exactly one effective late-checkout row when enabled, none when disabled, and one qualified Netflix entry in both states. No database or public preview modification.
+- Final Chromium measurements at 320, 390, 1024 and 1440 px: five separated real Dev cards, 1/1/3/3 columns, answers below their questions, five Q&A labels and one top-right contact action with no overlap. All 22 focused tests and typecheck passed.
+- Not staged, committed, pushed, or deployed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none` after selecting exact candidate source; no generated paths.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `4f5fe090e01ef8b7dafa4bfe7446f55dade2fb5edb9581775499b4abcc3cef76`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `5242801990beecf446f022a952632bcc4d18a0a3c899c764f074aa54377c90ce`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `590a701cfd6e46b316bf6cce5af499ee6a7e1611ca6c61c484a38b7b902dfb26`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `656d14d2d111048313f88308140ac1467528ab861d50232912a600712704af4a`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `8250d024acce829bad1f6dc6cf44b97f0d86a2d5deeae020b78c07ac27cf848c`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `9afd9e8dc92a8079b9602eb6450d6d66ca8112bb40515a41db6469d19dd91011`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `c33e0bc1de616c96b1147b7fa76a1192d9c932c6a5ec7adbd2c2d8d46cd438dc`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `61c4f474d1579c286b49ff33a6c6253ab660ad562efa4b96190c9e859bbea252`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `633301f62344d49cbefb6b3f7d501b7cf9985cc48d79e6e5fb1d952eb832c94d`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `aff9ea5d7d488b7c14354bacb1e4de675a4a4835ea4205351be8dbca58cc2abc`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `fc7893e83b018a179c723dbbeb7b047266a1c17c13819b8f1f866f04f097d6bc`
+- `booking-frontend/src/lib/publicPropertyFaq.ts` — SHA-256: `06a3af3fdb6673895e5ae4c86649815a4a173be249f2f8ba57bbc65ab8642a91`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `0e781a0b47dd730f34584bf97a6b50125f8b128e73616eac8608b73b73cc0549`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `11796c23fb1632f8285177a9abd9b44cb13527be1b9d207b3bca2d3abe15bb8e`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `2ebfc1c2ec85e6f7fbb0f450e31491e610644d42cbf1adf29c1e35e8f16a4511`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `a4cf3cd9c357b80ed95bf4679fce9e9b94921c2c1111e72010487e186cf8bc62`
+- `booking-frontend/tests/public-property-faq.test.mjs` — SHA-256: `8dc6b7716a9e9961c83b603acc580e84d1337ff52b7f37f3ee624189f15c2e5a`
+
+## CRL-20261204-004 — MZ-006 editable Our Story content
+
+- **Repository:** `root`
+- **Status:** ready
+- **Request:** Add editing under the existing booking-site settings and preview Our Story first; defer Blog, Terms & Conditions, and Privacy Policy.
+- **Outcome:** Update the existing English sections and four images; preview the actual guest layout, save separately, then publish the saved revision. Default page and other settings remain unchanged until publication.
+
+### Implementation
+
+- Use the existing view/write permissions, one dedicated JSONB config key, and conditional revision writes to prevent overwriting concurrent changes. Only the published snapshot reaches the public API; the draft preview is sent in browser memory to the configured guest origin with a per-open nonce.
+- Transcode bounded JPEG/PNG/WebP uploads to WebP. Replacing a stock image clears its original image-specific caption/alt; the operator supplies new alt. Uploaded media can be accessed by URL independently of page publication; the editor states that only public-ready images should be uploaded.
+
+### Files / Areas
+
+- `backend/src/modules/guest_site.ts` — draft, published, and image routes.
+- `backend/src/lib/guestSiteStory.ts` — validation and versioned DTOs.
+- `backend/src/lib/story-defaults.json` — editor defaults.
+- `backend/tsconfig.json` — typed JSON imports.
+- `frontend/src/app/guest-site/settings/page.tsx` — add tab without adding navigation or moving routes.
+- `frontend/src/app/guest-site/settings/OurStoryEditor.tsx` — editor and preview drawer.
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — existing design, editable content.
+- `booking-frontend/src/app/our-story/ourStory.module.css` — line breaks and overflow handling.
+- `booking-frontend/src/app/our-story/page.tsx` — published content only.
+- `booking-frontend/src/app/our-story/story-defaults.json` — original text and illustration failover.
+- `booking-frontend/src/app/our-story/storyContent.ts` — field and image allowlisting at render.
+- `booking-frontend/src/app/our-story-preview/page.tsx` — unindexed preview shell.
+- `booking-frontend/src/app/our-story-preview/StoryPreview.tsx` — configured-origin preview using the actual renderer.
+- `booking-frontend/src/lib/serverApi.ts` — uncached published lookup.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — preserved defaults and contract checks.
+- `booking-frontend/tests/our-story-browser-qa.cjs` — whitespace-normalized heading check.
+
+### Impact / Dependencies
+
+- Uses existing `guest_site_configs` and media storage; no schema migration or dependency change. Verify configured admin/guest origins and public R2 read-back in the deployed Dev environment before release. Rollback code serves the prior hardcoded page without deleting saved data.
+
+### Validation
+
+- Local PostgreSQL and HTTP: unauthorized/forbidden, strict validation and transcode, concurrent save compare-and-set, stale publish refusal, draft not public, published read-back and separate homepage record retained.
+- Chrome: actual admin editor and guest renderer completed preview, save, independent guest reload, confirm publish and new content; local fixture cleaned afterward. Authenticated real Dev admin on the Mac also rendered the editor and the real preview, with story writes isolated locally.
+- Owner feedback: match the adjacent inquiry-management page by placing tabs inside the settings card, with one explicitly named Our Story entry and a direct link. Existing general settings remain separate.
+- Guest homepage contracts 18/18; Our Story five screen sizes and reduced motion passed; backend and guest TypeScript pass; admin TypeScript reports the same two unrelated baseline finance-test errors. No commit, push, deploy, official object upload, or Dev/production content mutation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none` after selecting exact candidate source; no generated paths.
+- `backend/src/lib/guestSiteStory.ts` — SHA-256: `4a2de0e8ad5cd03d0dc7cde64a212296cf04f0dc1d2fbf8a5fca44e39eb12945`
+- `backend/src/lib/story-defaults.json` — SHA-256: `0789f5932cf5663f777c82a577c4542aa79047dd925dce68afaa3f5bd95e88d8`
+- `backend/src/modules/guest_site.ts` — SHA-256: `1e7301891566078a91f682ac2e6c8d395657c24f86903ebad6ba583c996ca51e`
+- `backend/src/modules/guest_site.ts` — SHA-256: `78f40fca2a4b25a8c005d78b4c8b505893fcb6b161208399c809a2f0934dde87`
+- `backend/src/modules/guest_site.ts` — SHA-256: `a5238da63717f096d7d4d8bd5b8801b524da8b3ca5823b72367fde43532070ab`
+- `backend/src/modules/guest_site.ts` — SHA-256: `b049295cf8f177953e2b315033473c69942b403d769caf106914c6b65fa37081`
+- `backend/src/modules/guest_site.ts` — SHA-256: `daea553ffebf80f763b874e5cdb3a0dc06d60986988bc8cb1e9ebfbb77967a1c`
+- `backend/src/modules/guest_site.ts` — SHA-256: `fa92f2fa703699354865fe5f223f4cde820cd9f72c217972f697f9fd6158a3f0`
+- `backend/tsconfig.json` — SHA-256: `59872f73fee7ea6c35a5cb05f13a8cc62ad2953e8e5356cd602d987ea5e14d7a`
+- `booking-frontend/src/app/our-story-preview/StoryPreview.tsx` — SHA-256: `5c693e4fd1160be251b45d6ba4e8ab1c50c08a0569d95b3283604d698c0ba815`
+- `booking-frontend/src/app/our-story-preview/page.tsx` — SHA-256: `64ac097a389f01cd507ec978bdad3c7296cca344689ae265447113fbb38c7d75`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `17491f9e10eb1bb91b57a715037269b1ea9da263c5e284da5cbd80d5e09d853f`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `22f19f019271507e1d258d205e4acc26a1a4e1a49d2d99f8454272ab4173a07d`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `30b89db15bda84e33a6d4ee139cf82e376cb40a161dd65a5b495014bcef2a1db`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `52ddd20f44efb2060ae9df9536a54ebfa3ae581611c278805d5218ed26da8e6e`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `65562840da4a203670bc0f1db5cb6537392290adbb89943ea1fe2cc022c112df`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `703900252dd08a16bb14c06e0155e598744e731b21383a63faec09741b52dfdb`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `72446f2229eba37d825ec96689739f64f22e34fcb9ab1efc6886939e85bcdf07`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `7bc434a18be28a3aed1e1b0a1371caad3970807cd11b91748633ae2c76fbf6f0`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `8207749724a6303e94dd5251da6ff06a485fa0dd4e2ba9afa1219e003f5f71f0`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `85680f184a21bfcdc2f64bf8de788e389a76c28ac0301998db188d22be77b52f`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `9e3d2e172d2b371f00e67a0c48a4f5bccd86c47fd9055f3579362c84f7129c3f`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `a674bb5f5bba2f322835d06d2c075a06c4bdbf32b666191b5f52e843203ffcf8`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `c8b08a57cdc2dc491c2f08b9bfc247661e76a6232c23bec25e2ce1ff5ec79b5c`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `cd36e2461a2c4cf98c2ac8633a6b1cd9d2a6de13f4ce4e556e0d724246557513`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `d6cfd22a48d187d9c48b0c809255c09e0128b26ff87f7c183d9e1405976d5e3c`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `dfecb82dc25b327969a52243b9075b0d63ba9a29d025f82ef0fd2a82a4b2e22d`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `e43506eaa48743c71f75f049406e1d2aa1e19bb178538ce273bf105b2e76a625`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `e5e2ab46e887f1e30e77d24020cb7eef38b927df390e9a009e2a0cfbb2e3c8d1`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `ef6c7f857bc3faf03f559133316edae3cd49cc495ae8f481a5ae8f1dfd950ab8`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `f892623f4e8cf609847bf067e89b324c0e2ed3fb00241c0f3e677b3f8e276def`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `a817672f90dd60711da50e0c537719798dd07483554741f95e5c3e5d5e58647b`
+- `booking-frontend/src/app/our-story/page.tsx` — SHA-256: `828db45af1e36ea864e6d28fbbcd2a52d69c578146c6c58442a7f12057179c72`
+- `booking-frontend/src/app/our-story/page.tsx` — SHA-256: `c8a72e77be77af668451266661ae10aefe1820d5acc7dbf02bbda40f74e6f16c`
+- `booking-frontend/src/app/our-story/story-defaults.json` — SHA-256: `90e90513d1543cc4ccd91c6be2190949690286f3f308cbd63def5edce0e1a99b`
+- `booking-frontend/src/app/our-story/storyContent.ts` — SHA-256: `5226cd57153429438e7330f5d2c766cc24348c8dce542904aa0496c2d765bf17`
+- `booking-frontend/src/lib/serverApi.ts` — SHA-256: `78dfed249f63b624a3f54d148e98b468615f198678e22e2d534c2767df2573ba`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `70722278ef669c91b8428d02a2ae6306737251e4f3b5dc611ef8224916458a2f`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `b8ef47467269cf2daec23bc5f2e3f66f6708f064e1060ef59eaab33a57cd5a33`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `e9e971d66c4096381dd61b7aaa5d7829f4bb03fd9e095c590871fa9ec609c992`
+- `booking-frontend/tests/our-story-browser-qa.cjs` — SHA-256: `65654a101b62e97125f7fcab6df16ae3cda96336933dc2b587f34a69d41cd38a`
+- `frontend/src/app/guest-site/settings/OurStoryEditor.tsx` — SHA-256: `065570e09c3cfd0cb9e483cef7af7e6f75f2a72b7b12cb14d25c2d0438240893`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1515050812f2529222ba4f561f7c1a0fb261704b4268139ebc84c1aa9b0e3b44`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1d392aec97626c566d1c887e5aecf242e80eeb55026665baf37abcd186860c2b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1fc647fc3dcb039aaa7418041dc76e8fb1c07bf1245ea7727bebfbf7f29cd11b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `50b8da86bc9ee3eec4f998545a8f16d6ad330ee13a76789602bb385266e4963f`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `564c0dd9a4fa573758fca6c4a7156ffb85b5a5ef396513f1ce5fa63fb7350037`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `be0a12f90a29109d1e0b8bf1d4c5998ec798f4b4511f0887c46b88c72a2d4b9b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `fcb1f7833dbfbc0c05eaf5b179effda6b60c0d496c5fd0c2fe0cb79742dce6d2`
+
+### Release Attempts
+
+- None.
+
+## CRL-20261204-005 — MZ-146 standalone Terms and Privacy editing
+
+- **Repository:** `root`
+- **Status:** ready
+- **Request:** Add separately named Terms & Conditions and Privacy Policy tabs, API and durable storage in the same site-settings release.
+- **Outcome:** Existing footer labels remain Coming soon until each page is published independently.
+
+### Implementation
+
+- Add one fixed record per legal page with an isolated draft, explicit publish, and optimistic revision checks. The public API projects only the published content.
+- Authorized editors use the same settings permissions and actual guest renderer for a memory-only preview. Plain text is escaped; no official policy text is installed.
+- Footer availability is based on the separately published state of each document. Other existing site-config records are untouched.
+
+### Files / Areas
+
+- `backend/src/modules/guest_site.ts` — mount new, scoped admin and public routes.
+- `backend/src/modules/guest_site_content.ts` — fixed legal IDs, shared publishing/storage, public readiness.
+- `frontend/src/app/guest-site/settings/page.tsx` — distinct tabs and deep links.
+- `frontend/src/app/guest-site/settings/EditorialEditor.tsx` — shared editor and preview.
+- `booking-frontend/src/lib/serverApi.ts` — published-content client.
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — actual visitor content renderer.
+- `booking-frontend/src/app/editorial/editorial.module.css` — scoped responsive layout.
+- `booking-frontend/src/app/editorial/EditorialLinks.tsx` — independently condition footer links on published availability.
+- `booking-frontend/src/app/api/editorial-availability/route.ts` — same-origin readiness lookup.
+- `booking-frontend/src/app/content-preview/EditorialPreviewClient.tsx` — private in-memory preview.
+- `booking-frontend/src/app/content-preview/page.tsx` — non-indexed preview route.
+- `booking-frontend/src/app/terms/page.tsx` — terms page.
+- `booking-frontend/src/app/privacy/page.tsx` — privacy page.
+- `booking-frontend/src/app/home/SiteFooter.tsx` — shared footer legal links.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — detail page footer links.
+
+### Impact / Dependencies
+
+- No new table, column, package, or migration. Reuse `guest_site_configs` as separate JSONB records, not the home or Our Story row. Shared API/editor/preview with `root/CRL-20261204-006`; selected together by user. Verify configured admin/guest preview origins before release. Rollback code preserves records without displaying them.
+- No commit, push, deploy, production data mutation, or formal policy approval.
+
+### Validation
+
+- Backend and guest TypeScript pass. Admin TypeScript has the two known unrelated finance-test failures. Real local PostgreSQL and Chrome verify separate Terms/Privacy publication, draft isolation, optimistic concurrency, no HTML execution, and original default footer state. The authenticated Mac Dev preview displayed both editors. Guest contracts 47/47.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none` after selecting exact candidate source; no generated paths.
+- `backend/src/modules/guest_site.ts` — SHA-256: `1e7301891566078a91f682ac2e6c8d395657c24f86903ebad6ba583c996ca51e`
+- `backend/src/modules/guest_site.ts` — SHA-256: `78f40fca2a4b25a8c005d78b4c8b505893fcb6b161208399c809a2f0934dde87`
+- `backend/src/modules/guest_site.ts` — SHA-256: `a5238da63717f096d7d4d8bd5b8801b524da8b3ca5823b72367fde43532070ab`
+- `backend/src/modules/guest_site.ts` — SHA-256: `b049295cf8f177953e2b315033473c69942b403d769caf106914c6b65fa37081`
+- `backend/src/modules/guest_site.ts` — SHA-256: `daea553ffebf80f763b874e5cdb3a0dc06d60986988bc8cb1e9ebfbb77967a1c`
+- `backend/src/modules/guest_site.ts` — SHA-256: `fa92f2fa703699354865fe5f223f4cde820cd9f72c217972f697f9fd6158a3f0`
+- `backend/src/modules/guest_site_content.ts` — SHA-256: `dbde5bca0baf83918e68ee400509ef11092c1037fc9cf26fbaa52248d28cc816`
+- `booking-frontend/src/app/api/editorial-availability/route.ts` — SHA-256: `dcce547b95dfa5cbd0b6022846fb9b0c33e9d96fa30f78fe2505ec6cd4b436b0`
+- `booking-frontend/src/app/content-preview/EditorialPreviewClient.tsx` — SHA-256: `a47e95af3423f126b8d47a7e4389aafbbba1769c89871e9672351609a067d689`
+- `booking-frontend/src/app/content-preview/page.tsx` — SHA-256: `dd4ef6826060f228024c5b51b1a2c7e904421981855f218bba5784cfc902bb41`
+- `booking-frontend/src/app/editorial/EditorialLinks.tsx` — SHA-256: `427895e68fb2a11d4891ea65f4ac4afd286707d4d72eef5d6bdd5283da4748c0`
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — SHA-256: `e2e15bba72a9d718a594631c46dd9818ffdeb6c1d2b05be0bfdd0e99ec5b0763`
+- `booking-frontend/src/app/editorial/editorial.module.css` — SHA-256: `f817c722a53aa9791b5ec7a3e9bcc026b96c39fcdc3a81c2d4301072a0c1fd9b`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `13caa39c4853e6356afa38a7218b708099853a4c938cd64556a4ebdc140f8791`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `2a3b6bce16f4012b241d7e439eb921d820f015dd229251d52463b86187efeadb`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `6dfe5092f1f70e447597b98b99c0ecd5daadee84be83525ef63cae71b0e9abc7`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `566af555ba92fcb58e266be1c97905430b3c9402bb1e5bc40bf49e832aaeebbb`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `4f5fe090e01ef8b7dafa4bfe7446f55dade2fb5edb9581775499b4abcc3cef76`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `5242801990beecf446f022a952632bcc4d18a0a3c899c764f074aa54377c90ce`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `590a701cfd6e46b316bf6cce5af499ee6a7e1611ca6c61c484a38b7b902dfb26`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `656d14d2d111048313f88308140ac1467528ab861d50232912a600712704af4a`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `8250d024acce829bad1f6dc6cf44b97f0d86a2d5deeae020b78c07ac27cf848c`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `9afd9e8dc92a8079b9602eb6450d6d66ca8112bb40515a41db6469d19dd91011`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `c33e0bc1de616c96b1147b7fa76a1192d9c932c6a5ec7adbd2c2d8d46cd438dc`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `c29b4b19d4c1afb5446b34549dd2251809b445455d3a40ed439e4baefb038eff`
+- `booking-frontend/src/lib/serverApi.ts` — SHA-256: `78dfed249f63b624a3f54d148e98b468615f198678e22e2d534c2767df2573ba`
+- `frontend/src/app/guest-site/settings/EditorialEditor.tsx` — SHA-256: `9ff4fcb85c2d981069310eb257ffec4cc50bd871118fe15365c4ed1a4e9c4e45`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1515050812f2529222ba4f561f7c1a0fb261704b4268139ebc84c1aa9b0e3b44`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1d392aec97626c566d1c887e5aecf242e80eeb55026665baf37abcd186860c2b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1fc647fc3dcb039aaa7418041dc76e8fb1c07bf1245ea7727bebfbf7f29cd11b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `50b8da86bc9ee3eec4f998545a8f16d6ad330ee13a76789602bb385266e4963f`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `564c0dd9a4fa573758fca6c4a7156ffb85b5a5ef396513f1ce5fa63fb7350037`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `be0a12f90a29109d1e0b8bf1d4c5998ec798f4b4511f0887c46b88c72a2d4b9b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `fcb1f7833dbfbc0c05eaf5b179effda6b60c0d496c5fd0c2fe0cb79742dce6d2`
+
+### Release Attempts
+
+- None.
+
+## CRL-20261204-006 — MZ-140 Blog editor and article routes
+
+- **Repository:** `root`
+- **Status:** ready
+- **Request:** Add Blog as a named editor alongside the legal pages, including APIs, storage and a public article route.
+- **Outcome:** Each article can be created, previewed, saved and published independently, with its own stable URL. Unpublishing removes public visibility while preserving content.
+
+### Implementation
+
+- List article summaries with pagination and include only published records in the public list, detail and sitemap. Publish checks the exact saved revision.
+- A separate storage key per article slug prevents collisions or changes to home/Our Story and legal pages. Public Blog discovery appears when an article is published.
+
+### Files / Areas
+
+- `backend/src/modules/guest_site_content.ts` — blog slug, listing and publish/unpublish persistence.
+- `frontend/src/app/guest-site/settings/page.tsx` — Blog entry.
+- `frontend/src/app/guest-site/settings/EditorialEditor.tsx` — Blog list, add, edit, draft, preview, publish and unpublish.
+- `booking-frontend/src/lib/serverApi.ts` — blog reader.
+- `booking-frontend/src/app/blog/page.tsx` — public article list.
+- `booking-frontend/src/app/blog/[slug]/page.tsx` — article and metadata.
+- `booking-frontend/src/app/editorial/EditorialLinks.tsx` — blog footer readiness.
+- `booking-frontend/src/app/sitemap.ts` — published article discovery.
+
+- `backend/scripts/tests/test_guest_site_editorial.cjs` — isolated PostgreSQL and real HTTP regression plus Blog list contract.
+- `scripts/ci/run_guest_site.sh` — CI selects this repeatable publication regression.
+- `docs/feature-regression-registry.md` — FR-038 maps editorial publication checks.
+
+### Impact / Dependencies
+
+- Same shared API/editor/footer and no-migration storage as `root/CRL-20261204-005`, selected together. Revert guest routes to remove entry points without deleting records. No official article content seeded.
+- No commit, push, deploy or production data mutation.
+
+### Validation
+
+- Temporary PostgreSQL and Chrome verified create, preview, draft, publish, unpublish, direct link, list, and sitemap. An already-published article kept the old public title during a re-edit and retained the same slug/publication time after publishing the revised title. The authenticated Mac Dev preview displayed the Blog list and new-article entry. All QA records removed from the temporary instance.
+- 2026-12-05 pre-commit correction: admin list consumes `isPublished` and `hasDraft` from the existing endpoint. Real loopback browser/temporary PostgreSQL assertions passed for published/no-draft and unpublished/has-draft list rows after unpublish; backend response fields unchanged.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none` after selecting exact candidate source; no generated paths.
+- `backend/scripts/tests/test_guest_site_editorial.cjs` — SHA-256: `49de36e17c1229f8340b65ce3f28c5a0f3ff0746511220f860556ab9910555bb`
+- `backend/src/modules/guest_site_content.ts` — SHA-256: `dbde5bca0baf83918e68ee400509ef11092c1037fc9cf26fbaa52248d28cc816`
+- `booking-frontend/src/app/blog/[slug]/page.tsx` — SHA-256: `6d07332de78bbd9b122438ab7f25e7783763e194a7aee38757f223591ccbebb9`
+- `booking-frontend/src/app/blog/page.tsx` — SHA-256: `5ab8943375a1fc3ce6ef644e4d37eaa44b6a2c16922c9756e02e122086b00251`
+- `booking-frontend/src/app/editorial/EditorialLinks.tsx` — SHA-256: `427895e68fb2a11d4891ea65f4ac4afd286707d4d72eef5d6bdd5283da4748c0`
+- `booking-frontend/src/app/sitemap.ts` — SHA-256: `4a59aafa1535151bb98d7db8fd2eaf03e46fd098611ec470558942b95668aeab`
+- `booking-frontend/src/lib/serverApi.ts` — SHA-256: `78dfed249f63b624a3f54d148e98b468615f198678e22e2d534c2767df2573ba`
+- `docs/feature-regression-registry.md` — SHA-256: `5eaad560642910964346438962105cdc2544555249615133065235b0f196cfb1`
+- `docs/feature-regression-registry.md` — SHA-256: `bcbd308ec7437ed756b4ac8460059b2536291f9e9ddc50b04183090546e007c6`
+- `frontend/src/app/guest-site/settings/EditorialEditor.tsx` — SHA-256: `9ff4fcb85c2d981069310eb257ffec4cc50bd871118fe15365c4ed1a4e9c4e45`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1515050812f2529222ba4f561f7c1a0fb261704b4268139ebc84c1aa9b0e3b44`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1d392aec97626c566d1c887e5aecf242e80eeb55026665baf37abcd186860c2b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `1fc647fc3dcb039aaa7418041dc76e8fb1c07bf1245ea7727bebfbf7f29cd11b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `50b8da86bc9ee3eec4f998545a8f16d6ad330ee13a76789602bb385266e4963f`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `564c0dd9a4fa573758fca6c4a7156ffb85b5a5ef396513f1ce5fa63fb7350037`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `be0a12f90a29109d1e0b8bf1d4c5998ec798f4b4511f0887c46b88c72a2d4b9b`
+- `frontend/src/app/guest-site/settings/page.tsx` — SHA-256: `fcb1f7833dbfbc0c05eaf5b179effda6b60c0d496c5fd0c2fe0cb79742dce6d2`
+- `scripts/ci/run_guest_site.sh` — SHA-256: `446fef554d400870e15eb64d01a8432408d8dba16c6262449cb85a224a97ebf2`
+
+### Release Attempts
+
+- None.
+
 ## CRL-20261203-007 — MZ-141 compact homepage recommendation editor preview
 
 - **Repository:** `root`
