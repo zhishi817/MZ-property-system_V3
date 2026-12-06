@@ -51,11 +51,13 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
             <h2 id="properties-title">Recommended Properties</h2>
           </div>
           {realProperties.length ? (
-            <Link className={s.textLink} href="/properties">
+            <Link className={`ds-text-link ${s.textLink}`} href="/properties">
               <span>View All Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" />
             </Link>
           ) : (
-            <Link className={s.textLink} href="/contact">Contact our team</Link>
+            <Link className={`ds-text-link ${s.textLink}`} href="/contact">
+              <span>Contact our team</span><img src="/homepage/icon-arrow-right.svg" alt="" />
+            </Link>
           )}
         </div>
         <p className={`${s.sectionIntro} ${s.reveal}`} data-reveal>
@@ -65,7 +67,7 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
         {feed.status === 'error' ? (
           <div className={s.feedNotice} role="alert">
             <span>{feed.message || 'Published properties could not be loaded right now.'}</span>
-            <button type="button" onClick={retry} disabled={loading}>{loading ? 'Retrying…' : 'Retry'}</button>
+            <button className="ds-button ds-button--secondary" type="button" onClick={retry} disabled={loading}>{loading ? 'Retrying…' : 'Retry'}</button>
           </div>
         ) : null}
         {feed.status === 'empty' ? (
@@ -84,7 +86,7 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
                 <p className={s.location}>{property.region || 'Melbourne'}</p>
                 <h3>{property.title}</h3>
                 <p className={s.propertyMeta}>{propertyMeta(property)}</p>
-                <Link className={s.textLink} href={property.detailHref}>
+                <Link className={`ds-text-link ${s.textLink}`} href={property.detailHref}>
                   <span>View details</span><img src="/homepage/icon-arrow-right.svg" alt="" />
                 </Link>
               </div>

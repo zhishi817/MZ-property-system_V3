@@ -73,7 +73,7 @@ export default function AvailabilitySearch({ initialSearch }: { initialSearch: H
         <EnglishDatePicker id="stay-checkin" label="Check-in" value={values.checkin} min={today} today={today} open={activePopover === 'checkin'} error={errors.checkin} triggerRef={checkinRef} onOpenChange={(open) => setActivePopover(open ? 'checkin' : null)} onChange={(value) => update('checkin', value)} />
         <EnglishDatePicker id="stay-checkout" label="Check-out" value={values.checkout} min={values.checkin ? addIsoCalendarDays(values.checkin, 1) : today} today={today} open={activePopover === 'checkout'} error={errors.checkout} triggerRef={checkoutRef} onOpenChange={(open) => setActivePopover(open ? 'checkout' : null)} onChange={(value) => update('checkout', value)} />
         <EnglishSelect id="stay-guests" label="Guests" value={values.guests} options={GUEST_OPTIONS} open={activePopover === 'guests'} align="right" error={errors.guests} triggerRef={guestsRef} onOpenChange={(open) => setActivePopover(open ? 'guests' : null)} onChange={(value) => update('guests', value)} />
-        <button className={s.availabilitySubmit} type="submit">
+        <button className={`ds-button ds-button--primary ${s.availabilitySubmit}`} type="submit">
           <span>View matching properties</span>
           <img src="/homepage/icon-arrow-right.svg" alt="" />
         </button>

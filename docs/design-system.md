@@ -19,7 +19,7 @@ This document is the source of truth for visual work in `booking-frontend/`. The
 | `--color-sand` | `#F0E7DA` | Alternating section background and quiet form/status surfaces |
 | `--color-ink` | `#2B1E1C` | Headings and primary text |
 | `--color-muted` | `#5E4B47` | Secondary/body copy; maintains at least 4.5:1 contrast on cream, sand and white |
-| `--color-border` | `#DACBBA` | Visible dividers, card borders and form control borders |
+| `--color-border` | `#DACBBA` | Dividers and card borders |
 | `--color-card` | `#FFFFFF` | Cards and elevated form panels only, not whole page sections |
 | `--color-on-dark` | `#FFFFFF` | Primary text on photographs and dark burgundy bands |
 | `--color-on-dark-muted` | `#F0E7DA` | Secondary text on dark burgundy bands |
@@ -77,7 +77,7 @@ Primary and secondary actions always use the shared height, radius and padding. 
 ### Forms
 
 - Labels use Inter and the body/small scale. Required asterisks remain inline with the label.
-- Inputs use white or cream fill, a visible `--color-border` border, 2px radius and at least a 44px tap target.
+- Inputs use white or cream fill, a visible `--color-muted` border (at least 3:1 against the fill), 2px radius and at least a 44px tap target.
 - Focus uses the burgundy outline / `--focus-ring`. Errors stay within the burgundy family and must not rely on colour alone.
 
 ### Header, menu and footer

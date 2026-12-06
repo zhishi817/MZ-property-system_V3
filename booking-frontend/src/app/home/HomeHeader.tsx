@@ -56,11 +56,12 @@ export default function HomeHeader() {
   }, [open])
 
   const close = () => setOpen(false)
+  const overHero = !compact && (pathname === '/' || pathname === '/properties')
 
   return (
-    <header className={`${s.siteHeader} ${compact ? s.compact : ''}`} data-header data-site-header data-header-state={compact ? 'compact' : 'rest'}>
+    <header className={`${s.siteHeader} ${compact ? s.compact : ''}`} data-header data-site-header data-header-state={compact ? 'compact' : 'rest'} data-over-hero={overHero ? 'true' : 'false'} data-menu-open={open ? 'true' : 'false'}>
       <a className={s.brand} href="/" aria-label="MZ Property home" onClick={close}>
-        <img src="/homepage/brand-source.png" alt="MZ Property" />
+        <img src="/mz-logo.png" alt="MZ Property" />
       </a>
       <button
         ref={triggerRef}
@@ -79,7 +80,7 @@ export default function HomeHeader() {
           const current = isCurrentSiteNavigationItem(pathname, href)
           return <a key={`${href}-${index}`} className={s.navLink} href={href} aria-current={current ? 'page' : undefined} onClick={close}>{label}</a>
         })}
-        <a className={s.navCta} href="/properties" onClick={close}>
+        <a className={`ds-button ds-button--primary ${s.navCta}`} href="/properties" onClick={close}>
           <span>Find Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" />
         </a>
       </nav>

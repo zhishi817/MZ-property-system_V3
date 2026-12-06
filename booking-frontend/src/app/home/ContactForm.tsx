@@ -79,7 +79,7 @@ export default function ContactForm({ initialTopic = '' }: { initialTopic?: Enqu
 
   const field = (name: keyof HomepageContactInput, label: string, type = 'text') => (
     <label htmlFor={`contact-${name}`}>
-      {label} <span aria-hidden="true">*</span>
+      <span className={s.fieldLabel}>{label} <b aria-hidden="true">*</b></span>
       <input
         id={`contact-${name}`}
         name={name}
@@ -109,7 +109,7 @@ export default function ContactForm({ initialTopic = '' }: { initialTopic?: Enqu
       </div>
       {field('email', 'Email', 'email')}
       <label htmlFor="contact-message">
-        Message <span aria-hidden="true">*</span>
+        <span className={s.fieldLabel}>Message <b aria-hidden="true">*</b></span>
         <textarea
           id="contact-message"
           name="message"
@@ -123,7 +123,7 @@ export default function ContactForm({ initialTopic = '' }: { initialTopic?: Enqu
         />
         {errors.message ? <span className={s.fieldError} id="contact-message-error">{errors.message}</span> : null}
       </label>
-      <button className={`${s.button} ${s.formSubmit}`} type="submit" disabled={submitting} aria-describedby="contact-form-note contact-form-feedback">
+      <button className={`ds-button ds-button--primary ${s.formSubmit}`} type="submit" disabled={submitting} aria-describedby="contact-form-note contact-form-feedback">
         {submitting ? 'Saving…' : 'Send message'}
       </button>
       <p className={s.formNote} id="contact-form-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your message is saved securely for the MZ Property team to review; this form does not send an email.</p>

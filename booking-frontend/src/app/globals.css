@@ -96,7 +96,7 @@ textarea {
   padding: 0 var(--control-padding-x);
   border: 0.09375rem solid var(--color-primary);
   border-radius: var(--radius-control);
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -143,7 +143,7 @@ textarea {
   border-bottom: 0.09375rem solid currentColor;
   background: transparent;
   color: var(--color-primary);
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.45;
   text-decoration: none;

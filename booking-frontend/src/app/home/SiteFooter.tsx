@@ -9,7 +9,7 @@ export default function SiteFooter({ content: _content, footerLabel = '' }: { co
   return (
     <footer className={s.siteFooter}>
       <div className={s.footerGrid}>
-        <a className={s.footerBrand} href="/" aria-label="MZ Property home"><img src="/homepage/brand-source.png" alt="MZ Property" /></a>
+        <a className={s.footerBrand} href="/" aria-label="MZ Property home"><img src="/mz-logo.png" alt="MZ Property" /></a>
         <div><h2>Socials</h2><a href="https://www.facebook.com/mzpropertymelbourne" target="_blank" rel="noreferrer">Facebook</a><a href="https://www.youtube.com/@MZProperty" target="_blank" rel="noreferrer">YouTube</a><a href="https://www.instagram.com/mzproperty.melbourne/" target="_blank" rel="noreferrer">Instagram</a></div>
         <div><h2>Menu</h2><a href="/#home">Home</a><a href="/properties">All Properties</a><a href="/our-story">Our Story</a><a href="/owners">List your property</a><a href="/#testimonials">Reviews</a><a href="/contact">Contact us</a><EditorialLinks section="menu" /></div>
         <div><h2>Info</h2><a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a><a href={SITE_CONTACT.phoneHref}>Tel: {SITE_CONTACT.phoneDisplay}</a><a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">WhatsApp</a><address>{SITE_CONTACT.address}</address></div>

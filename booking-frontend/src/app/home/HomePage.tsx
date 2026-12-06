@@ -1,8 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
-import { resolveAssetUrl } from '../../lib/api'
 import AvailabilitySearch from './AvailabilitySearch'
 import ContactForm from './ContactForm'
 import HomeHeader from './HomeHeader'
@@ -13,10 +12,7 @@ import s from './home.module.css'
 
 export default function HomePage({ initialContent, initialFeed, initialSearch, initialYearsInBusiness }: { initialContent: HomepageContentFeed; initialFeed: HomepagePropertyFeed; initialSearch: HomepageSearchInput; initialYearsInBusiness: number }) {
   const pageRef = useRef<HTMLDivElement | null>(null)
-  const [activeHeroImage, setActiveHeroImage] = useState(0)
-  const [heroPaused, setHeroPaused] = useState(false)
   const content = initialContent.content
-  const heroImages = useMemo(() => content.heroImages.map(resolveAssetUrl).filter(Boolean), [content.heroImages])
   const heroTitleParts = content.heroTitle.includes(',')
     ? [`${content.heroTitle.split(',')[0].trim()},`, content.heroTitle.split(',').slice(1).join(',').trim()]
     : [content.heroTitle]
@@ -30,13 +26,6 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
     ['icon-users.svg', 'Guest-focused stays', 'We prepare welcoming homes and provide clear, local support throughout each stay.'],
     ['icon-support.svg', 'Dedicated Support Team', 'Our support team assists owners and guests throughout the property-management and stay journey.'],
   ] as const
-
-  useEffect(() => {
-    if (activeHeroImage >= heroImages.length) setActiveHeroImage(0)
-    if (heroImages.length <= 1 || heroPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setActiveHeroImage((current) => (current + 1) % heroImages.length), 6500)
-    return () => window.clearInterval(timer)
-  }, [activeHeroImage, heroImages.length, heroPaused])
 
   useEffect(() => {
     const root = pageRef.current
@@ -118,42 +107,17 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
       <a className={s.skipLink} href="#main-content">Skip to content</a>
       <HomeHeader />
       <main id="main-content">
-        <section className={s.hero} id="home" aria-labelledby="hero-title" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocus={() => setHeroPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeroPaused(false) }}>
-          {heroImages.map((image, index) => (
-            <img
-              className={`${s.heroMedia} ${index === activeHeroImage ? s.heroMediaActive : ''}`}
-              src={image}
-              alt=""
-              aria-hidden="true"
-              fetchPriority={index === 0 ? 'high' : 'auto'}
-              key={`${image}-${index}`}
-            />
-          ))}
+        <section className={s.hero} id="home" aria-labelledby="hero-title">
+          <img className={s.heroMedia} src="/homepage/classic-burgundy-hero.svg" alt="" aria-hidden="true" fetchPriority="high" />
           <div className={s.heroShade} aria-hidden="true" />
           <div className={s.heroPanel}>
             <p className={s.eyebrow}>Melbourne stays &amp; property care</p>
             <h1 id="hero-title">{heroTitleParts.map((part, index) => <span key={`${part}-${index}`}>{part}{index < heroTitleParts.length - 1 ? <> <br /></> : null}</span>)}</h1>
             <p>{content.heroSubtitle}</p>
-            <a className={s.button} href="#properties"><span>Find Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" /></a>
+            <a className="ds-button ds-button--primary" href="#properties"><span>Find Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" /></a>
           </div>
-          {heroImages.length > 1 ? (
-            <div className={s.heroDots} aria-label="Choose hero image">
-              {heroImages.map((image, index) => (
-                <button
-                  className={`${s.heroDot} ${index === activeHeroImage ? s.active : ''}`}
-                  type="button"
-                  aria-label={`Show hero image ${index + 1}`}
-                  aria-current={index === activeHeroImage ? 'true' : undefined}
-                  onClick={() => setActiveHeroImage(index)}
-                  key={`${image}-dot-${index}`}
-                />
-              ))}
-            </div>
-          ) : null}
-          <a className={s.scrollCue} href="#properties" aria-label="Scroll to recommended properties"><span>Discover</span><span className={s.scrollLine} aria-hidden="true" /></a>
+          <AvailabilitySearch initialSearch={initialSearch} />
         </section>
-
-        <AvailabilitySearch initialSearch={initialSearch} />
 
         <PropertyShowcase initialFeed={initialFeed} />
 
@@ -182,7 +146,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
               <h3>Our Mission</h3>
               <p>{content.missionOwner}</p>
               <p>{content.missionGuest}</p>
-              <a className={`${s.button} ${s.buttonOutline}`} href="/our-story">Read our story</a>
+              <a className="ds-button ds-button--secondary" href="/our-story">Read our story</a>
             </div>
           </div>
         </section>

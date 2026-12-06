@@ -37365,13 +37365,16 @@ Shared cross-thread record of repository changes and selectable release units. D
 - **Repository:** `root`
 - **Updated:** 2026-12-06 21:36 AEDT
 - **Request:** Apply the approved A - Classic Burgundy visual system to the complete `booking-frontend` guest site, retain existing copy and functionality, document the standard, and make small local commits without push, PR, merge, deployment or database work.
-- **Outcome:** In progress. The first candidate establishes central colour, typography, spacing, radius and action tokens; moves the site to Inter and Cormorant Garamond through `next/font/google`; and records the mandatory future-work rules.
+- **Outcome:** In progress. Candidate 1 established the shared token/font/action contract. Candidate 2 applies it to the homepage, shared header and footer, including the approved full-bleed A hero photo, visible first-fold search, A-style property cards, opaque mobile navigation, accessible form treatment and consistent mobile footer targets.
 
 ### Implementation
 
 - Previous behavior: guest-site CSS used multiple local palettes, two embedded font aliases and several incompatible button geometries; no repository design-system guide or guest-site agent rule existed.
 - New behavior: `globals.css` is the central A-system source, layout exposes the two approved Google fonts, shared primary/secondary/text-link classes define the three action styles, and the repository documents/enforces token reuse.
 - Key decisions: retain only Cormorant Garamond 500 for headings; keep body copy at 17px desktop / 16px mobile and small copy at 14px; reserve white for cards; derive overlays and shadows from approved tokens; delete the now-unreferenced embedded font file.
+- Homepage behavior: retain the existing CMS title/subtitle copy while fixing the visual hero to the approved `hero-a` property photograph; remove the image carousel controls instead of allowing unapproved or TV-program imagery; keep search behavior unchanged and place the complete control inside both desktop and mobile first folds.
+- Shared-shell behavior: use the original `/mz-logo.png` asset, a transparent over-hero desktop header, an opaque cream mobile menu with 44px-or-larger targets, a deep-burgundy footer, token-sized headings and 44px-or-larger footer links.
+- Independent-review resolution: remove all local CTA padding overrides, map remaining homepage display sizes to the six central type tokens, strengthen input borders with `--color-muted`, and give every text-link branch its required arrow.
 
 ### Files / Areas
 
@@ -37381,6 +37384,16 @@ Shared cross-thread record of repository changes and selectable release units. D
 - `booking-frontend/src/app/mz-fonts.css` — deleted: remove the unused embedded legacy font source after layout migration.
 - `docs/design-system.md` — added: document tokens, usage, patterns and do / do not rules.
 - `docs/change-release-ledger.md` — modified: record this design-system unit and local commit evidence.
+- `booking-frontend/public/homepage/classic-burgundy-hero.svg` — added: the approved `hero-a` photograph in the repository's auditable SVG-embedded photo format.
+- `booking-frontend/src/app/home/HomePage.tsx`, `home.module.css` — modified: full-bleed hero/search composition, A section alternation, cards, records, story, qualities, testimonials, contact form and footer styling.
+- `booking-frontend/src/app/home/home.module.css` — modified: tokenized homepage layout, responsive first fold, cards, sections, forms and footer presentation.
+- `booking-frontend/src/app/home/HomeHeader.tsx`, `HomeHeader.module.css` — modified: original logo, transparent hero state and opaque accessible mobile navigation.
+- `booking-frontend/src/app/home/HomeHeader.module.css` — modified: tokenized transparent/compact header states and opaque mobile menu sizing.
+- `booking-frontend/src/app/home/AvailabilitySearch.tsx`, `PropertyShowcase.tsx`, `ContactForm.tsx`, `SiteFooter.tsx` — modified: use the three shared action primitives, inline required marks and the original logo.
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — modified: shared text-link and secondary-button actions.
+- `booking-frontend/src/app/home/ContactForm.tsx` — modified: inline required markers and shared primary submit action.
+- `booking-frontend/src/app/home/SiteFooter.tsx` — modified: retain the original logo asset in the shared footer.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — modified: replace obsolete old-filter and old-variable assertions with the original-logo, token, opaque-menu and touch-target contract.
 
 ### Impact / Dependencies
 
@@ -37395,23 +37408,115 @@ Shared cross-thread record of repository changes and selectable release units. D
 - `npm run lint --prefix booking-frontend` — passed for candidate 1 with existing `@next/next/no-img-element` warnings only.
 - `npm run typecheck --prefix booking-frontend` — passed for candidate 1.
 - `git diff --check` — passed for candidate 1.
+- `npm run lint --prefix booking-frontend` — passed for candidate 2 with existing `@next/next/no-img-element` warnings only.
+- `npm run typecheck --prefix booking-frontend` — passed for candidate 2.
+- `npm run test:homepage --prefix booking-frontend` — passed for candidate 2: 22/22 after updating two style-only assertions that targeted the retired footer filter and CSS variable spelling, plus adding the shared action/type/form/arrow contract regression.
+- `git diff --check` — passed for candidate 2.
 - Full build, all existing tests and production-browser screenshots — not run yet; required after the complete visual pass.
 
 ### Staged Commit Scope
 
 - **Repository:** `root`
 - **Status:** `prepared`
-- **Untracked review:** `docs/design-system.md` is the only new file in candidate 1 and is intentional.
-- `AGENTS.md` — SHA-256: `0412756f31814ea06120f232c329e9bd3de88da50df7ad6c1d0c7060bd56a955`
-- `booking-frontend/src/app/globals.css` — SHA-256: `2509e30d1d81b45e5c98f5e43de526e3bc041bc00be42bb202687eb59ed824f9`
-- `booking-frontend/src/app/globals.css` — SHA-256: `99561cd9ba23b9b140925531b851c4ef3d3a8026143d50ebf6cab41b61edd552`
-- `booking-frontend/src/app/globals.css` — SHA-256: `d3630d8bb00cfdffd01528f55223a6f72b61f30b2c997e0468dca4c2532227ce`
-- `booking-frontend/src/app/layout.tsx` — SHA-256: `0ab6f317c6b68458bfa4f8d1b4d87198c9a84b8f63b5ca8ea1e8678eee682f5a`
-- `booking-frontend/src/app/layout.tsx` — SHA-256: `2686d5cbbe519c6acbe1decd3622bc255b7edc9e2b3ca3e35a532d066fc249fd`
-- `booking-frontend/src/app/layout.tsx` — SHA-256: `35452a635a250547794be6ebb7723c022355f6aa4e68f3dbe505db86f2e7ff69`
-- `booking-frontend/src/app/layout.tsx` — SHA-256: `c6378a303cb28964a683d3417f146efd47522fcffd6dcf241fe1767cec4cdd73`
-- `booking-frontend/src/app/mz-fonts.css` — SHA-256: `1b9f5da9e9733ddbd9a931bf7b379480e040044731f602332cfb4078080f3231`
-- `docs/design-system.md` — SHA-256: `c23be1e3e8e65ba117ad7c0b0c4b70dd07bc536dd04c714376dd74ff1db8a751`
+- **Untracked review:** `booking-frontend/public/homepage/classic-burgundy-hero.svg` is the only new file in candidate 2 and is the approved A hero source stored in the repository existing textual image pattern.
+- `booking-frontend/public/homepage/classic-burgundy-hero.svg` — SHA-256: `668c0c1f52bb174c0697b0f7e1b00b58f40c5f23a23ba928eddc80d3ffc51ab5`
+- `booking-frontend/src/app/globals.css` — SHA-256: `6b7875728752507acc4b1b92c644a095c9d137dad0921a5963b5c969c6e7d49a`
+- `booking-frontend/src/app/globals.css` — SHA-256: `a25c02c9fe798edbc59ba65e64669d86ef94029b9d7a916a4100c237a50c20fc`
+- `booking-frontend/src/app/home/AvailabilitySearch.tsx` — SHA-256: `c16da6e1201232f359b213c94f9430ff063d796186c6d66ce8d0b46183b8364c`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `54c8f39254cf735a38323b1122393a1999e2a87f745c36032900028a3e98c814`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `d9d04003ff9e71216e222875ea7ed856f0c785c06b94bcd733b99cdd5c825bbe`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `ef2a1716362e4c37477f7f58c756f171efff5207c45430b4f479bd6ee3ba9730`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `03666f431ba13decd3acc98a632ac74dea02187fc2abc73db806dfc57a2d4de7`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `16f9f74692e6108030f0e1ed174a34002908c2087f1035f721148e1762214912`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `35833863503e1eb7ba3918f5278ed9cc435bbbba519bbd30923f5110697d5808`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `37eedb2136c05a25832a54b75f3194f17a3578a3a344787471c97a01777433be`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `4087ba60672e748147b9bbd3b483b2fc1f0be5a135979060a86a18cbad15c969`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `631c0fcf6ec018efbd2c1c0e65a11d71d7c208b4e4e45f685ae45e7c16e70641`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `6856f999716e2d051fbe038fddf74ec8475c5fa5d39e885683e872be37204b4e`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `72ceee5cd1067c3b715192a59f74073bd98edc32e561120cca53f7ad83249646`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `736abe91f490e98f5baf5916bbd9996ba1aacb983001b96e0dfd2659a8dbe059`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `76329ab645badc3ecd6b8c06ed4df7480008ce29119c3490f2b11f00d15256a4`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `7cc53770d72f912bcc6a4dd549172c15a10141ec3895b8e48b738baaa76e9d44`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `85869477dcf838ffbc0e10a931e84fdbc70133015a455d69cdb95f7092ae7512`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `88f246f23bf7667b9153d73159e5fe7e6a532eadff4814be3206f38c4337413d`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `91b3572ef9f8f731af556d86ff36b128e182f7fad56d97da7fa3bd721dcc7e35`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `94810f1f218a837cf6c92b46beb767e1a4ce594e5b8660c0e3ceb70ae8b506da`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `9eb5654b954ef792e4caf9a9a4ae3377ec6e8c1b7ba71cffeee01392dee4eec6`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `a0400855527b75c398653765c06cea08fc06df68b9fe7a7fbf36d916607dea8b`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `ab37c7ef4ac33a550b992e38d8b12e3a6fe653a17d68e7f84d1b2bd67c229872`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `b1d3ae851114b1e87dbbf2be24b9dc96ed74e5b00e5caf1dc581e630313ab40b`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `b28063088d17b90c9da76d04e582b391a44b22482b6a7e4951cf9be01d433ddb`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `b3374ba2102f77a13750f19ba4b88db0e9983616cfe9e19663204049d1aec3a5`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `b3b721615c188bde6b88dc826372a4571f17525c779453fef5d574acf4fa8c62`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `b58021e334e57381499ca0a60ce4308e5f0bb125e82edbcd9b0464f6ee7eba84`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `bc77124a878b9a9bdda7f9227b613e01dd1c08597258aa7e18b5d54096d8ca73`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `bcd9962fddc9e452dbef6bdcc08c55500eabf32138e1be10992bc79be4d52ee3`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `bd08708b691b3e56ad7392c6eff2da61733968ab4693f88ac4c14d7cf0311f1c`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `cf13886231adb179f4567248eebe06dcf757c4cd58220254fa4ccc8216747549`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `d33eddbe71f2a403764a45a730bb7e14ae4236f14fc6f67261c3fd8e7611eaad`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `d8008ced9a4afaeaf3d0cf5bf282d50a081903c0a4cb54399aa526b0565a841b`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `d909fd1413bc7b32db6eb671963c0ee73299f06a4281bbe78ce0ed0fc85e38b6`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `dcfedd97f75305518a7504faaa2320a85402b1398418054c49530c9f55d17646`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `dd7525c1523a0f473246d294002eede534951a4ba19a1385f6f26bf3d82141af`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `df35384a31136dd2b62b0f2cd59cd50afcfc66f734845549976636317f32946c`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `f12e25bd5353410fd800f8244f9202e07643fc3688d4c99e802b6606a6058c39`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `f1656301420fed57faff23be50c7ef3bb00565738cd802e63aa73004ad95b7f6`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `f6202e165a17e5412de7cc9d5e0842d6d4dca49e618037f610b307a2b4076248`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `fadce635342ca6c719c06d2b164fdadd1e81ca5604e9dee0be05b661e88bac2b`
+- `booking-frontend/src/app/home/HomeHeader.tsx` — SHA-256: `1d73ff3ee2e54385658c357b481131be4ab1eff6b47489d7f3c561e0fc74cc54`
+- `booking-frontend/src/app/home/HomeHeader.tsx` — SHA-256: `a63cce626df37d962f4fe970d40a47765952eb243c5099eb0b23a439ae1f8595`
+- `booking-frontend/src/app/home/HomeHeader.tsx` — SHA-256: `dce5dc2d9add95e2cb041163324c8138c5350e58efa3708dd3a771377ef8337e`
+- `booking-frontend/src/app/home/HomeHeader.tsx` — SHA-256: `fcfb9712da088f7bcc981d72f5a0fbd7e5974e8349aa489022778dfbc0248cd5`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `663353f684e21a7402a09d19b262fc96c58dae7a7a3ddf49827b81bfcf5a7263`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `686c154a0abf0cabbbe2055da6bc0886ec58226b3d36bf71c02f441ddaa134d0`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `6d68d67646c71e12b5fba2b83cf31661ef5200c719a33f98f0cbf283f5fe406e`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `799692d65e1c861bd1b355bd4116805c6cd3117f44decb371716144544be1d8c`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `b59ce4dc13fdd06eee2e8e8df31b12bc6fe0ac90e62fd237ad3d667b67043dd3`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `bedc5f03169b37e51eb444e8b8a3e24c8902cb49a5a2eebaa02710bdfaca592b`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `c505aec4d4db87033901ff959b2bba63fe78f85db08ad68a46466927cbf4738f`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `ca8dae8c1348d5e2e5e5ae5d52c8c76c44047ef34a0a75518b9f2cc0eb5bcd19`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `dcb9b01c530558b6187254dd3f8faf9de03bcfde82b7f1642f121d0de1390922`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `ef9d73d83fed1d528fd1b0cffc20e414b29bff21e9d77ed1d2ce3976b500dc70`
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — SHA-256: `7dc155728d3faa88421c8666b8b494b77b51f92779ca55ef55d66244b85a3d41`
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — SHA-256: `8b026d27497746bd618d07849d4a32e8560ba150936a440d02bcccb4bf16c87c`
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — SHA-256: `d69f0e4c2b609a8a04c860299dbe839f8d816e0dc7e17445ba01ab2ccd8b38ec`
+- `booking-frontend/src/app/home/PropertyShowcase.tsx` — SHA-256: `e242c7c0ac6160c1da6234ab627bd29a8f301957878cc90272a5a223274e6f74`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `af8c0541ebc42bf67041a538d68d852dca1f293847fe321995cdbaa6663bd89e`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `1aac38d8dedb64d81973de78b6bdef683bfa5bacad35cbc86492c62290d098f5`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `1dd0813b0e7bf25c6d0394196b07952bf31e7b1786324d1a6a825f4dd9cb02d9`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `20ad3e136829fb140878c91d2621901d0d480d1e65f44b75ee60e1953b05f926`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `23d074c1f4620d9391c3a18981583ac8e39b98fc143f621fb117a01dada43b77`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `30886dd05fe6488bb29904aeec7e578ff7d5997c0d9e3805e043f4fa5a699c4a`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `349b26d255370b4c0ec71fc631b21822ed6a3d32676f97356b0735e24d288292`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `3782a4350841ea0ad8cb2963e03e89c8d0e2cb9de77aa3d069dd733cd528c181`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `3b5ef23a5a8bcff45b3f8633cefae4b07cade02efbb761b3420b29d4a1f535c9`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `3dfed0b1817a2e6252b3e3e701997f13e81b1726c90ee23943fab3f18eaf91c0`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `3e94b8fb05c4f8344f2af109ec9e6fff86b53d089d2418c210caec8c7cf32b2f`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `57b9c416cc0aa111d991cb3b5226730170a87813a4e6fedb58c325cb2c82376f`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `6187b4119b3caa69ae4c72b617fa73c4228e7f77b1a2cc0d16bf853cd35dbc02`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `63dfaaff9b3c446a6327569ebfe2afe3c5d077193eb2b0e4e802edba6da4bdbd`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `6475ad00ebb1b6630e8f6542363131338f352fd6b75cdf9cb49571be312a68b9`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `728cc03d5b5df864ce55222fa2af1442500dd38479f18d25a363741dc6a846e7`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `78ac72d24bd84f049048e86f197b77961b4801047c5863eb3d81b080c2b0deec`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `96f4b1bf189563c5b3589cf4a146edf09245df4d30d0a2578110357801a16ef5`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `9ac96f2501dc9fab1bb22f923830e590c837ec6a6a69ca3c1a4dcc7c2f376bc2`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `a3a9608308679289061feef0bde7ec2d9dfc40252ea816e57e10c8fff1d61e93`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `a92f79bf19afb56b534b2c4a59c763222f237153d00eb634480271f65353ec81`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `abe37551daca18b7499a3d6d677985a4269da57f2b1105c48a38804278eb789f`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `bf85ca98f9d9604ce5789f84cc85ed3ff4d1a6bd6e966b83801018052cb77dca`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `c792432bbfee18b1370799cae684be6867a71a3d67cf81bc268adb5b3b70e59e`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `d371f3ed70034691d958b89da799414ec6d2c3326eecf7cde1b36e6d5cc4ecdb`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `e212068313e83cfb9c1c85b44b07ca33ceab391d81bbbfac7e8b4f64a4737e50`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `e43992e0c0b4969a6ef706930eb9ec46ee1fe4aac50dac962757efb87ea79247`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `ef2951c9fe373e2479bcd8f76ec512656c41fa3ddabe55b180d6a2f1db35ed90`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `f59051510cb8885d14b36141448847ee2a89eef63cddccfcaca5c14a432f4bb6`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `0dbb52b3ccbe9f626b1de9339e3179c8cf1caba120b932b77b3a78af72be50c1`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `3bfed33bddd189efa10dedc75c4f145cb74c65ae8216d7baf96e4478ff388f46`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `6e9960fd64cebc4fe53734648e9033892863bfd9074efacd86cbd17fe7740292`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `8da416a47fb16db487a823e707bf9163cb928b7ce2430c649f0af6c30f529864`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `e90d624fb6aab6cd801309d271a2957040a3aa1f1652cd31251043c3053211c3`
+- `docs/design-system.md` — SHA-256: `b25527bba74dd658d64da93202008d3b5a208c87f13eea83e6c8ae2227d37eb4`
+- `docs/design-system.md` — SHA-256: `dd5606e6b37045beae0a0b94abb0f223fe334b45b1959a2b816ac8bdef0f1446`
 
 ### Release Attempts
 
@@ -37424,7 +37529,7 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-design-a-dec06`
 - Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `413987ad6b8371b94ae708435ca9e849222fe68bf55549fac0bdf5a77d5f32d4`
-- Commit SHA: not committed
+- Commit SHA: `9745d1c6ca0150b49a04d823094e56055c5d0838`; local commit `design-a(1): establish guest design tokens`.
 - Dependencies: `root/CRL-20261206-001` through `root/CRL-20261206-008` as the committed branch baseline.
 - Required validation: `PASS`; evidence: candidate 1 lint, typecheck and diff check passed; lint has existing image-element warnings only.
 - Shared-hunk review: `PASS`; evidence: task-start worktree was clean and candidate 1 touches only the listed design foundation files.
@@ -37434,10 +37539,29 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Independent review: `GO`; evidence: independent read-only review reproduced fingerprint `413987ad6b8371b94ae708435ca9e849222fe68bf55549fac0bdf5a77d5f32d4`, confirmed 10/10 non-ledger hunks, scope, font/token consistency, and secret/generated-file safety, with no P0/P1/P2 findings.
 - Action conclusion: `GO`; blockers: none for this exact local foundation commit. Full build, all tests and screenshots remain required for the complete design pass.
 
+#### RA-20261206-009-02
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-009`
+- Selected CRL identities: `root/CRL-20261206-009`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `9745d1c6ca0150b49a04d823094e56055c5d0838`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
+- Candidate patch SHA-256: `ef3e24add0bd48dcc5d3f16565f6d9fb402ebf7d9ef209821b9c3dcf0bdbfc8b`
+- Commit SHA: not committed
+- Dependencies: candidate 1 local commit `9745d1c6ca0150b49a04d823094e56055c5d0838` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
+- Required validation: `PASS`; evidence: candidate 2 lint, typecheck, 22/22 homepage contracts and diff check passed; lint has existing image-element warnings only.
+- Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the approved homepage/shared navigation/shared footer surfaces and its style-only contract update.
+- Generated-file review: `PASS`; evidence: the new hero asset is the owner-approved source image stored in the repository's existing textual SVG-embedded image pattern; no build output, cache, environment or dependency artifact is included.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
+- Independent review: `GO`; evidence: the first review reproduced the old fingerprint and found two P1 plus two P2 issues; the exact revised-candidate re-review reproduced fingerprint `ef3e24add0bd48dcc5d3f16565f6d9fb402ebf7d9ef209821b9c3dcf0bdbfc8b`, confirmed all four findings closed, checked all 13 staged files / 98 non-ledger hunks and found no P0/P1/P2, scope, production-write, generated-file or secret risk.
+- Action conclusion: `GO`; blockers: none for this exact local homepage/shared-shell commit. Full build, complete test suite and production screenshots remain required for the finished design pass.
+
 ### Risks / Release Notes
 
 - Fonts are loaded through the Next.js font pipeline; the production build must confirm font retrieval and bundling.
-- The first commit creates the contract only. Page modules will be migrated in later commits in this same CRL; until then, some old local styles still override the global tokens.
+- The homepage/shared shell now uses the contract. Other guest routes will be migrated in later commits in this same CRL; until then, those route modules still contain old local visual rules.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-005 — Stable property presentation and publication guidance

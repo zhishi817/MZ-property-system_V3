@@ -230,14 +230,17 @@ test('contact form keeps a stable submission id and only clears after durable su
   assert.doesNotMatch(catchBlock[1], /setValues\(EMPTY_FORM\)/)
 })
 
-test('homepage branding uses a square favicon and the current footer address', () => {
+test('homepage branding uses the original logo, a square favicon and the current footer address', () => {
   const layoutSource = fs.readFileSync(path.resolve(__dirname, '../src/app/layout.tsx'), 'utf8')
   const homeSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomePage.tsx'), 'utf8')
+  const headerSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomeHeader.tsx'), 'utf8')
   const footerSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/SiteFooter.tsx'), 'utf8')
   const homepageSource = fs.readFileSync(path.resolve(__dirname, '../src/lib/homepage.ts'), 'utf8')
   const stylesSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/home.module.css'), 'utf8')
   assert.match(layoutSource, /\/homepage\/mz-mark-v2\.svg\?v=20261017-1/)
   assert.doesNotMatch(layoutSource, /icons:\s*\{\s*icon:\s*['"]\/homepage\/brand-source\.png/)
+  assert.match(headerSource, /src="\/mz-logo\.png"/)
+  assert.match(footerSource, /src="\/mz-logo\.png"/)
   assert.match(homeSource, /<SiteFooter content=\{content\}/)
   const siteConfigSource = fs.readFileSync(path.resolve(__dirname, '../src/lib/siteConfig.ts'), 'utf8')
   assert.match(footerSource, /SITE_CONTACT\.address/)
@@ -245,8 +248,20 @@ test('homepage branding uses a square favicon and the current footer address', (
   assert.match(siteConfigSource, /tel:\+61434782499/)
   assert.match(siteConfigSource, /https:\/\/wa\.me\/61434782499/)
   assert.doesNotMatch(homepageSource, /contactAddress:\s*['"]87 Gladstone St, South Melbourne/)
-  assert.match(stylesSource, /filter:invert\(1\) grayscale\(1\) brightness\(1\.35\)/)
-  assert.doesNotMatch(stylesSource, /footerBrand img\{filter:brightness\(0\) invert\(1\)/)
+  assert.match(stylesSource, /footerBrand img\{[^}]*filter:var\(--filter-on-dark\)/)
+})
+
+test('Classic Burgundy homepage controls keep the shared action, type and form contracts', () => {
+  const globalStyles = fs.readFileSync(path.resolve(__dirname, '../src/app/globals.css'), 'utf8')
+  const homeStyles = fs.readFileSync(path.resolve(__dirname, '../src/app/home/home.module.css'), 'utf8')
+  const showcaseSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/PropertyShowcase.tsx'), 'utf8')
+
+  assert.match(globalStyles, /\.ds-button\s*\{[\s\S]*?padding:\s*0 var\(--control-padding-x\)/)
+  assert.match(globalStyles, /\.ds-button\s*\{[\s\S]*?font-size:\s*var\(--text-body\)/)
+  assert.doesNotMatch(homeStyles, /\.availabilitySubmit\{[^}]*padding/)
+  assert.match(homeStyles, /\.contactForm input,\.contactForm textarea\{[^}]*border:1px solid var\(--color-muted\)/)
+  assert.doesNotMatch(homeStyles, /font-size:(?:1\.1875rem|1\.25rem|clamp\(2rem)/)
+  assert.match(showcaseSource, /<span>Contact our team<\/span><img src="\/homepage\/icon-arrow-right\.svg" alt="" \/>/)
 })
 
 test('Our Story is a real shared-navigation route with approved factual copy', () => {
@@ -335,8 +350,10 @@ test('public routes use one shared responsive site header', () => {
   assert.match(headerSource, /data-site-header/)
   assert.match(headerSource, /aria-controls="mz-primary-nav"/)
   assert.match(navigationSource, /pathname\.startsWith\('\/properties\/'\)/)
-  assert.match(headerStyles, /--navHeaderHeight:\s*80px/)
-  assert.match(headerStyles, /@media \(max-width:\s*820px\)/)
+  assert.match(headerStyles, /--nav-header-height:\s*5rem/)
+  assert.match(headerStyles, /@media \(max-width:\s*51\.25rem\)/)
+  assert.match(headerStyles, /background:\s*var\(--color-cream\)/)
+  assert.match(headerStyles, /min-height:\s*3\.5rem/)
   assert.match(headerStyles, /\.siteHeader\.compact/)
   assert.doesNotMatch(bookingLayoutSource, /navIconGlyph|menuPanel|menuItems/)
   assert.doesNotMatch(propertySource, /function PropertyHeader|property-primary-nav|const NAV_ITEMS/)
