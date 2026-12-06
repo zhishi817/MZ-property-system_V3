@@ -44522,3 +44522,83 @@ Shared cross-thread record of repository changes and selectable release units. D
 - User authorization: `selected-for-commit`; evidence: user selected Root #482 test correction for commit; approval of exact new SHA before push is pending.
 - Independent review: `GO`; evidence: read-only reviewer reproduced scoped 3/3 hunk gate and patch fingerprint; previous batch portions unchanged.
 - Action conclusion: `GO`; blockers: none for reviewed local committed content; no push or deployment.
+## CRL-20261207-001 — Park Dev task-event listener when Neon suspends
+
+- **Repository:** `root`
+- **Status:** local candidate; not committed, pushed, merged, or deployed
+- **Request:** Fix MZ-149's overnight Dev database reactivation loop first, without touching Production.
+- **Outcome:** After Dev suspends the database listener, the open task-event stream remains connected but cannot wake the database via its 5-second retry timer or reconnect cursor. The listener resumes on an actual checkout from the existing application database pool and signals one catch-up refresh after successful subscription.
+
+### Implementation
+
+- Scope the pause/resume branch to matching Dev app and Dev database settings.
+- Park on PostgreSQL administrative termination or an unexpected listener end; do not replay a new SSE cursor while parked.
+- Resume from the application pool's acquisition event, single-flight; reuse the existing resync event and existing per-viewer event filtering.
+
+### Files / Areas
+
+- `backend/src/services/workTaskEvents.ts` — Dev listener pause, resume, and replay guard only.
+- `backend/scripts/tests/test_dev_work_task_listener_recovery.ts` — isolated listener, session, replay, and production guard regression.
+- `backend/package.json` — expose the new test script only; dependencies and lockfile unchanged.
+- `docs/change-release-ledger.md` — this change and test record.
+
+### Impact / Dependencies
+
+- Based on fetched Root Dev `328224f2c26db5c2bd35c39496707735fb6eab47`. Production/SSE event authorization unchanged; no database writes, schema changes, dependency changes, mobile bundle or OTA.
+- Existing mobile clients handle `resync_required` independent of its reason. App-pool traffic can still legitimately wake Dev; only the passive task-event reconnection loop is targeted.
+
+### Validation
+
+- `npm run test:dev-work-task-listener`: PASS (Dev pause, passive reconnect/cursor, failed restart, single-flight, resync, user isolation, no observers, and production/mixed environment).
+- `test_dev_preview_activity.ts`, `test_work_task_actions.ts`, backend `tsc --noEmit`: PASS.
+- Independent review prompted a regression for 57P01 on the initial LISTEN query rejection without a client error; candidate parks before release.
+- No hosted Dev deployment or post-deployment Neon measurement; no Production request, setting, or data change.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none.
+- `backend/package.json` — SHA-256: `16729d374c960a4aea3cb96ab40995689a1baa79a0203c7ade466ac4d083c72b`
+- `backend/scripts/tests/test_dev_work_task_listener_recovery.ts` — SHA-256: `e68cc546275291d32eb4e411d23fbdaedab5592047bc7a5a4177117b7cbd6223`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `0e1b8d1b48af53ea15142439f64149c5a688c06f610bbb425e55b13fe5efa7cf`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `1380bc6f603e18c9ac7b3ac91353e92df4057fd593f508fda597c78138035cd6`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `16599aba9052a7860f7612d4ae05a9aeac22ddfe65ba059036f21af98689e5fd`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `2247687cde52dcbc4a1cc9d8ca49134ad970fd049a0e74ef067bb36d2136c85b`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `459f42845d5facf3f676d18bc591e3b1f95b08c05585f96d753bb9a396619984`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `46046757900fa0769aeb635f0f6ede5d1f06ea57c87b318a1740b9df26a9f761`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `4b2a2ab9049140d0a1f2fb575274a2727ab88420521a2b7a13c2c5a86cbc5783`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `6bf878efc343b3ef853fcd6f47ebadce715515e197411cc31ea29292b144dc87`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `6d543731a8c692fa1e7279a0f0d9e4bb6addfecf5bfd2d94d567aa1f52faacc8`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `75b13a2d46a72f9c8411c445a16341e3f2aa7fbc09daf82540732aff8b0f3204`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `8384c91c670bd262c99191a8f5cb0cf5a51483fb259288f74ecbc4b0a32711e8`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `8c582b8ece0f263f51fbe911ecfede49474c71a4ad5819dd245b7e41795c0118`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `8e99dc5c52afcebf769078fb43bfe62db3d36376a2a95555aabb5b1f96d7f34b`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `97ad624446728f14e2d93088dcee17191de4a0690aee74afad00842e1157e3e2`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `982f85cbf77e2b47ea4b689dc373d02d39217f94b5a2746c344b6e079de0bd36`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `bcbed003c0300ea1d01c03112565c009d51c67ea6ef33daabcb67086af90f791`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `ef10f7c285dd69867f23aa0ec4be8fb4c053ce43db82822cc32886ba79311ba9`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `efe2aa38729cea7e79124480d0728d5a708eb68d037a3d0e5c87d02b0826e086`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `fa81a8ad33c3eb4996fb7f4b885dadb6630937b42ffcd458542461b905fa6675`
+
+
+### Release Attempts
+
+#### RA-20261207-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-001`
+- Selected CRL identities: `root/CRL-20261207-001`
+- Intended action: `commit`
+- Branch: `codex/mz149-dev-listener-sleep`
+- Base: `origin/Dev@328224f2c26db5c2bd35c39496707735fb6eab47`; fetched at `2026-12-06T23:40:05Z`.
+- Candidate patch SHA-256: `3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7`.
+- Commit SHA: not committed.
+- Dependencies: none.
+- Required validation: PASS; targeted mocked SSE listener regression, Dev preview and Work Task actions, backend type check, ledger.
+- Shared-hunk review: not applicable; one isolated, selected release unit.
+- Generated-file review: not applicable; no generated files or dependencies.
+- Technical state: verified.
+- User authorization: selected-for-commit; user requested '部署Dev' for the immediately preceding MZ-149 Dev-only change; separate exact commit push authorization pending.
+- Independent review: GO; separate read-only Codex reviewer reproduced 3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7 and 21/21 scoped hunks, rechecked the corrected initial LISTEN shutdown path, and found no unresolved P0/P1.
+- Action conclusion: GO for local commit only; hosted Dev verification and exact push authorization remain pending.
