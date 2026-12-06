@@ -37892,15 +37892,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Candidate patch SHA-256: `b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7`
-- Commit SHA: not committed
+- Commit SHA: `4197e76188ede214a07528d2f0feceff24c566f1`
 - Dependencies: `root/CRL-20261206-007@dd6c03f81cf637afc06527ca2dfae3e6c88ad775`; committed-state receipt `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`. Resolves the forward dependency from `root/CRL-20261206-003`.
 - Required validation: `PASS`; evidence: booking frontend typecheck, owners 3/3, SEO 4/4 and diff check passed after the metadata fix; lint and homepage 21/21 remain passed from the immediately preceding candidate.
 - Shared-hunk review: `PASS`; evidence: only item 8 paths are modified after the item 7 receipt commit.
 - Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migrations are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: the reviewer reproduced fingerprint `b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7`, confirmed the 13/13 gate, reran typecheck plus owners 3/3, SEO 4/4 and homepage 21/21, verified the complete OG/Twitter metadata, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The content commit completed locally; it is not pushed, in a PR, merged or deployed.
 
 ### Risks / Release Notes
 
