@@ -44446,3 +44446,59 @@ Shared cross-thread record of repository changes and selectable release units. D
 - User authorization: `selected-for-commit`; evidence: 2026-12-06 explicit selection of MZ-143, MZ-148, MZ-150 and eight website units for this repository. Exact-SHA push authorization still pending.
 - Independent review: `GO`; evidence: scoped Root reviewer accepted 143/148/150 (recorded MZ-148 rollback-on-concurrency P2) and independently confirmed both website regressions reconciled. No unresolved P0/P1.
 - Action conclusion: `GO`; blockers: none for reviewed local committed content only; no push, PR, rollout or migration.
+## CRL-20261206-011 — Scope unfinished-copy assertion to public footer links
+
+- **Repository:** `root`
+- **Status:** ready; local test-only candidate
+- **Request:** Fix Root PR #482's false-positive Guest Site check and run the complete website gate locally without pushing.
+- **Outcome:** Footer links still reject unfinished-copy status text; unpublished legal pages retain the approved Coming Soon behaviour and the separate legal assertions still test CMS publication and draft isolation.
+
+### Implementation
+
+- Restrict the homepage assertion to the footer link component; leave the legal page source and legal test suite unchanged.
+
+### Files / Areas
+
+- `booking-frontend/tests/homepage-contracts.test.cjs` — narrow the existing assertion and keep both exact legal-link label assertions.
+- `docs/change-release-ledger.md` — test-only change and local verification record.
+
+### Impact / Dependencies
+
+- No application, routing, build configuration, service, API, production data or migration changes.
+- Follow-up to Root PR #482 at `edfcacb155384eea92a550693f658c0366d3d375` and the relevant website legal publication reconciliation.
+
+### Validation
+
+- Full `npm run test:guest-site:ci` — passed: homepage 21/21, properties 13/13, detail 26/26, two frontend suites, backend contracts/TypeScript, and fresh private PostgreSQL publication/editorial checks. PostgreSQL shut down after the script finished.
+- Supplemental legal 4/4, SEO 4/4, owner page 3/3; `git diff --check` passed.
+- Git state: local and unstaged; not committed or pushed. Existing GitHub PR not updated or rerun, no deployment.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `02515f0bd7e547b492fa68e78308904f917766de4c5b14733a71b49e1494b04c`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `399ed987e174f9397a8ca19ba4dd83b31537075f97108df011f1531d6e34ce91`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `68181438049a51f0905d634fb4d4a309b988c1a848a6d7866762cd59f376c64e`
+
+### Release Attempts
+
+#### RA-20261206-024
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-011
+- Selected CRL identities: root/CRL-20261206-011
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `edfcacb155384eea92a550693f658c0366d3d375`; existing Root PR head, with refreshed `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` unchanged.
+- Candidate patch SHA-256: `13f7cc20a2c6f810f33bacb88c7d997c8e40ae87da6ad11527b42adb04ba4bd6`
+- Commit SHA: not committed
+- Dependencies: none
+- Required validation: `PASS`; evidence: full Guest Site CI script with isolated local PostgreSQL, homepage 21/21, listings 13/13, detail 26/26, supplemental legal 4/4, SEO 4/4 and owners 3/3.
+- Shared-hunk review: `PASS`; one footer-assertion hunk scoped to tests only.
+- Generated-file review: `PASS`; no generated outputs or secrets.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user requested submission of Root #482 test-only correction.
+- Independent review: `GO`; evidence: read-only reviewer reproduced 3/3 scoped hunks, exact fingerprint and both intended footer and policy assertions; test-only, no runtime or data changes.
+- Action conclusion: `GO`; blockers: none for exact local commit. No deployment.
