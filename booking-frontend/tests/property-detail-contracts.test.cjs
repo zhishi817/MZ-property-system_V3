@@ -141,8 +141,10 @@ test('amenities use semantic line icons instead of generic text glyphs', () => {
   assert.doesNotMatch(client, /return '[⌁❄◉◌◇⌑≈]'/)
 })
 
-test('dynamic route reads only the requested public property plus public contact config', () => {
-  assert.match(page, /loadGuestSiteProperty\(params\.id, 'en'\)/)
+test('dynamic route reads only the requested public property, returns 404 when absent and loads public contact config', () => {
+  assert.match(page, /cache\(\(id: string\) => loadGuestSiteProperty\(id, 'en'\)\)/)
+  assert.match(page, /loadProperty\(params\.id\)/)
+  assert.match(page, /if \(!initialProperty\) notFound\(\)/)
   assert.match(page, /loadGuestSiteConfig\('en'\)/)
   assert.doesNotMatch(page, /loadGuestSiteProperties/)
 })

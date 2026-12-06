@@ -43226,3 +43226,156 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Copy-only public presentation changes do not make availability or price live; guests still use existing enquiry flows. Rollback is the single item commit once created.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-003 — Public SEO, structured data, redirects and real 404 handling
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 15:10 AEDT
+- **Request:** Add canonical www metadata, robots and a resilient complete sitemap; publish page/property structured data; return real property 404s with a branded page; and permanently redirect the listed legacy Wix URLs.
+- **Outcome:** Search engines receive canonical metadata, OpenGraph/Twitter data, robots and published property/blog sitemap URLs; property pages have unique metadata and VacationRental JSON-LD; unknown property IDs use Next.js 404 handling; legacy paths return explicit 301 redirects.
+
+### Implementation
+
+- Previous behavior: metadata used the non-www origin in places, the sitemap omitted properties and conditional content, unknown properties rendered an empty detail shell, and legacy Wix paths had no booking-frontend redirects.
+- New behavior: one canonical `SITE_URL` drives metadata, robots and sitemap output; sitemap API failures retain static URLs; property 404s call `notFound()`; the branded 404 reuses the shared header/footer; six legacy paths have explicit 301 targets.
+- Key decisions: fetch published properties and blog pages through the same existing public loaders; keep API failures distinct from confirmed 404s; leave the repository-root SPA `vercel.json` unchanged because its effect depends on whether Vercel is configured with the repository root or `booking-frontend` as the project root.
+
+### Files / Areas
+
+- `booking-frontend/next.config.js` — add the six legacy 301 redirects.
+- `booking-frontend/package.json` — register the focused SEO contract test.
+- `booking-frontend/src/lib/siteConfig.ts` — define the canonical www origin and safe JSON-LD serialization.
+- `booking-frontend/src/lib/serverApi.ts` — map only confirmed public-property HTTP 404 responses to `null`.
+- `booking-frontend/src/app/layout.tsx` — add metadataBase, default OpenGraph and Twitter metadata.
+- `booking-frontend/src/app/page.tsx` — add homepage canonical metadata and Organization/LodgingBusiness JSON-LD.
+- `booking-frontend/src/app/robots.ts` — publish robots rules, host and sitemap URL.
+- `booking-frontend/src/app/sitemap.ts` — include static pages, every fetched published property and paginated blog post with graceful failure handling.
+- `booking-frontend/src/app/not-found.tsx` — add the branded shared-shell 404 with property/contact links.
+- `booking-frontend/src/app/inquiry-success/layout.tsx` — mark the transactional confirmation route noindex/nofollow.
+- `booking-frontend/src/app/editorial/editorial.module.css` — style the branded 404 actions.
+- `booking-frontend/src/app/properties/[id]/page.tsx` — add cached property loading, unique metadata, VacationRental JSON-LD and real not-found handling.
+- `booking-frontend/src/app/properties/page.tsx` — add the www canonical.
+- `booking-frontend/src/app/contact/page.tsx` — add the www canonical.
+- `booking-frontend/src/app/our-story/page.tsx` — add the www canonical.
+- `booking-frontend/src/app/blog/page.tsx` — add the www canonical.
+- `booking-frontend/src/app/blog/[slug]/page.tsx` — use the www canonical for articles.
+- `booking-frontend/src/app/privacy/page.tsx` — add the www canonical.
+- `booking-frontend/src/app/terms/page.tsx` — add the www canonical.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — update the property-loader/404 contract.
+- `booking-frontend/tests/seo-contracts.test.cjs` — cover canonical origin, robots/sitemap, redirects, structured data and 404 links.
+- `docs/change-release-ledger.md` — record this item 3 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: public reads only; sitemap uses the existing published-property and editorial blog GET loaders, while property detail maps only HTTP 404 to absence.
+- Database / migration: none; no database command was run.
+- Config / environment: adds booking-frontend Next.js redirects; repository-root `vercel.json` is unchanged and may supersede Next routing only if the hosting project root is the monorepo root.
+- Dependencies: `root/CRL-20261206-002@83b9d906d545045d70b36fe6b44f8f1b40dbf2d0`; forward dependency `root/CRL-20261206-008` must supply `/owners` before item 3 can be released because the sitemap and `/listing-with-us` redirect intentionally target it.
+- Related units: `root/CRL-20261206-002` (receipt `cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3`) and forthcoming `root/CRL-20261206-008`.
+
+### Validation
+
+- `npm run test:seo --prefix booking-frontend` — passed: 4/4 tests, including the transactional noindex contract.
+- `npm run test:homepage --prefix booking-frontend` — passed: 19/19 tests.
+- `npm run test:properties --prefix booking-frontend` — passed: 10/10 tests; existing Node module-type warning only.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 22/22 tests; existing Node module-type warnings only.
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings.
+- `git diff --check` — passed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/src/app/not-found.tsx`, `booking-frontend/src/app/robots.ts`, `booking-frontend/src/app/inquiry-success/layout.tsx` and `booking-frontend/tests/seo-contracts.test.cjs` are intentional new files.
+- `booking-frontend/next.config.js` — SHA-256: `641679796346d2014da7f718bdf0eb9ac5a59b73b567d26c96dafdf80bfd20d2`
+- `booking-frontend/package.json` — SHA-256: `ca0fde0c0d2703c4881a5f3edd733e5f7726e19500adaadb8d0ab44cdd6afb81`
+- `booking-frontend/src/app/blog/[slug]/page.tsx` — SHA-256: `a3e7feb18dc44dc6be95f5aedb0b2b568b4a8f4deb6b8bd0c54517ca90ddedbe`
+- `booking-frontend/src/app/blog/[slug]/page.tsx` — SHA-256: `de13aa06dfec0a0af64cd563909e3978dbe61f02564fb734cd606535c088d63a`
+- `booking-frontend/src/app/blog/page.tsx` — SHA-256: `500948165531a8a3c8969530a87a8a6a64826b99aff35ca82cdd35682aebfaff`
+- `booking-frontend/src/app/blog/page.tsx` — SHA-256: `86b708097f60b1f5327ac8ae2a614fc3a0304216c59f20119bdc037dd0b372ac`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `5797316594829ce32deb3fad876803971a640b1c7c9716c217e3af152d912bbd`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `bddef0f7ea75d6d44e44cea030141dd02808d3acd6f4af93b67f446190429e87`
+- `booking-frontend/src/app/editorial/editorial.module.css` — SHA-256: `1ab7c0c28cbff3ab2cac302468a50a7677cd0d2367197f8ee429ceb0e717c228`
+- `booking-frontend/src/app/inquiry-success/layout.tsx` — SHA-256: `c1b92d4b6a659141958f04f3f38463c99400a6627ac3b396f16901492f2611b8`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `8674bcca0c0b0b8f6530c8a58bfe158930ab8e99d2a7815a3320d49732f7029d`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `8de89b6fe0c7171aebf6f0ea0facc94be0b2ae5152409700ffc05f3cc102de16`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `947e085e51f9d53bc5f6409b322072a832b272059abefa43de2516629a9884f6`
+- `booking-frontend/src/app/not-found.tsx` — SHA-256: `9d88503427e78528ec31fdaec9c31e08dcf509df7bc2eaf199cf731818039087`
+- `booking-frontend/src/app/our-story/page.tsx` — SHA-256: `2576271fac2d6ee9b6e270a04ef98dfdc0b4e99b839bc0392fa3b0bfe9ac8ecf`
+- `booking-frontend/src/app/our-story/page.tsx` — SHA-256: `d8686288cfba3923ee911906df6262b26f4f4931544fe460a0f74f9d386ce757`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `174de2af366042130c203991c49557f36b6c3d8afdfb41d94fd596185b835b45`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `2a81b640d3631e2f8cc32ed6ac6d497c5268b51b54ad5b648d449c51261db72f`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `d453391bd6767a13d961282c4226d1261fa8e5fc50799247430ca86174c4881f`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `8522b0274fdf05295a8b521e52a238619fa4ce33949124ce149056dca1171153`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `cfcd1be988dba173f2fdc626392689c497c0c5b382533e3cecb794d57c95bbd0`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `286d90a1190f704bea39e25f6d8858d8267c1e6e2527e8dcb338b2e70dcd4358`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `5b606e69b10f304db6ebf2d9668226c30506868a53e1e1dcfa4f1c1b49af7c29`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `977b6018b5de2fa1e5b15559b15dfc83aff452342910e5389c6330581ded59d3`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `c00f17b4d458c5934a2bc0b0f5f9fda09cf983bddddb9790cced3a177ac297d1`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `cc2b17ed538441a7552e556ee4ddc09da1f73140427b55242949d26b2648cb14`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `df640d8cb57d9fb6d253a7ce80de7ecd0706ec0fecf5ad8aed16b2dab801dc2e`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `fe8acd460358abd5e656805e3190d010581a4a538ca678ed240f8ce2a2e6490b`
+- `booking-frontend/src/app/properties/page.tsx` — SHA-256: `48d5910341f5dc0dfc4dea0777b143f1ebf268f5aac811f272e5be4e4497f31a`
+- `booking-frontend/src/app/properties/page.tsx` — SHA-256: `91fac84346d70de979dc990493f18de5a9dcff08f3e8bbf3d7910fd012da5149`
+- `booking-frontend/src/app/robots.ts` — SHA-256: `f5cf3e2e142eb60072cf804cec04d18ea78b21f18abccf3eabcec1fad00e3590`
+- `booking-frontend/src/app/sitemap.ts` — SHA-256: `0ecfb9e525138b9d1cd0d6f0f1ef936508a98ad3019ff915e4f23ef32f2084aa`
+- `booking-frontend/src/app/sitemap.ts` — SHA-256: `af176e64482df595e5116266d343ad93f8747b7c426c1bd64608b6a7bcc9514e`
+- `booking-frontend/src/app/sitemap.ts` — SHA-256: `bd0fa41d4076b72ea56e49b2364fec5f6106689986b4fc46d12150f353148148`
+- `booking-frontend/src/app/sitemap.ts` — SHA-256: `c3da27978655adbe738ca16ea6b59a6b3000fe53fca2c7650d1c03fecb2acbed`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `14b33aa28b3597024ac6eaa6b9ca0b84b6cfe47761a62efc1b5c117eeb6c8bb5`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `14b5ec271f86c73e34f9b94b567f9f3e1fd9e01644825b4cc3176719eb903a16`
+- `booking-frontend/src/lib/serverApi.ts` — SHA-256: `b7aed3e621e1fea03a691916f93cd469279a1b7a6e6a857654fc08c20be428d1`
+- `booking-frontend/src/lib/serverApi.ts` — SHA-256: `c39b94e5e5a86e2fcbf728e15142ff87912600009a7bb952ac6400a9ac69dd57`
+- `booking-frontend/src/lib/siteConfig.ts` — SHA-256: `9bb6696707bebb1e1ae0b4a52519bfdf3214682f107793757113b4ca7d367469`
+- `booking-frontend/src/lib/siteConfig.ts` — SHA-256: `9fea59ff1a41d9b4d3810dcc69a839d395b2460449dec1229a0a4c74222f36bb`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `fd765b22c22cebf22c5b4d42105d3f0bf35e66e8afbc7787b32ef11f76e8024d`
+- `booking-frontend/tests/seo-contracts.test.cjs` — SHA-256: `6565b7a5ee4f844019d92771cf6de67b6a157753c3edfa73cb9820e1cdc0c589`
+
+### Release Attempts
+
+#### RA-20261206-005
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-003`
+- Selected CRL identities: `root/CRL-20261206-003`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `6d9bce31654598b0cb45d71cbe1c18ee9f092ec9c1770de7e5e3732e2f2e9855`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-002@83b9d906d545045d70b36fe6b44f8f1b40dbf2d0`; committed-state receipt `cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3`.
+- Required validation: `PASS`; evidence: all four focused contract suites, booking frontend typecheck, lint and diff check passed.
+- Shared-hunk review: `PASS`; evidence: only item 3 paths are modified after the item 2 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `NO-GO`; evidence: the independent reviewer reproduced the fingerprint and validations, then identified a P1 unresolved `/owners` target dependency and a P2 missing indexing decision for `/inquiry-success`.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; RA-20261206-006 records the explicit forward dependency and noindex fix.
+
+#### RA-20261206-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-003`
+- Selected CRL identities: `root/CRL-20261206-003`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-002@83b9d906d545045d70b36fe6b44f8f1b40dbf2d0`; forward dependency `root/CRL-20261206-008` must travel with this unit before any release so `/owners` exists.
+- Required validation: `PASS`; evidence: SEO 4/4, homepage 19/19, properties 10/10, property detail 22/22, booking frontend typecheck, lint and diff check passed.
+- Shared-hunk review: `PASS`; evidence: only item 3 paths are modified after the item 2 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for local commits and prohibited push/merge/deploy, including the forward-dependent owners route later in this same task.
+- Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9`, confirmed 43/43 hunks, reran SEO/typecheck/diff checks, verified both review fixes, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit only. This unit remains never independently releaseable before `root/CRL-20261206-008`.
+
+### Risks / Release Notes
+
+- The root `vercel.json` still contains a SPA catch-all rewrite. If the Vercel project root is the monorepo root rather than `booking-frontend`, deployment configuration needs owner confirmation before these Next routes can be considered effective; no deployment config was changed.
+- The `/owners` sitemap URL and legacy redirect are a forward dependency on `root/CRL-20261206-008`; item 3 must not be selected for release without that unit.
+- The sitemap keeps static URLs when public API reads fail and may temporarily omit dynamic URLs until the next successful generation.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.

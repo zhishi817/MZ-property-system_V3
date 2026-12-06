@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import { loadBlogPage } from '../../lib/serverApi'
+import { SITE_URL } from '../../lib/siteConfig'
 import { EditorialShell } from '../editorial/EditorialPage'
 import style from '../editorial/editorial.module.css'
-export const metadata: Metadata = { title: 'Blog | MZ Property', description: 'Articles from the MZ Property team in Melbourne.' }
+export const metadata: Metadata = { title: 'Blog | MZ Property', description: 'Articles from the MZ Property team in Melbourne.', alternates: { canonical: `${SITE_URL}/blog` } }
 export default async function Page({ searchParams }: { searchParams: { page?: string } }) {
   const raw = Number(searchParams.page ?? 1)
   const page = Number.isInteger(raw) && raw >= 1 && raw <= 10000 ? raw : 1
