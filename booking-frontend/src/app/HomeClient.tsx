@@ -99,7 +99,7 @@ export default function HomeClient({
   const [activeDateField, setActiveDateField] = useState<'checkin' | 'checkout'>('checkin')
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()))
   const [guestCounts, setGuestCounts] = useState({
-    adults: 0,
+    adults: 2,
     children: 0,
     infants: 0,
     pets: 0,
@@ -108,7 +108,7 @@ export default function HomeClient({
     location: '',
     checkin: '',
     checkout: '',
-    guests: '',
+    guests: '2',
   })
 
   const heroImages = useMemo(() => {

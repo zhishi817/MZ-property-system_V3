@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { resolveAssetUrl } from '../../lib/api'
+import { bookingContactHref } from '../../lib/bookingEnquiry'
 import { addIsoCalendarDays, melbourneTodayISO } from '../../lib/homepage'
 import {
   DEFAULT_PROPERTY_LISTING_FILTERS,
@@ -21,7 +22,7 @@ import {
   type PropertyTypeFilter,
 } from '../../lib/propertyListing'
 import type { GuestSiteProperty } from '../../lib/guestSite'
-import { publicPropertyTitle } from '../../lib/publicPropertyPresentation'
+import { publicPropertyTitle, startingPriceDisplay } from '../../lib/publicPropertyPresentation'
 import HomeHeader from '../home/HomeHeader'
 import SiteFooter from '../home/SiteFooter'
 import EnglishSelect, { type EnglishSelectOption } from '../home/EnglishSelect'
@@ -214,6 +215,14 @@ function PropertyCard({ property, filters }: { property: GuestSiteProperty; filt
   const type = publicTypeLabel(property)
   const bedroom = bedroomLabel(property.bedroom_count)
   const image = resolveAssetUrl(property.hero_image_url)
+  const startingPrice = startingPriceDisplay(property.price_label)
+  const contactHref = bookingContactHref({
+    property: title,
+    checkin: filters.checkin,
+    checkout: filters.checkout,
+    guests: filters.guests,
+    subject: 'Check availability',
+  })
   const specs = [
     capacity ? `${capacity} ${capacity === 1 ? 'guest' : 'guests'}` : '',
     bedroom,
@@ -235,11 +244,12 @@ function PropertyCard({ property, filters }: { property: GuestSiteProperty; filt
           <div className={styles.specs} aria-label="Property summary">
             {specs.map((spec) => <span key={spec}>{spec}</span>)}
           </div>
-          <div className={styles.cardFooter}>
-            <b>View details <img src="/homepage/icon-arrow-right.svg" alt="" /></b>
-          </div>
         </div>
       </Link>
+      <div className={styles.cardFooter}>
+        {startingPrice ? <span>{startingPrice}</span> : null}
+        <Link href={contactHref}>Check availability <img src="/homepage/icon-arrow-right.svg" alt="" /></Link>
+      </div>
     </article>
   )
 }

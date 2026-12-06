@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { postJSON } from '../../lib/api'
+import type { ContactPrefill } from '../../lib/bookingEnquiry'
 import { DEFAULT_HOMEPAGE_CONTENT } from '../../lib/homepage'
 import { SITE_CONTACT, SITE_MAP_URL } from '../../lib/siteConfig'
 import HomeHeader from '../home/HomeHeader'
@@ -232,8 +233,12 @@ function validate(values: FormValues) {
   return errors
 }
 
-export default function ContactPage() {
-  const [values, setValues] = useState<FormValues>(EMPTY_VALUES)
+export default function ContactPage({ initialPrefill }: { initialPrefill?: ContactPrefill }) {
+  const [values, setValues] = useState<FormValues>(() => ({
+    ...EMPTY_VALUES,
+    topic: initialPrefill?.topic || '',
+    message: initialPrefill?.message || '',
+  }))
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { contactPrefillFromQuery } from '../../lib/bookingEnquiry'
 import { SITE_URL } from '../../lib/siteConfig'
 import ContactPage from './ContactPage'
 
@@ -8,6 +9,6 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/contact` },
 }
 
-export default function Page() {
-  return <ContactPage />
+export default function Page({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+  return <ContactPage initialPrefill={contactPrefillFromQuery(searchParams)} />
 }

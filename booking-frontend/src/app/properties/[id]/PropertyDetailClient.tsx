@@ -4,8 +4,8 @@ import EditorialLinks from '../../editorial/EditorialLinks'
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { postJSON, resolveAssetUrl } from '../../../lib/api'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { resolveAssetUrl } from '../../../lib/api'
 import {
   DESKTOP_AMENITY_SUMMARY_LIMIT,
   MOBILE_AMENITY_SUMMARY_LIMIT,
@@ -13,15 +13,16 @@ import {
   sortAmenitiesForDisplay,
 } from '../../../lib/amenityPresentation'
 import type { GuestSiteAvailability, GuestSiteConfig, GuestSiteProperty, GuestSiteStayService } from '../../../lib/guestSite'
+import { bookingContactHref } from '../../../lib/bookingEnquiry'
+import { publicPropertyTitle, startingPriceDisplay } from '../../../lib/publicPropertyPresentation'
 import { SITE_CONTACT } from '../../../lib/siteConfig'
 import HomeHeader from '../../home/HomeHeader'
 import { SITE_NAV_ITEMS } from '../../home/siteNavigation'
 import { publicPropertyFaq } from '../../../lib/publicPropertyFaq'
-import { publicPropertyTitle } from '../../../lib/publicPropertyPresentation'
 import PropertyPhotoGallery from './PropertyPhotoGallery'
 import styles from './propertyDetail.module.css'
 
-type DialogName = 'dates' | 'enquiry' | 'photos' | 'rules' | 'cancellation' | null
+type DialogName = 'dates' | 'photos' | 'rules' | 'cancellation' | null
 type DateField = 'checkin' | 'checkout'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -486,13 +487,8 @@ export default function PropertyDetailClient({
   const [form, setForm] = useState({
     checkin: parseIsoDate(searchParams.get('checkin') || '') ? searchParams.get('checkin') || '' : '',
     checkout: parseIsoDate(searchParams.get('checkout') || '') ? searchParams.get('checkout') || '' : '',
-    guests: Number.isInteger(initialGuests) && initialGuests > 0 ? String(initialGuests) : '1',
+    guests: Number.isInteger(initialGuests) && initialGuests > 0 ? String(initialGuests) : '2',
   })
-  const [enquiry, setEnquiry] = useState({ name: '', email: '', phone: '', message: '' })
-  const [enquiryFeedback, setEnquiryFeedback] = useState('')
-  const [enquiryPending, setEnquiryPending] = useState(false)
-  const [enquiryReceipt, setEnquiryReceipt] = useState<{ key: string; id: string } | null>(null)
-  const enquiryInFlight = useRef(false)
   const galleryScrollerRef = useRef<HTMLDivElement | null>(null)
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
@@ -515,9 +511,7 @@ export default function PropertyDetailClient({
   const bedCount = Number(property?.bed_count || 0)
   const checkinDate = parseIsoDate(form.checkin)
   const checkoutDate = parseIsoDate(form.checkout)
-  const enquiryKey = [propertyId, form.checkin, form.checkout, form.guests].join('|')
-  const enquirySent = enquiryReceipt?.key === enquiryKey ? enquiryReceipt : null
-  const canEnquire = !previewMode && !!property && !!checkinDate && !!checkoutDate
+  const canRequest = !previewMode && !!property && !!checkinDate && !!checkoutDate
     && startOfDay(checkinDate) >= startOfDay(new Date()) && checkoutDate > checkinDate
     && Number.isInteger(Number(form.guests)) && Number(form.guests) >= 1 && Number(form.guests) <= Math.min(50, guestsCapacity)
     && !availabilityPending && availability?.available !== false
@@ -547,7 +541,6 @@ export default function PropertyDetailClient({
     const item = amenityItems.find((candidate) => candidate.key === key)
     return item ? [item] : []
   })
-  const houseRules = publicListInEnglish(Array.isArray(property?.house_rules) ? property.house_rules.filter(Boolean) : [])
   const rawCancellationPolicy = String(property?.cancellation_policy || '').trim()
   const cancellationPolicy = containsHan(rawCancellationPolicy) ? '' : rawCancellationPolicy
   const cancellationSummary = cancellationPolicy
@@ -557,6 +550,18 @@ export default function PropertyDetailClient({
   const mapRegion = String(property?.public_region_label || 'Melbourne, Victoria').trim()
   const checkinTime = formatListingTime(String(property?.checkin_time || '')) || '3PM'
   const checkoutTime = formatListingTime(String(property?.checkout_time || '')) || '10AM'
+  const configuredHouseRules = publicListInEnglish(Array.isArray(property?.house_rules) ? property.house_rules.filter(Boolean) : [])
+  const houseRules = configuredHouseRules.length ? configuredHouseRules : [
+    'No smoking',
+    'No pets',
+    'No parties or events',
+    `Check-in from ${checkinTime}`,
+    `Check-out by ${checkoutTime}`,
+  ]
+  const houseRulesSummary = configuredHouseRules.length ? houseRules.slice(0, 2) : houseRules
+  const startingPrice = startingPriceDisplay(property?.price_label)
+  const bookingHref = bookingContactHref({ property: displayTitle, checkin: form.checkin, checkout: form.checkout, guests: form.guests })
+  const helpHref = bookingContactHref({ property: displayTitle, checkin: form.checkin, checkout: form.checkout, guests: form.guests, subject: 'Property enquiry' })
   const stayServices = publicStayServices(property?.stay_services)
   const commonQuestions = publicPropertyFaq(initialConfig?.faq_items)
   const hasQuestions = stayServices.length > 0 || commonQuestions.length > 0
@@ -594,7 +599,6 @@ export default function PropertyDetailClient({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        if (enquiryInFlight.current) return
         setDialog(null)
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => returnFocusRef.current?.focus()))
         return
@@ -618,57 +622,12 @@ export default function PropertyDetailClient({
     }
   }, [dialog])
 
-  useEffect(() => {
-    if (dialog === 'enquiry' && enquirySent) dialogRef.current?.querySelector<HTMLElement>('[data-enquiry-receipt]')?.focus()
-  }, [dialog, enquirySent])
-
   function openDialog(name: Exclude<DialogName, null>, trigger?: HTMLElement | null, field?: DateField) {
     returnFocusRef.current = trigger || document.activeElement as HTMLElement | null
     if (field) setActiveDateField(field)
     setDialog(name)
   }
-  function closeDialog() { if (enquiryInFlight.current) return; setDialog(null); window.requestAnimationFrame(() => window.requestAnimationFrame(() => returnFocusRef.current?.focus())) }
-  function openEnquiry() {
-    if (!canEnquire) return
-    setEnquiryFeedback('')
-    setDialog('enquiry')
-  }
-  async function submitEnquiry(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEnquire || enquiryInFlight.current || enquirySent) return
-    const name = enquiry.name.trim()
-    const phone = enquiry.phone.trim()
-    const email = enquiry.email.trim()
-    if (!name || phone.length < 3 || !email) {
-      setEnquiryFeedback('Please enter your name, phone number and email address.')
-      return
-    }
-    enquiryInFlight.current = true
-    setEnquiryPending(true)
-    setEnquiryFeedback('')
-    try {
-      const response = await postJSON<{ ok: boolean; id?: string }>('/public/guest-site/inquiries', {
-        property_id: propertyId,
-        checkin: form.checkin,
-        checkout: form.checkout,
-        guest_count: Number(form.guests),
-        guest_name: name,
-        guest_phone: phone,
-        guest_email: email,
-        message: enquiry.message.trim(),
-      })
-      if (!response?.ok || !response.id) throw new Error('unconfirmed_enquiry')
-      setEnquiryReceipt({ key: enquiryKey, id: response.id })
-      setEnquiry({ name: '', email: '', phone: '', message: '' })
-    } catch (error) {
-      setEnquiryFeedback(error instanceof Error && error.message === 'selected_dates_unavailable'
-        ? 'These dates are no longer available. Go back and choose different dates.'
-        : 'We could not confirm that your enquiry was received. Before sending again, contact our team to avoid a duplicate.')
-    } finally {
-      enquiryInFlight.current = false
-      setEnquiryPending(false)
-    }
-  }
+  function closeDialog() { setDialog(null); window.requestAnimationFrame(() => window.requestAnimationFrame(() => returnFocusRef.current?.focus())) }
   function handleDatePick(date: Date) {
     if (startOfDay(date) < startOfDay(new Date())) return
     const picked = toIsoDate(date)
@@ -754,11 +713,11 @@ export default function PropertyDetailClient({
               <p>Select dates to prepare an enquiry</p>
               <div className={styles.dateFields}><button type="button" onClick={(event) => openDialog('dates', event.currentTarget, 'checkin')}><span>Check-in</span><strong>{formatDateDisplay(form.checkin)}</strong><Icon name="calendar" /></button><button type="button" onClick={(event) => openDialog('dates', event.currentTarget, 'checkout')}><span>Check-out</span><strong>{formatDateDisplay(form.checkout)}</strong><Icon name="calendar" /></button></div>
               <div className={styles.guestField}><span id="sidebar-guests-label">Guests</span><GuestStepper id="sidebar-guests-label" value={Number(form.guests)} maximum={guestsCapacity} onChange={setGuests} /></div>
-              <button className={styles.primaryButton} data-date-dialog-trigger type="button" onClick={(event) => openDialog('dates', event.currentTarget)}>{form.checkin && form.checkout ? 'Review dates' : 'Select dates'} <Icon name="arrow" /></button>
+              {startingPrice ? <p className={styles.startingPrice}>{startingPrice}</p> : null}
+              <Link className={styles.primaryButton} href={bookingHref}>Request to book <Icon name="arrow" /></Link>
               <p className={styles.bookingDisclaimer}>Selecting dates does not create a booking. Availability and all requests need confirmation from the property team.</p>
-              <p className={styles.priceStatus}>Send an enquiry and our team will confirm the price for your dates.</p>
               {bookingHighlights.length ? <div className={styles.bookingNotes}><h3>Booking notes</h3><ul>{bookingHighlights.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
-              <a className={styles.helpLink} href="/#contact"><Icon name="support" /><span><small>Need help?</small>Contact our team</span><Icon name="arrow" /></a>
+              <Link className={styles.helpLink} href={helpHref}><Icon name="support" /><span><small>Need help?</small>Contact our team</span><Icon name="arrow" /></Link>
             </div>
           </aside>
         </div>
@@ -772,7 +731,7 @@ export default function PropertyDetailClient({
             <div className={styles.arrivalRequests} id="stay-requests" aria-labelledby="stay-requests-title">
               <div className={styles.arrivalRequestHeading}>
                 <h3 id="stay-requests-title">Frequently asked questions</h3>
-                <div className={styles.arrivalQuestionAction}><a href="/#contact">Ask the property team <Icon name="arrow" /></a></div>
+                <div className={styles.arrivalQuestionAction}><Link href={helpHref}>Ask the property team <Icon name="arrow" /></Link></div>
                 <p>{stayServices.length ? 'Stay requests need advance notice and confirmation from the property team.' : hasQuestions ? 'Helpful information before you plan your stay.' : 'Optional stay-request information has not been published for this property.'}</p>
               </div>
               {hasQuestions ? (
@@ -796,46 +755,21 @@ export default function PropertyDetailClient({
             </div>
             {bookingHighlights.length ? <div className={styles.mobileBookingNotes}><strong>Property booking notes</strong><ul>{bookingHighlights.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
             <div className={styles.arrivalDetails}>
-              <article className={styles.arrivalRow} id="house-rules"><Icon name="home" /><div><h3>House rules</h3>{houseRules.length ? <ul>{houseRules.slice(0, 2).map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p>Please ask the property team if you need property-specific guidance before arrival.</p>}<button className={styles.textButton} type="button" onClick={(event) => openDialog('rules', event.currentTarget)}>Read all house rules <Icon name="arrow" /></button></div></article>
+              <article className={styles.arrivalRow} id="house-rules"><Icon name="home" /><div><h3>House rules</h3><ul>{houseRulesSummary.map((rule) => <li key={rule}>{rule}</li>)}</ul><button className={styles.textButton} type="button" onClick={(event) => openDialog('rules', event.currentTarget)}>Read all house rules <Icon name="arrow" /></button></div></article>
               <article className={styles.arrivalRow}><Icon name="document" /><div><h3>Cancellation policy</h3><p>{cancellationSummary} <a href="/terms#cancellation">Read the full cancellation policy.</a></p><button className={styles.textButton} type="button" onClick={(event) => openDialog('cancellation', event.currentTarget)}>View cancellation information <Icon name="arrow" /></button></div></article>
             </div>
-            <div className={styles.contactStrip}><Icon name="support" /><div><strong>A little help with your stay?</strong><span>Our team can help with questions about this listing.</span></div><a href="/#contact">Contact us <Icon name="arrow" /></a></div>
+            <div className={styles.contactStrip}><Icon name="support" /><div><strong>A little help with your stay?</strong><span>Our team can help with questions about this listing.</span></div><Link href={helpHref}>Contact us <Icon name="arrow" /></Link></div>
           </div>
         </section>
       </main>
 
       <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}<EditorialLinks section="menu" /></div><div><h2>Contact</h2><a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a><a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a><a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">WhatsApp</a><address>{SITE_CONTACT.address}</address></div><div><h2>Legal</h2><EditorialLinks section="legal" /></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd</div></footer>
-      <div className={styles.mobileStayBar} data-mobile-stay-bar><button type="button" onClick={(event) => openDialog('dates', event.currentTarget)}><span>{form.checkin && form.checkout ? `${formatDateDisplay(form.checkin)} – ${formatDateDisplay(form.checkout)}` : 'Choose dates'}</span><small>Price confirmed by the team</small></button><button className={styles.primaryButton} data-date-dialog-trigger type="button" onClick={(event) => openDialog('dates', event.currentTarget)}>Select dates <Icon name="arrow" /></button></div>
+      <div className={styles.mobileStayBar} data-mobile-stay-bar><button type="button" onClick={(event) => openDialog('dates', event.currentTarget)}><span>{form.checkin && form.checkout ? `${formatDateDisplay(form.checkin)} – ${formatDateDisplay(form.checkout)}` : 'Choose dates'}</span>{startingPrice ? <small>{startingPrice}</small> : null}</button><Link className={styles.primaryButton} href={bookingHref}>Request to book <Icon name="arrow" /></Link></div>
 
-      {dialog ? <div className={styles.dialogOverlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><div ref={dialogRef} className={`${styles.dialog} ${dialog === 'dates' ? styles.dateDialog : ''} ${dialog === 'photos' ? styles.photoDialog : ''}`} role="dialog" aria-modal="true" aria-labelledby="property-dialog-title"><button className={styles.dialogClose} type="button" onClick={closeDialog} disabled={enquiryPending}>Close <Icon name="close" /></button>
-        {dialog === 'dates' ? <><p className={styles.eyebrow}>Plan your stay</p><h2 id="property-dialog-title">Choose dates &amp; guests</h2><div className={styles.dialogDateFields}><button className={activeDateField === 'checkin' ? styles.active : ''} type="button" onClick={() => setActiveDateField('checkin')}><span>Check-in</span><strong>{formatDateDisplay(form.checkin)}</strong></button><button className={activeDateField === 'checkout' ? styles.active : ''} type="button" onClick={() => setActiveDateField('checkout')}><span>Check-out</span><strong>{formatDateDisplay(form.checkout)}</strong></button><div className={`${styles.guestField} ${styles.dialogGuestField}`}><span id="dialog-guests-label">Guests</span><GuestStepper id="dialog-guests-label" value={Number(form.guests)} maximum={guestsCapacity} onChange={setGuests} /></div></div><div className={styles.calendarHeader}><button type="button" onClick={() => setVisibleMonth((current) => addMonths(current, -1))} aria-label="Previous month">←</button><button type="button" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} aria-label="Next month">→</button></div><div className={styles.calendarMonths}>{months.map((month) => <div className={styles.calendarMonth} key={toIsoDate(month)}><h3>{formatMonthTitle(month)}</h3><div className={styles.weekdays}>{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div><div className={styles.days}>{buildMonthDays(month).map((day) => { const outside = day.getMonth() !== month.getMonth(); const past = startOfDay(day) < startOfDay(new Date()); const selected = sameDay(day, checkinDate) || sameDay(day, checkoutDate); return <button key={toIsoDate(day)} type="button" data-date={toIsoDate(day)} disabled={past} className={`${outside ? styles.outside : ''} ${selected ? styles.selected : ''} ${isInRange(day) ? styles.inRange : ''}`} onClick={() => handleDatePick(day)} aria-label={new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' }).format(day)}>{day.getDate()}</button> })}</div></div>)}</div><div className={styles.availabilityMessage} aria-live="polite">{previewMode ? 'Admin draft preview: availability is not requested.' : availabilityPending ? 'Checking the public availability feed…' : availability?.available === false ? 'These dates overlap a blocked range.' : availability?.available === true ? 'No known conflict was returned. The property team must still confirm availability and price.' : form.checkin && form.checkout ? 'Availability could not be confirmed.' : 'Choose check-in and check-out dates. Selecting dates does not make a reservation.'}</div><div className={styles.dialogFooter}><button className={styles.textButton} type="button" onClick={clearDates}>Clear dates</button><div className={styles.enquiryActions}>{canEnquire ? <button className={styles.textButton} type="button" onClick={closeDialog}>Done</button> : null}<button className={styles.primaryButton} type="button" onClick={canEnquire ? openEnquiry : closeDialog}>{canEnquire ? (enquirySent ? 'View enquiry' : 'Send enquiry') : 'Done'} <Icon name={canEnquire ? 'arrow' : 'check'} /></button></div></div></> : null}
-        {dialog === 'enquiry' && !previewMode ? <>
-          <p className={styles.eyebrow}>Plan your stay</p>
-          <h2 id="property-dialog-title">{enquirySent ? 'Enquiry received' : 'Send an enquiry'}</h2>
-          <div className={styles.enquirySummary}>
-            <strong>{displayTitle}</strong>
-            <span>{formatDateDisplay(form.checkin)} to {formatDateDisplay(form.checkout)} · {form.guests} {form.guests === '1' ? 'guest' : 'guests'}</span>
-          </div>
-          {enquirySent ? <div className={styles.enquiryForm} role="status" data-enquiry-receipt tabIndex={-1}>
-            <p>Thank you. The MZ Property team will contact you to confirm availability and pricing. No booking or payment has been made.</p>
-            <small>Enquiry reference: {enquirySent.id}</small>
-            <button type="button" className={styles.primaryButton} onClick={closeDialog}>Done <Icon name="check" /></button>
-          </div> : <form className={styles.enquiryForm} onSubmit={submitEnquiry} aria-busy={enquiryPending} data-stay-enquiry>
-            <p>This is an enquiry, not a booking. Our team will confirm availability and price. No payment is taken.</p>
-            <label>Name <input name="guest_name" required maxLength={120} autoComplete="name" value={enquiry.name} disabled={enquiryPending} onChange={(e) => setEnquiry({ ...enquiry, name: e.target.value })} /></label>
-            <label>Email <input name="guest_email" type="email" required maxLength={180} autoComplete="email" value={enquiry.email} disabled={enquiryPending} onChange={(e) => setEnquiry({ ...enquiry, email: e.target.value })} /></label>
-            <label>Phone <input name="guest_phone" type="tel" required minLength={3} maxLength={60} autoComplete="tel" value={enquiry.phone} disabled={enquiryPending} onChange={(e) => setEnquiry({ ...enquiry, phone: e.target.value })} /></label>
-            <label>Message (optional) <textarea name="message" rows={3} maxLength={2000} value={enquiry.message} disabled={enquiryPending} onChange={(e) => setEnquiry({ ...enquiry, message: e.target.value })} /></label>
-            {enquiryFeedback ? <p role="alert">{enquiryFeedback}</p> : null}
-            <p>We use your details to respond to this enquiry. Read our <a href="/privacy">Privacy Policy</a>.</p>
-            <div className={styles.enquiryActions}>
-              <button type="button" className={styles.textButton} disabled={enquiryPending} onClick={() => { setEnquiryFeedback(''); setDialog('dates') }}>Back to dates</button>
-              <button type="submit" className={styles.primaryButton} disabled={!canEnquire || enquiryPending}>{enquiryPending ? 'Sending…' : 'Send enquiry'} <Icon name="arrow" /></button>
-            </div>
-          </form>}
-        </> : null}
+      {dialog ? <div className={styles.dialogOverlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><div ref={dialogRef} className={`${styles.dialog} ${dialog === 'dates' ? styles.dateDialog : ''} ${dialog === 'photos' ? styles.photoDialog : ''}`} role="dialog" aria-modal="true" aria-labelledby="property-dialog-title"><button className={styles.dialogClose} type="button" onClick={closeDialog}>Close <Icon name="close" /></button>
+        {dialog === 'dates' ? <><p className={styles.eyebrow}>Plan your stay</p><h2 id="property-dialog-title">Choose dates &amp; guests</h2><div className={styles.dialogDateFields}><button className={activeDateField === 'checkin' ? styles.active : ''} type="button" onClick={() => setActiveDateField('checkin')}><span>Check-in</span><strong>{formatDateDisplay(form.checkin)}</strong></button><button className={activeDateField === 'checkout' ? styles.active : ''} type="button" onClick={() => setActiveDateField('checkout')}><span>Check-out</span><strong>{formatDateDisplay(form.checkout)}</strong></button><div className={`${styles.guestField} ${styles.dialogGuestField}`}><span id="dialog-guests-label">Guests</span><GuestStepper id="dialog-guests-label" value={Number(form.guests)} maximum={guestsCapacity} onChange={setGuests} /></div></div><div className={styles.calendarHeader}><button type="button" onClick={() => setVisibleMonth((current) => addMonths(current, -1))} aria-label="Previous month">←</button><button type="button" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} aria-label="Next month">→</button></div><div className={styles.calendarMonths}>{months.map((month) => <div className={styles.calendarMonth} key={toIsoDate(month)}><h3>{formatMonthTitle(month)}</h3><div className={styles.weekdays}>{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div><div className={styles.days}>{buildMonthDays(month).map((day) => { const outside = day.getMonth() !== month.getMonth(); const past = startOfDay(day) < startOfDay(new Date()); const selected = sameDay(day, checkinDate) || sameDay(day, checkoutDate); return <button key={toIsoDate(day)} type="button" data-date={toIsoDate(day)} disabled={past} className={`${outside ? styles.outside : ''} ${selected ? styles.selected : ''} ${isInRange(day) ? styles.inRange : ''}`} onClick={() => handleDatePick(day)} aria-label={new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' }).format(day)}>{day.getDate()}</button> })}</div></div>)}</div><div className={styles.availabilityMessage} aria-live="polite">{previewMode ? 'Admin draft preview: availability is not requested.' : availabilityPending ? 'Checking the public availability feed…' : availability?.available === false ? 'These dates overlap a blocked range.' : availability?.available === true ? 'No known conflict was returned. The property team must still confirm availability and price.' : form.checkin && form.checkout ? 'Availability could not be confirmed.' : 'Choose check-in and check-out dates. Selecting dates does not make a reservation.'}</div><div className={styles.dialogFooter}><button className={styles.textButton} type="button" onClick={clearDates}>Clear dates</button><div className={styles.enquiryActions}>{canRequest ? <Link className={styles.primaryButton} href={bookingHref}>Request to book <Icon name="arrow" /></Link> : <button className={styles.primaryButton} type="button" onClick={closeDialog}>Done <Icon name="check" /></button>}</div></div></> : null}
         {dialog === 'photos' ? <><p className={styles.eyebrow}>Property gallery</p><h2 id="property-dialog-title">{displayTitle}</h2><PropertyPhotoGallery photos={photoTour} title={displayTitle} /></> : null}
-        {dialog === 'rules' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">House rules</h2><p className={styles.dialogIntro}>{houseRules.length ? 'Review the house rules supplied for this property before your stay.' : 'No property-specific house rules are shown here. Please ask the property team if you need guidance before arrival.'}</p><div className={styles.readingBody}>{houseRules.length ? houseRules.map((rule, index) => <section key={rule}><span>{String(index + 1).padStart(2, '0')}</span><div><h3>Property guidance</h3><p>{rule}</p></div></section>) : <section><span>—</span><div><h3>Need guidance?</h3><p>Please contact the property team if you need guidance before your stay.</p></div></section>}</div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
+        {dialog === 'rules' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">House rules</h2><p className={styles.dialogIntro}>{configuredHouseRules.length ? 'Review the house rules supplied for this property before your stay.' : 'These standard house rules apply when property-specific rules have not been published.'}</p><div className={styles.readingBody}>{houseRules.map((rule, index) => <section key={rule}><span>{String(index + 1).padStart(2, '0')}</span><div><h3>Property guidance</h3><p>{rule}</p></div></section>)}</div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
         {dialog === 'cancellation' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">Cancellation policy</h2><p className={styles.dialogIntro}>{cancellationPolicy ? 'Review the cancellation terms supplied for this property.' : 'Review the standard cancellation and refund policy before requesting a stay.'}</p><div className={styles.readingBody}><section><span>—</span><div><h3>{cancellationPolicy ? 'Cancellation terms' : 'Accommodation terms'}</h3><p>{cancellationPolicy || 'Our accommodation terms explain the standard cancellation and refund policy.'}</p><a href="/terms#cancellation">Read the full cancellation policy</a></div></section></div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
       </div></div> : null}
     </div>

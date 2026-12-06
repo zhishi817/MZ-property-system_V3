@@ -18,6 +18,7 @@ const previewClient = fs.readFileSync(previewClientPath, 'utf8')
 
 test('property detail never creates a booking or collects payment', () => {
   assert.doesNotMatch(client, /Request Booking|Submit request|postJSON[^\n]+(?:bookings|payments)/)
+  assert.doesNotMatch(client, /postJSON|\/public\/guest-site\/inquiries/)
   assert.match(client, /Selecting dates does not make a reservation/)
   assert.match(client, /Selecting dates does not create a booking/)
   assert.match(client, /Availability and all requests need confirmation/)
@@ -41,7 +42,6 @@ test('guest controls avoid native menus and public location uses only the fuzzy 
 })
 
 test('unconfigured public data remains guest-friendly instead of being invented', () => {
-  assert.match(client, /our team will confirm the price for your dates/)
   assert.match(client, /Property reviews will appear here/)
   assert.match(client, /Review our accommodation terms for the cancellation and refund policy/)
   assert.match(client, /href="\/terms#cancellation"/)
@@ -115,11 +115,11 @@ test('effective stay policy drives services and the shared preview allowlist', (
   assert.doesNotMatch(previewClient, /address:|location_note:|notes:/)
 })
 
-test('public pricing remains enquiry-led when no starting price is available', () => {
-  assert.match(client, /confirm the price for your dates/)
-  assert.match(client, /Price confirmed by the team/)
-  assert.doesNotMatch(client, /Nightly rate/)
-  assert.doesNotMatch(client, /\{priceLabel \|\|/)
+test('public pricing shows only a parsed optional starting price', () => {
+  assert.match(client, /startingPriceDisplay\(property\?\.price_label\)/)
+  assert.match(client, /startingPrice \? <p className=\{styles\.startingPrice\}/)
+  assert.match(client, /startingPrice \? <small>\{startingPrice\}<\/small> : null/)
+  assert.doesNotMatch(client, /Price confirmed by the team|Nightly rate|\{priceLabel \|\|/)
 })
 
 test('confirmed standard arrival times are displayed without mutating property data', () => {
@@ -175,13 +175,18 @@ test('legacy no-id property route redirects to the public collection', () => {
   assert.doesNotMatch(placeholder, /coming soon|placeholder/i)
 })
 
-test('guest enquiry preserves the selected stay, guards repeat submits and stays unavailable in admin draft', () => {
-  assert.match(client, /const canEnquire = !previewMode/)
+test('guest booking requests preserve stay context through the shared contact form', () => {
+  assert.match(client, /const canRequest = !previewMode/)
   assert.match(client, /availability\?\.available !== false/)
-  assert.match(client, /dialog === 'enquiry' && !previewMode/)
-  assert.match(client, /if \(!canEnquire \|\| enquiryInFlight\.current \|\| enquirySent\) return/)
-  assert.match(client, /enquiryInFlight\.current = true[\s\S]*postJSON<[^>]+>\('\/public\/guest-site\/inquiries'/)
-  for (const pair of ['property_id: propertyId', 'checkin: form.checkin', 'checkout: form.checkout', 'guest_count: Number(form.guests)', 'guest_name: name', 'guest_phone: phone', 'guest_email: email']) assert.ok(client.includes(pair), pair)
-  assert.match(client, /setEnquiryReceipt\(\{ key: enquiryKey, id: response\.id \}\)/)
-  assert.match(client, /No booking or payment has been made/)
+  assert.match(client, /bookingContactHref\(\{ property: displayTitle, checkin: form\.checkin, checkout: form\.checkout, guests: form\.guests \}\)/)
+  assert.match(client, /Request to book/)
+  assert.match(client, /subject: 'Property enquiry'/)
+  assert.doesNotMatch(client, /dialog === 'enquiry'|data-stay-enquiry|guest_email|guest_phone/)
+})
+
+test('default guest count and fallback house rules remain explicit', () => {
+  assert.match(client, /: '2'/)
+  for (const rule of ['No smoking', 'No pets', 'No parties or events', 'Check-in from', 'Check-out by']) assert.ok(client.includes(rule), rule)
+  assert.match(client, /configuredHouseRules\.length \? configuredHouseRules/)
+  assert.match(client, /configuredHouseRules\.length \? houseRules\.slice\(0, 2\) : houseRules/)
 })

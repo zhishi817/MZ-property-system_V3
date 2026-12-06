@@ -52,9 +52,10 @@ test('accommodation terms contain the requested stay, cancellation and late-chec
 })
 
 test('all public enquiry forms show privacy notice and property cancellation links to the terms section', () => {
-  for (const form of [homeForm, contactForm, propertyDetail]) {
+  for (const form of [homeForm, contactForm]) {
     assert.match(form, /href="\/privacy">Privacy Policy/)
   }
+  assert.match(propertyDetail, /bookingContactHref/)
   assert.match(propertyDetail, /href="\/terms#cancellation"/)
   assert.match(footer, /<EditorialLinks section="legal"/)
 })

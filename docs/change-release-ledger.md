@@ -37517,6 +37517,170 @@ Shared cross-thread record of repository changes and selectable release units. D
 - The inventory guide is a dated public-endpoint snapshot and can become stale when CMS publication changes.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-006 — Optional starting prices and prefilled booking requests
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 15:20 AEDT
+- **Request:** Show an optional nightly starting price, make booking calls to action open the existing contact form with property and stay details prefilled, default guest counts to two, and provide standard house rules when a listing has none.
+- **Outcome:** Published properties can show a confirmed “From $X / night” label; listing and detail calls to action carry safe enquiry context into the durable contact form; guests start at two across public search/detail flows; and empty house-rule data receives the requested guest-facing defaults.
+
+### Implementation
+
+- Previous behavior: the existing `price_label` was hidden from guest pages and described in the CMS as obsolete; property detail submitted through a separate inquiry flow; contact links did not carry property/stay context; several guest defaults were blank or one; and empty rules produced generic guidance.
+- New behavior: the existing optional field is conservatively parsed into a starting-price label and hidden when empty or marked stale; booking requests use `/contact` with validated query parameters and prefilled topic/message; two guests is the runtime default; standard no-smoking, no-pets, no-parties and arrival-time rules appear only when property-specific rules are absent.
+- Key decisions: reuse the existing `price_label`, public DTO and durable contact-message API; do not add a schema, migration or backend path; keep availability and final price subject to team confirmation; retain the date dialog but move submission to one shared contact boundary; remove only the obsolete, unregistered browser test for the deleted parallel enquiry form.
+
+### Files / Areas
+
+- `booking-frontend/src/lib/bookingEnquiry.ts` — add bounded booking-contact URL and contact-prefill helpers.
+- `booking-frontend/src/lib/publicPropertyPresentation.ts` — format confirmed numeric price labels and reject empty/stale legacy copy.
+- `booking-frontend/src/lib/propertyListing.ts` — make two guests the list/search default, including direct visits.
+- `booking-frontend/src/app/HomeClient.tsx` — initialise the homepage guest counter and search state at two.
+- `booking-frontend/src/app/contact/page.tsx` — parse supported booking query parameters on the server page.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — seed the existing durable contact form with booking topic and message.
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — add optional card pricing and “Check availability” contact links.
+- `booking-frontend/src/app/properties/properties.module.css` — lay out the optional card price and separate contact action.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — use contact-based booking requests, optional pricing, two guests and fallback rules; remove the duplicate detail inquiry submission flow.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — replace obsolete price-status styling with starting-price styling.
+- `frontend/src/app/guest-site/properties/page.tsx` — describe the existing price field as an optional confirmed nightly starting price.
+- `booking-frontend/tests/property-listing.test.mjs` — cover price parsing, contact query/prefill and two-guest defaults.
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — cover optional list pricing and contact calls to action.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — cover removal of direct inquiry submission, contact context and fallback rules.
+- `booking-frontend/tests/legal-contracts.test.cjs` — keep privacy-notice expectations on the actual enquiry forms.
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — align future browser assertions with the contact-based request flow; not executed.
+- `booking-frontend/tests/stay-enquiry-browser-qa.cjs` — deleted because it exclusively exercised the removed direct detail inquiry form and was not registered in package scripts.
+- `docs/change-release-ledger.md` — record this item 6 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: reuses the existing `/public/guest-site/contact-messages` submission boundary; no new endpoint and no write was executed during validation.
+- Database / migration: none; `price_label` already exists end to end, no migration file is needed, and no database command was run.
+- Config / environment: none.
+- Dependencies: `root/CRL-20261206-005@64481de0050276e8545a284d66cb8660be5fab5e`; committed-state receipt `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`.
+- Related units: `root/CRL-20261206-005` for shared public-title presentation and `root/CRL-20261206-004` for the shared contact privacy notice.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings.
+- `npm run test:homepage --prefix booking-frontend` — passed: 20/20 tests.
+- `npm run test:properties --prefix booking-frontend` — passed: 13/13 tests; existing Node module-type warning only.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 23/23 tests; existing Node module-type warnings only.
+- `npm run test:legal --prefix booking-frontend` — passed: 3/3 tests.
+- Frontend typecheck — not verified: `frontend/package.json` has no typecheck script and this worktree has no `frontend/node_modules`; a read-only `tsc` attempt using another worktree's binary could not resolve this worktree's React/Ant Design dependencies. No dependency installation or workspace mutation was performed.
+- `git diff --check` — passed.
+- Browser QA — not run because the scripts require a running server and the owner explicitly allowed those scripts to be skipped in that case; source assertions were updated only.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/src/lib/bookingEnquiry.ts` is an intentional new file; no other untracked file is in scope.
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `0b47f96957ffab88dcb88f934a7bf6b3cfde5c3908ac5ac87d18932661fdd8ce`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `0e8e82fdce49bda316f6b2c5693d0d4d60728e18c6ed158f6a44e8411efc826b`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `11deb59e3af4f1883d037a335df69dcbfa7ffcbc8086cd1536e26fdafb9694b2`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `ff262045f96cc89ff11f2059177a6cabf3d2160d975a855603a9145e25cf9705`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `bb2c1453098ab9ea4af293e6b61a33d7e0dbf669fc6e606f47131e9255cb48dc`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `f4a08b42f49cf014122ff660e081c98df77245f4b1dc7c7537cdf02ddb3f1f75`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `357c1389fdf39af9b42da66839515349e5cef8d3dea364546f42550df9e16c6c`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `5aca85690047d709f98b8ec6b14fe03fe608c8c46fe793c12c452a12442de176`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `63b1542ba00908b2537fffa68ff7c487e64b7f3d2451f50adfe0681233d0c6db`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `da8f98c95f1868ae4d98744468fbd59660b471a0d7d113d9fc8e1dcf504ae887`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `ee5ba74f3e4ae56aaa66ef44ea65117ebcad70957536c7e46f026091101bc127`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `065b2d69c9143be682d53b94bca08f1e91869b48335b3f77aef19d11b1fb0764`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `3545e2b2674c17949097c362a8c15eb7042f8eb2f5b957fa0b1ca631e5a98dbc`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `0af0f28df8170f95f57c2adf628c74213e0c458ce0fe01d3682d8a279bba5494`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `539a310ad781b8f58ebc4af536b0b0bdc98dc4b83bdf2e048ef1a450e55a195b`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `2eb207e6335eeb769dfce55e1e22d0aa0e046a2482f840c2759e40527bfbdb03`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `393bff0c84c664d5ddc0a2a91185b9c9fe800ba889e4f33e3474e974284a7902`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6a990d541f4f9a3bcd9484ff336137ec467e1e07ae3f1c6c755c8f0249d45d77`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6fadb311d18ca7c896f277b6becce98be57f37ddc9d52d714be5196df2842acd`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6fae3feebfac5c450aec5d6b1dc2347e0893d0e66ff516d5cf486bbefac6650b`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `778bfc47e48192cdce15e883f6867e68d05ed5a08d1ed7f329f1a31c820ae375`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `64ce433b44e84c4c9ffc65acdba41b89676286788e537b23e9bcdb84ccb978c4`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `7567920bcf8a479e56abacedd4a062785daa89b52c6b876104de234b8f7d62bf`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `79b05baa2729257f94f18af510a7e26ab1bb268e84e75fa8dee655ad54f5cb73`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `7e3ec307b41f79641dc4706ce92bce2ad17bf69835d59dc75843f78310b21f20`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `7f47387768f70ac49717e8c256e95124d4da6d58fa85a9aa75585b90c0d4be79`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `86408f6eec67a3413192bffc1997243a3ee4f33dea3b88c0ce170b9679c69dfa`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `9b73152bfc73efd90dc93e1b49b3185f20ac7864e8c9258556eb0e929fb474c2`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `bdf32ca22f65caf4af68652f67407928c7060af51f348d5c1f743609d12992cf`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `ec96c6198e9f731659647d1fd54f02c88fdb4d30cde8758fcba88e837575da45`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `f5f36da51a0cca9f8965fdc6de1d1b7c45b83faf22d73bd048670ea8356bf100`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `08961bc6b66011afde99b17704ee747e6c49d50c598da6f6a5202789e2b6bf82`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `d0e7eb82426b2056f49e0ee5525071d13bb386f9f182b751e74fbfbd7417fb02`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `d5496bdb389ac0407e43e071efa0e48c7ec312024fee8e1d133f846875bf214b`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `d78e1c001924886bb6fcd9d344ef614599324cb9b86a50ebc5249992fa2b7d65`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `f8f574866779e71313a4e0af23ad1a7566fd87e776a09fd3d1d43d77a26f9c12`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `7aad95814b050fe2b88518a1cbabacef22e1dec650021c036852e65ca0b3070d`
+- `booking-frontend/src/lib/propertyListing.ts` — SHA-256: `57fc8396b3ebca048e5a6c54ed23e864ac8f4d38b5ed2e7ee7d7902d9c40f912`
+- `booking-frontend/src/lib/propertyListing.ts` — SHA-256: `94a768abf141e3d70afd22dbb4a7dd975912163b181f0f3de20fccdb2bae115c`
+- `booking-frontend/src/lib/publicPropertyPresentation.ts` — SHA-256: `3104aac509255c233de56f1d7dde627f9252c416280c659e3a0af15c99e72e68`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `4f319d558e918b7f4abfaf241dcdacb32d0e039bfbf570d1167187b1b9c3476c`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `886c6589cf65c4bd0c2e403ee61251e37af2f95692bf0da061c4766e5a851220`
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — SHA-256: `a6dfc2c1473ab442af503118de9379fffc9e9f67b3c0d98ba6a7fcfe0dfc4a4e`
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — SHA-256: `e4ccda13c73fae71c60211f6390379b06a5aea7646f866c99d60ec47101e33d3`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `6c2c4ed45573e142224ce810117fd82f14c03f7c717c443ea88252aa30739174`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `face610e3fd1062dd544b6754ff4472cf6855362e6a59a15a9965ade908facf1`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `01638dbc65637ea01664d6b1ba3aece7fbf6c64e1b3f357a838dc11a3768870a`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `870e9740b2f01b6634689e7290e38ea01ea4f54f8431197154ce2ee2d954d8a6`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `767456da47408136087e2b2be603a40fb38019dfc0e4e9d43097f70fc94e8c18`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `d1ab6be07005a3eef8808c6a7d47b5869ce67e223cf1c3c10add8dbae887898d`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `ef68200e675fe32ca41019467823babd612f59240669baff72accb82162481d0`
+- `booking-frontend/tests/property-listing.test.mjs` — SHA-256: `25a72e48c194b1b378e219811eb8d529929bd11feebea944407aeb325707a210`
+- `booking-frontend/tests/property-listing.test.mjs` — SHA-256: `47e920ffa973868f25d45724c98ef03fd543bdf23540f4ce62898e72d1300216`
+- `booking-frontend/tests/property-listing.test.mjs` — SHA-256: `ca15e5bca22e38ca31c0d60f0f0c8fa2623fcb6808ca6dc447de7b6089a51a88`
+- `booking-frontend/tests/stay-enquiry-browser-qa.cjs` — SHA-256: `b7ddf08269d211401c12124b51ff7cc8c62eafd0c09fbe6729834db81cd0b2b5`
+- `frontend/src/app/guest-site/properties/page.tsx` — SHA-256: `1d8f653659a8ff06fea8b0f49c69fabdc7cf030044517216935775c47df8b614`
+
+### Release Attempts
+
+#### RA-20261206-012
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-006`
+- Selected CRL identities: `root/CRL-20261206-006`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `b388fb5b64e7f58e24055836ccfbef844e753b8af09e12c5f804be97195d2d43`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-005@64481de0050276e8545a284d66cb8660be5fab5e`; committed-state receipt `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`.
+- Required validation: `PASS` for booking-frontend; evidence: typecheck, lint, homepage 20/20, properties 13/13, property detail 23/23, legal 3/3 and diff check passed. Admin frontend typecheck is `NOT VERIFIED` because its local dependency tree and a typecheck script are absent.
+- Shared-hunk review: `PASS`; evidence: only item 6 paths are modified after the item 5 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migration files are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `NO-GO`; evidence: the independent reviewer reproduced the candidate fingerprint and gate, reran booking typecheck plus properties 13/13 and detail 23/23, then found one P1 partial/ambiguous numeric price parse and one P2 unrelated expansion of the compact house-rule summary.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; RA-20261206-013 anchors the accepted price grammar, adds four-digit/misleading-number/unit regressions, and restores the two-rule summary limit.
+
+#### RA-20261206-013
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-006`
+- Selected CRL identities: `root/CRL-20261206-006`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-005@64481de0050276e8545a284d66cb8660be5fab5e`; committed-state receipt `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`.
+- Required validation: `PASS` for booking-frontend; evidence: typecheck, properties 13/13 including complete-price grammar regressions, property detail 23/23 including fallback/condensed summary coverage, lint and diff check passed after review fixes; homepage 20/20 and legal 3/3 remain passed from the immediately preceding candidate. Admin frontend typecheck remains `NOT VERIFIED` for the documented missing-dependency reason.
+- Shared-hunk review: `PASS`; evidence: only item 6 paths are modified after the item 5 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migration files are in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO`; evidence: the independent reviewer reproduced fingerprint `a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c`, confirmed the 56/56 gate, reran booking typecheck plus properties 13/13 and detail 23/23, verified the parser/rule-summary fixes, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The admin frontend full typecheck remains a documented non-blocking evidence gap.
+
+### Risks / Release Notes
+
+- Existing published property data currently has empty `price_label` values, so the guest price remains hidden until an administrator enters a confirmed starting price; no amount was invented.
+- The admin CMS change is a small label/help/input update, but its TypeScript check is not verified in this worktree because local admin dependencies are absent.
+- Rollback: revert the isolated item 6 commit; no schema, data or API migration needs reversal.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-002 — Canonical public contact details and guest-copy typo fixes
 
 - **Status:** ready
