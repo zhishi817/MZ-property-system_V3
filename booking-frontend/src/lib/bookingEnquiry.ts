@@ -5,6 +5,9 @@ export type ContactPrefill = {
   message: string
 }
 
+export type BookingSelection = { propertyId: string; checkin: string; checkout: string; guests: string }
+export type PublishedBookingSelection = BookingSelection & { title: string; capacity: number }
+
 type QueryValue = string | string[] | undefined
 
 function queryText(value: QueryValue, maxLength: number) {
@@ -24,12 +27,14 @@ function guestCount(value: QueryValue) {
 
 export function bookingContactHref({
   property,
+  propertyId,
   checkin,
   checkout,
   guests,
   subject = 'Request to book',
 }: {
   property: string
+  propertyId?: string
   checkin?: string
   checkout?: string
   guests?: string
@@ -40,6 +45,7 @@ export function bookingContactHref({
   const safeCheckin = isoDate(checkin)
   const safeCheckout = isoDate(checkout)
   if (safeProperty) params.set('property', safeProperty)
+  if (propertyId) params.set('property_id', propertyId)
   if (safeCheckin) params.set('checkin', safeCheckin)
   if (safeCheckout) params.set('checkout', safeCheckout)
   params.set('guests', guestCount(guests))
@@ -70,4 +76,33 @@ export function contactPrefillFromQuery(query: Record<string, QueryValue> | unde
     guests ? `Guests: ${guests}` : '',
   ].filter(Boolean)
   return { topic, message: lines.join('\n').slice(0, 1500) }
+}
+
+// General enquiries do not have property_id. An invalid/stale booking link must
+// not silently become a general contact message or select a property by title.
+export function bookingSelectionFromQuery(query: Record<string, QueryValue> | undefined): BookingSelection | null {
+  if (!query || !Object.prototype.hasOwnProperty.call(query, 'property_id')) return null
+  const value = query.property_id
+  const rawId = typeof value === 'string' ? value : ''
+  const propertyId = /^[a-zA-Z0-9_-]{1,80}$/.test(rawId) ? rawId : ''
+  return { propertyId, checkin: isoDate(query.checkin), checkout: isoDate(query.checkout), guests: guestCount(query.guests) }
+}
+
+export function isBookingDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value + 'T00:00:00.000Z')
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+// ISO string sorting is valid only after checking both are real calendar dates.
+export function validateBookingStay(checkin: string, checkout: string, today: string) {
+  return isBookingDate(checkin) && isBookingDate(checkout) && checkin >= today && checkout > checkin
+}
+
+export function melbourneBookingDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date)
+  const get = (type: string) => parts.find((part) => part.type === type)?.value
+  return `${get('year')}-${get('month')}-${get('day')}`
 }

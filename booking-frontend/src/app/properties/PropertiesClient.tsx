@@ -218,6 +218,7 @@ function PropertyCard({ property, filters }: { property: GuestSiteProperty; filt
   const startingPrice = startingPriceDisplay(property.price_label)
   const contactHref = bookingContactHref({
     property: title,
+    propertyId: property.id,
     checkin: filters.checkin,
     checkout: filters.checkout,
     guests: filters.guests,

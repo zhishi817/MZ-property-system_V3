@@ -44279,3 +44279,151 @@ Shared cross-thread record of repository changes and selectable release units. D
 - User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
 - Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
 - Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.
+## CRL-20261206-009 — Preserve admin-published legal pages and isolate pending drafts
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-06 UTC
+- **Request:** Keep original CMS publication effective for the new legal pages and keep unapproved wording off guest pages.
+- **Outcome:** Published CMS text remains authoritative; unfinished policy content remains a source draft and the public Coming Soon fallback is retained.
+
+### Implementation
+
+- EditorialArticle retains privacy and terms CMS reads, a working cancellation anchor, and an authenticated-only publication path. Draft source is never imported into guest routes.
+
+### Files / Areas
+
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/editorial/LegalDrafts.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/privacy/page.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/terms/page.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/tests/legal-contracts.test.cjs` — release reconciliation scope and targeted coverage.
+- `docs/change-release-ledger.md` — exact release receipt.
+
+### Impact / Dependencies
+
+- No new database writes or migration mechanism; the published page routes and authenticated editor keep their existing model. The existing authorised guest submission API and staff inbox remain the same.
+- Related: earlier selected website legal and prefill units CRL-20261206-004 and CRL-20261206-006. Not a production release.
+
+### Validation
+
+- Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; the intentional new source modules are staged by exact path.
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — SHA-256: `1201f3b50f591ba1ed714ae2fbdeed42e91a19c5ce57c6527d971eae21ce1566`
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — SHA-256: `cc211a4803b659f662b293c0b699aa0bce33b8c5e11b21cd858f3e73eadecb6a`
+- `booking-frontend/src/app/editorial/LegalDrafts.tsx` — SHA-256: `9516126aa84ffa69017b4faaedbeb59b28797207762b927ce291264651649331`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `90ff1e019aec20ddec915257025c7bb78371ff3eeec9e4f8de8dcc426c891bfc`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `c5eb525d2ceb10115f6809e4f6aa8038630de971eed9eb2fc1b57ccb8fd08d0e`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `04eaa0a8d4c2e077fa4c3efea31b2df1fc8142580b1ca2cbd6a0bd0d02cc3bbf`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `6d0df588aa2c624b44c263053fed279daf07ab8093615cf7794c025cee0eecaa`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `0cc6f63b24f5df8e77d3e45863f8040e1e6c03490aed919b53dcd89fca57fbbf`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `3171df699a2995546ef2b771bf7c6b98b45e0d4787d93685729f5bb222db43e0`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `75e920bd44ce2bbe8fe6bc378f4955c411664573185f3dd75ffe77ec719d739a`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `79e1ca0106aaaa1805da5225f020da401228ce5024872c7bdf883b1dcee72c88`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `9cb4fc751047845432270ffcd8e77ceef4502571ab00760808064bccdc18edee`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `d23c982f377f9be1a8e4d719196d998032fb6000aa54ccba2eeefb70b433f0bf`
+
+### Release Attempts
+
+#### RA-20261206-022
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-009, CRL-20261206-010
+- Selected CRL identities: root/CRL-20261206-009, root/CRL-20261206-010
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `dd74abb47e2a0c0ea73133cb3dc624a46d693867`; exact integration parent, derived from `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5`
+- Commit SHA: not committed
+- Dependencies: existing backend property-enquiry and legal-publication routes; no App dependency for these two reconciliations.
+- Required validation: `PASS`; evidence: Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+- Shared-hunk review: `PASS`; evidence: paths partitioned by reconciliations, previously selected website changes verified separately on exact ancestry.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files or artifacts in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested the eight website units, and these preserve existing approved behavior within those units.
+- Independent review: `GO`; evidence: reviewer independently reproduced 32/32 staged hunks and the exact fingerprint; CMS published pages stay authoritative, draft not rendered, and the qualified property-ID enquiry remains dedicated. No P0/P1. Existing upstream property API errors remain a nonblocking UX gap.
+- Action conclusion: `GO`; blockers: none for exact local commit. No production write or deployment.
+
+## CRL-20261206-010 — Preserve property enquiry identity through prefilled booking form
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-06 UTC
+- **Request:** Keep prefilled booking contact flow without redirecting a property-specific enquiry into the general inbox.
+- **Outcome:** The selected public property ID and structured dates reach the existing stay-enquiry API; general Contact and Owners remain on their existing intake.
+
+### Implementation
+
+- Prefill uses the public listing ID, reads the published property, checks the displayed stay inputs, and preserves backend availability validation and exact property storage. An unavailable or invalid listing is not silently converted to general contact.
+
+### Files / Areas
+
+- `booking-frontend/src/app/contact/ContactPage.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/contact/page.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/contact/StayEnquiryForm.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/lib/bookingEnquiry.ts` — release reconciliation scope and targeted coverage.
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — release reconciliation scope and targeted coverage.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — release reconciliation scope and targeted coverage.
+- `docs/change-release-ledger.md` — exact release receipt.
+
+### Impact / Dependencies
+
+- No new database writes or migration mechanism; the published page routes and authenticated editor keep their existing model. The existing authorised guest submission API and staff inbox remain the same.
+- Related: earlier selected website legal and prefill units CRL-20261206-004 and CRL-20261206-006. Not a production release.
+
+### Validation
+
+- Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; the intentional new source modules are staged by exact path.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `762546e9fdee5364e02dc008878f6be5f7a47cab6ab4905b5d56fa09977d3d38`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `9684c39131df5a9fe514efc0211e2decc941583692c265a52723f79ba3ea4f3b`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `df2424c6d417835873d990ae30de7a2b4190f9ac8d16add38f377f9b97d2b910`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `ec6fd293087140d1a2ef2c7c23e1e847e149ae77764882b202c3e85ea94975f4`
+- `booking-frontend/src/app/contact/StayEnquiryForm.tsx` — SHA-256: `9d1dd3682f54fb7bdbfd614813a06a8af57b5bdfa79b573abfbd2d3367a65991`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `a424a1e9344ef718fd4ea850b4871c2fff29a588689d443bf831fa3b9af7e0d4`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `aba335aa435e56f6259befff51fc370151591a14b44c19d89b5cbbaba5be010b`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `13f91fb8f99b7ecb79ed9bd4c7a997773370560a157fd8e973d680a0b83395c2`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `a30cc33a0df2e77b34e702bdccb3b8e967c9ccc1520263f7b477a9862e4d048f`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `d541c17866b1c6ba74fd5f5df234913b97f8be50d1fd6a53f9b802272cda4351`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `f0e189af48269f05628b235c4d03745b9ec94bab781f958be5c29f0f3b297310`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `04416406177afeb3daefac85e831b482b0f6ba48d01a665147c8b84cdd6fcf1f`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `0a8881f8f717ea2750ddd32e7b8303750d810104ad93366e75d0b8ec6d55a9ab`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `209fc0f360a4311cf9a6740c59e79574cf3fa79d14983ff891c4451012ec8881`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `23ea324576af25743f1e1fe2f57c1ced8ab67fbda587636216d51c8743f7b097`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `9cfab1b9e443344dab8dbdef9bcad4d26693963a2011e663fdf4bdc945047450`
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — SHA-256: `e61b243ccc5687b6a26cc37b92b6c94fa9c8799d10935a9bc96615e9c17f3e9e`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `3be9f88d2135831c576db350e97b61494a29b012837c06889ef1997706b9b1e8`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `9f60c8fb76d5b0356dc0c0d42779805008f88a6e955797ac38295298b8edacd3`
+
+### Release Attempts
+
+#### RA-20261206-022
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-009, CRL-20261206-010
+- Selected CRL identities: root/CRL-20261206-009, root/CRL-20261206-010
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `dd74abb47e2a0c0ea73133cb3dc624a46d693867`; exact integration parent, derived from `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5`
+- Commit SHA: not committed
+- Dependencies: existing backend property-enquiry and legal-publication routes; no App dependency for these two reconciliations.
+- Required validation: `PASS`; evidence: Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+- Shared-hunk review: `PASS`; evidence: paths partitioned by reconciliations, previously selected website changes verified separately on exact ancestry.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files or artifacts in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested the eight website units, and these preserve existing approved behavior within those units.
+- Independent review: `GO`; evidence: reviewer independently reproduced 32/32 staged hunks and the exact fingerprint; CMS published pages stay authoritative, draft not rendered, and the qualified property-ID enquiry remains dedicated. No P0/P1. Existing upstream property API errors remain a nonblocking UX gap.
+- Action conclusion: `GO`; blockers: none for exact local commit. No production write or deployment.

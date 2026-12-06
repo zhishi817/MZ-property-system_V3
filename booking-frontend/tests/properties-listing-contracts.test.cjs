@@ -31,6 +31,7 @@ test('the listing is privacy-safe and keeps availability confirmation enquiry-le
   assert.match(client, /startingPriceDisplay\(property\.price_label\)/)
   assert.match(client, /Check availability/)
   assert.match(client, /bookingContactHref/)
+  assert.match(client, /propertyId: property\.id/)
   assert.match(listing, /source\.archived === true/)
   assert.doesNotMatch(listing, /address:|notes:|location_note:/)
 })

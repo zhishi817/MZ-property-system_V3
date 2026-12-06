@@ -18,12 +18,12 @@ export function EditorialArticle({ value, kind, preview = false }: {
 }) {
   const defaultTitle = kind === 'terms' ? 'Terms & Conditions' : kind === 'privacy' ? 'Privacy Policy' : 'Blog'
   return <EditorialShell preview={preview}>
-    <article>
+    <article id={kind === 'terms' && !preview ? 'cancellation' : undefined}>
       {kind === 'blog' && !preview && <a className={style.link} href="/blog">Back to Blog</a>}
       <p className={style.eyebrow}>MZ Property · {kind === 'blog' ? 'Blog' : 'Legal'}</p>
       <h1>{value?.title || defaultTitle}</h1>
       {value?.summary && <p className={style.lead}>{value.summary}</p>}
-      {!value ? <p>Please contact our team if you need current policy information.</p> : <div className={style.body}>
+      {!value ? <p>{kind !== 'blog' && !preview && 'Coming soon. '}Please contact our team if you need current policy information.</p> : <div className={style.body}>
         {value.body.split(/\r?\n[ \t]*\r?\n+/).map((paragraph,index) => <p key={index}>{paragraph}</p>)}
       </div>}
     </article>
