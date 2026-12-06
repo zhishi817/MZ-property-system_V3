@@ -37664,15 +37664,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Candidate patch SHA-256: `a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c`
-- Commit SHA: not committed
+- Commit SHA: `a72d9007e6fdd59bd1c370b77b8204069180f5d2`
 - Dependencies: `root/CRL-20261206-005@64481de0050276e8545a284d66cb8660be5fab5e`; committed-state receipt `18cfb035c773c1a5ee3be7f82d8b41d221dc041c`.
 - Required validation: `PASS` for booking-frontend; evidence: typecheck, properties 13/13 including complete-price grammar regressions, property detail 23/23 including fallback/condensed summary coverage, lint and diff check passed after review fixes; homepage 20/20 and legal 3/3 remain passed from the immediately preceding candidate. Admin frontend typecheck remains `NOT VERIFIED` for the documented missing-dependency reason.
 - Shared-hunk review: `PASS`; evidence: only item 6 paths are modified after the item 5 receipt commit.
 - Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migration files are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: the independent reviewer reproduced fingerprint `a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c`, confirmed the 56/56 gate, reran booking typecheck plus properties 13/13 and detail 23/23, verified the parser/rule-summary fixes, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit. The admin frontend full typecheck remains a documented non-blocking evidence gap.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The content commit completed locally; it is not pushed, in a PR, merged or deployed. The admin frontend full typecheck remains a documented non-blocking evidence gap.
 
 ### Risks / Release Notes
 
