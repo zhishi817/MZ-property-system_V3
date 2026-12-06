@@ -37842,6 +37842,7 @@ Shared cross-thread record of repository changes and selectable release units. D
 - `npm run test:seo --prefix booking-frontend` — passed: 4/4 tests.
 - `git diff --check` — passed.
 - Browser QA — not run because the scripts require a running server; homepage and navigation-consistency source assertions were updated only.
+- Final integrated verification after all eight content commits: booking-frontend lint passed with existing `@next/next/no-img-element` warnings; typecheck passed; homepage 21/21, properties 13/13, property detail 24/24, SEO 4/4, legal 3/3 and owners 3/3 passed; `next build` compiled, checked types and generated all 19 pages successfully. Build notices were limited to existing image warnings and outdated Browserslist data; no environment variable was reported missing.
 
 ### Staged Commit Scope
 
