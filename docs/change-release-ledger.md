@@ -37480,18 +37480,18 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Selected CRL identities: `root/CRL-20261206-002`
 - Intended action: `commit`
 - Branch: `codex/mz-site-polish-dec06`
-- Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06 14:02:09 AEDT`.
+- Base: `44ac3d899887dc7e9212be4c58a0035326abe117`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Incremental parent: `44ac3d899887dc7e9212be4c58a0035326abe117`; ledger-only receipt for committed `root/CRL-20261206-001@2e0211cffbff7ebef6d0c3b1e388412bca2ea270`. The candidate fingerprint is the exact incremental parent-to-index content diff excluding the ledger.
 - Candidate patch SHA-256: `d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8`
-- Commit SHA: not committed
+- Commit SHA: `83b9d906d545045d70b36fe6b44f8f1b40dbf2d0`
 - Dependencies: `root/CRL-20261206-001@2e0211cffbff7ebef6d0c3b1e388412bca2ea270`; item 2 builds on the item 1 guest-copy cleanup committed earlier on the selected branch.
 - Required validation: `PASS`; evidence: homepage 19/19, property detail/FAQ 22/22, booking frontend typecheck and diff check passed on the corrected candidate.
 - Shared-hunk review: `PASS`; evidence: the worktree was clean after item 1 and only item 2 paths plus the item 1 evidence receipt are in the candidate.
 - Generated-file review: `PASS`; evidence: no generated files, environment files, caches or dependency artifacts are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8`, reran the focused tests and typecheck, verified the corrected dependency topology, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit only.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The local content commit completed; it is not pushed, in a PR, merged or deployed.
 
 ### Risks / Release Notes
 
