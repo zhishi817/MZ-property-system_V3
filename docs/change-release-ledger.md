@@ -37669,15 +37669,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-design-a-dec06`
 - Base: `3c36728ec1992369d54aaffea0cc452bcf1da865`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `3e0269323a321d4eb4851d33423140802b9eaf16e72c40bd0a736fc93aab0630`
-- Commit SHA: not committed
+- Commit SHA: `9f4e0140139640a6602d5c22c30b1c3956055730`; local commit `design-a(3): align property catalogue and detail`.
 - Dependencies: `root/CRL-20261206-009@3c36728ec1992369d54aaffea0cc452bcf1da865` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
 - Required validation: `PASS`; evidence: typecheck, lint, 13/13 properties, 24/24 property-detail, 3/3 legal, 4/4 SEO and diff check passed; after review fixes, typecheck, lint, 13/13 properties, 24/24 property-detail and diff check passed again; lint has existing image-element warnings only.
 - Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the four property catalogue/detail files listed above.
 - Generated-file review: `PASS`; evidence: no generated output, image asset, environment file, cache, dependency artifact or package change is included.
-- Technical state: `candidate`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
 - Independent review: `GO`; evidence: the superseded `f0d170406b767946415771d4caaed5863dc12a8b709b680a32e5b17079e7fdde` candidate received NO-GO for two P1 and one P2 style-contract findings; the exact revised-candidate re-review reproduced fingerprint `3e0269323a321d4eb4851d33423140802b9eaf16e72c40bd0a736fc93aab0630`, confirmed all findings closed, checked 5 staged files / 47 non-ledger hunks and found no P0/P1/P2, scope, secret, generated-file or production-write risk.
-- Action conclusion: `GO`; blockers: none for this exact local property catalogue/detail commit. Full build and production screenshots remain required for the complete design pass.
+- Action conclusion: `GO`; blockers: none for this exact local property catalogue/detail commit. The initial ledger-state update touched one unrelated historical attempt and caused the final ledger-only scope gate to fail after the reviewed 47/47 content gate had passed; follow-up commit `d7884177667da493b1a85d670979aac0f017b1db` restores that historical line. Full build and production screenshots remain required for the complete design pass.
 
 ### Risks / Release Notes
 
