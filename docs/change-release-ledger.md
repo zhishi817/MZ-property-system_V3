@@ -43362,15 +43362,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Candidate patch SHA-256: `96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9`
-- Commit SHA: not committed
+- Commit SHA: `ce3fef55110406a258811799dd829c801f6a4a93`
 - Dependencies: `root/CRL-20261206-002@83b9d906d545045d70b36fe6b44f8f1b40dbf2d0`; forward dependency `root/CRL-20261206-008` must travel with this unit before any release so `/owners` exists.
 - Required validation: `PASS`; evidence: SEO 4/4, homepage 19/19, properties 10/10, property detail 22/22, booking frontend typecheck, lint and diff check passed.
 - Shared-hunk review: `PASS`; evidence: only item 3 paths are modified after the item 2 receipt commit.
 - Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for local commits and prohibited push/merge/deploy, including the forward-dependent owners route later in this same task.
 - Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9`, confirmed 43/43 hunks, reran SEO/typecheck/diff checks, verified both review fixes, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit only. This unit remains never independently releaseable before `root/CRL-20261206-008`.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The local content commit completed; it is not pushed, in a PR, merged or deployed. This unit remains never independently releaseable before `root/CRL-20261206-008`.
 
 ### Risks / Release Notes
 
