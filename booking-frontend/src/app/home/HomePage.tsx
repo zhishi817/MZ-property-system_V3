@@ -1,10 +1,9 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT, type HomepageBusinessStats, type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
+import { type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
 import { resolveAssetUrl } from '../../lib/api'
 import AvailabilitySearch from './AvailabilitySearch'
-import ChatDemo from './ChatDemo'
 import ContactForm from './ContactForm'
 import HomeHeader from './HomeHeader'
 import PropertyShowcase from './PropertyShowcase'
@@ -12,7 +11,7 @@ import SiteFooter from './SiteFooter'
 import TestimonialCarousel from './TestimonialCarousel'
 import s from './home.module.css'
 
-export default function HomePage({ initialContent, initialFeed, initialSearch, initialYearsInBusiness, initialBusinessStats }: { initialContent: HomepageContentFeed; initialFeed: HomepagePropertyFeed; initialSearch: HomepageSearchInput; initialYearsInBusiness: number; initialBusinessStats: HomepageBusinessStats }) {
+export default function HomePage({ initialContent, initialFeed, initialSearch, initialYearsInBusiness }: { initialContent: HomepageContentFeed; initialFeed: HomepagePropertyFeed; initialSearch: HomepageSearchInput; initialYearsInBusiness: number }) {
   const pageRef = useRef<HTMLDivElement | null>(null)
   const [activeHeroImage, setActiveHeroImage] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
@@ -21,21 +20,14 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
   const heroTitleParts = content.heroTitle.includes(',')
     ? [`${content.heroTitle.split(',')[0].trim()},`, content.heroTitle.split(',').slice(1).join(',').trim()]
     : [content.heroTitle]
-  const propertyCountIsFallback = initialBusinessStats.propertiesManagedToDate == null
-  const propertiesManagedToDate = initialBusinessStats.propertiesManagedToDate ?? HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT
   const records = [
     { value: initialYearsInBusiness, suffix: '', fallback: '', grouped: false, lines: ['Years in', 'Business'] },
-    { value: propertiesManagedToDate, suffix: '', fallback: '', grouped: false, lines: ['Properties managed', 'to date'] },
-    { value: 15800, suffix: '+', fallback: '', grouped: true, lines: ['Reviews on', 'Airbnb'] },
-    { value: 4.8, suffix: '/5', fallback: '', grouped: false, lines: ['Platform', 'Rating'] },
+    { value: 120, suffix: '+', fallback: '', grouped: false, lines: ['Homes managed', 'across Melbourne'] },
   ]
-  const statsCheckedAt = initialBusinessStats.asOf
-    ? new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(initialBusinessStats.asOf))
-    : ''
   const qualities = [
     ['icon-home.svg', 'Expert Property Management', `With ${initialYearsInBusiness} years of experience, we handle listings, maintenance and guest communication for owners.`],
     ['icon-sparkles.svg', 'Premium Cleaning Standards', 'Our cleaning team works to maintain welcoming spaces while preserving each property’s condition.'],
-    ['icon-users.svg', 'Exceptional Guest Satisfaction', 'The business reports more than 15,800 guest reviews across managed stays.'],
+    ['icon-users.svg', 'Guest-focused stays', 'We prepare welcoming homes and provide clear, local support throughout each stay.'],
     ['icon-support.svg', 'Dedicated Support Team', 'Our support team assists owners and guests throughout the property-management and stay journey.'],
   ] as const
 
@@ -140,7 +132,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
           <div className={s.heroShade} aria-hidden="true" />
           <div className={s.heroPanel}>
             <p className={s.eyebrow}>Melbourne stays &amp; property care</p>
-            <h1 id="hero-title">{heroTitleParts.map((part, index) => <span key={`${part}-${index}`}>{part}{index < heroTitleParts.length - 1 ? <br /> : null}</span>)}</h1>
+            <h1 id="hero-title">{heroTitleParts.map((part, index) => <span key={`${part}-${index}`}>{part}{index < heroTitleParts.length - 1 ? <> <br /></> : null}</span>)}</h1>
             <p>{content.heroSubtitle}</p>
             <a className={s.button} href="#properties"><span>Find Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" /></a>
           </div>
@@ -177,9 +169,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
               ))}
             </dl>
           </div>
-          <p className={s.recordsNote}>{propertyCountIsFallback
-            ? `The cumulative property total currently uses the user-provided temporary fallback of ${HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT} until the public aggregate is available; it is not a live availability count. Years are calculated from October 2018; review and rating figures remain pending business confirmation.`
-            : `The cumulative property total includes archived management records and is not live availability${statsCheckedAt ? `; data checked ${statsCheckedAt}` : ''}. Review and rating figures remain pending business confirmation.`}</p>
+          <p className={s.recordsNote}>Melbourne-based experience supporting property owners and guests since 2018.</p>
         </section>
 
         <section className={`${s.section} ${s.storySection}`} id="story" aria-labelledby="story-title">
@@ -210,7 +200,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
                   </article>
                 ))}
               </div>
-              <p className={s.contentNote}>Service figures and availability commitments are carried over from earlier website content and remain subject to business confirmation.</p>
+              <p className={s.contentNote}>Send an enquiry and our team will confirm the details for your property or stay.</p>
             </div>
             <figure className={`${s.qualitiesImage} ${s.reveal}`} data-reveal><img src="/homepage/qualities.jpg" alt="Bedroom styled with warm rust-toned throw and greenery" /></figure>
           </div>
@@ -225,7 +215,6 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
             <h2 id="contact-title">Ready to List or stay with us?</h2>
             <p>Get in touch with us today and let’s make it happen.</p>
             <ContactForm />
-            <ChatDemo />
           </div>
         </section>
       </main>

@@ -164,6 +164,7 @@ const routes = [
   { name: 'home', path: '/', active: 'Home' },
   { name: 'contact', path: '/contact', active: 'Contact us' },
   { name: 'story', path: '/our-story', active: 'Our Story' },
+  { name: 'owners', path: '/owners', active: 'List your property' },
   { name: 'properties', path: '/properties', active: 'All Properties' },
   { name: 'property-detail', path: '/properties/nav-fixture', active: 'All Properties' },
   { name: 'property-placeholder', path: '/property-details', active: 'All Properties' },
@@ -239,12 +240,12 @@ async function checkViewport(browser, viewport) {
   }
 
   if (viewport.width <= 820) {
-    for (const route of viewport.routes.filter((item) => ['home', 'contact', 'story', 'property-detail'].includes(item.name))) {
+    for (const route of viewport.routes.filter((item) => ['home', 'contact', 'story', 'owners', 'property-detail'].includes(item.name))) {
       await page.goto(`${baseUrl}${route.path}`, { waitUntil: 'networkidle' })
       const trigger = page.locator('button[aria-controls="mz-primary-nav"]')
       await trigger.click()
       assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
-      assert.deepEqual(await page.locator('#mz-primary-nav a').evaluateAll((links) => links.map((link) => link.textContent.trim())), ['Home', 'All Properties', 'Our Story', 'Reviews', 'Contact us', 'Find Properties'])
+      assert.deepEqual(await page.locator('#mz-primary-nav a').evaluateAll((links) => links.map((link) => link.textContent.trim())), ['Home', 'All Properties', 'Our Story', 'List your property', 'Reviews', 'Contact us', 'Find Properties'])
       if (viewport.name === '390-mobile') {
         await page.waitForTimeout(420)
         await page.screenshot({ path: path.join(outputDir, `${viewport.name}-${route.name}-menu-open.png`) })

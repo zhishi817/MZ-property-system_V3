@@ -6,7 +6,7 @@ import { resolveAssetUrl } from '../../lib/api'
 import type { HomepageProperty, HomepagePropertyFeed } from '../../lib/homepage'
 import s from './home.module.css'
 
-const placeholderImages = [
+const fallbackImages = [
   '/homepage/property-st-kilda.jpeg',
   '/homepage/property-docklands.avif',
   '/homepage/property-melbourne-web.jpeg',
@@ -42,8 +42,6 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
   }
 
   const realProperties = feed.status === 'ready' ? feed.properties.slice(0, 6) : []
-  const placeholders = Array.from({ length: 3 }, (_, index) => ({ index }))
-
   return (
     <section className={`${s.section} ${s.propertiesSection}`} id="properties" aria-labelledby="properties-title" data-feed-status={feed.status}>
       <div className={s.sectionInner}>
@@ -57,7 +55,7 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
               <span>View All Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" />
             </Link>
           ) : (
-            <span className={`${s.textLink} ${s.disabledLink}`} aria-disabled="true">Listings coming soon</span>
+            <Link className={s.textLink} href="/contact">Contact our team</Link>
           )}
         </div>
         <p className={`${s.sectionIntro} ${s.reveal}`} data-reveal>
@@ -71,14 +69,14 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
           </div>
         ) : null}
         {feed.status === 'empty' ? (
-          <p className={s.feedNotice} role="status">Our published listings are being prepared. Property details will appear here once they are ready.</p>
+          <p className={s.feedNotice} role="status">Tell us what you need and our team will help you find a suitable Melbourne stay.</p>
         ) : null}
 
         <div className={s.propertyGrid} aria-busy={loading}>
           {realProperties.length ? realProperties.map((property) => (
             <article className={`${s.propertyCard} ${s.reveal}`} data-reveal key={property.id}>
               <Link className={s.propertyMedia} href={property.detailHref} aria-label={`View ${property.title}`}>
-                <img src={resolveAssetUrl(property.imageUrl) || placeholderImages[0]} alt="" />
+                <img src={resolveAssetUrl(property.imageUrl) || fallbackImages[0]} alt="" />
                 {property.isNewListing ? <span className={s.newListingBadge}>New Listing</span> : null}
                 <span className={s.propertyMediaAction}>View published stay</span>
               </Link>
@@ -91,20 +89,7 @@ export default function PropertyShowcase({ initialFeed }: { initialFeed: Homepag
                 </Link>
               </div>
             </article>
-          )) : placeholders.map(({ index }) => (
-            <article className={`${s.propertyCard} ${s.placeholderCard} ${s.reveal}`} data-reveal key={index}>
-              <div className={s.propertyMedia} aria-hidden="true">
-                <img src={placeholderImages[index]} alt="" />
-                <span className={s.propertyMediaAction}>Layout preview only</span>
-              </div>
-              <div className={s.propertyCopy}>
-                <p className={s.location}>Melbourne stay</p>
-                <h3>Property details coming soon</h3>
-                <p className={s.propertyMeta}>No price, availability or booking claim is shown.</p>
-                <span className={`${s.textLink} ${s.disabledLink}`} aria-disabled="true">Not yet open</span>
-              </div>
-            </article>
-          ))}
+          )) : null}
         </div>
       </div>
     </section>

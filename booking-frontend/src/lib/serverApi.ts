@@ -43,16 +43,17 @@ export function loadGuestSiteProperties(locale = 'en', featuredOnly = false, opt
   )
 }
 
-export function loadGuestSiteStats() {
-  return serverRequest<unknown>('/public/guest-site/stats', { revalidate: 300 })
-}
-
-export function loadGuestSiteProperty(propertyId: string, locale = 'en') {
+export async function loadGuestSiteProperty(propertyId: string, locale = 'en') {
   const params = new URLSearchParams()
   params.set('locale', locale)
-  return serverRequest<GuestSiteProperty>(
-    `/public/guest-site/properties/${encodeURIComponent(propertyId)}?${params.toString()}`,
-  )
+  try {
+    return await serverRequest<GuestSiteProperty>(
+      `/public/guest-site/properties/${encodeURIComponent(propertyId)}?${params.toString()}`,
+    )
+  } catch (error) {
+    if (error instanceof Error && error.message === 'HTTP 404') return null
+    throw error
+  }
 }
 
 export function loadGuestSiteAvailability(propertyId: string, checkin: string, checkout: string) {

@@ -82,7 +82,7 @@ async function checkViewport(browser, config) {
   assert.equal(await page.locator('#mz-primary-nav a[aria-current="page"]').textContent(), 'Contact us')
   assert.equal(await page.getByText('info@mzproperty.com.au', { exact: true }).count() >= 1, true)
   assert.equal(await page.getByText('+61 434 782 499', { exact: true }).count() >= 1, true)
-  assert.equal(await page.getByText('130 Gladstone St, South Melbourne, VIC 3205', { exact: true }).count() >= 1, true)
+  assert.equal(await page.getByText('130 Gladstone St, South Melbourne VIC 3205', { exact: true }).count() >= 1, true)
   assert.equal(await page.locator('input[name="enquiry-intent"]').count(), 0)
   assert.equal(await page.locator('input[type="date"]').count(), 0)
   assert.equal(await page.locator('select').count(), 0)

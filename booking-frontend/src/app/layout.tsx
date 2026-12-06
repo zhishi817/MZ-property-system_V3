@@ -1,11 +1,31 @@
 import './globals.css'
 import './mz-fonts.css'
 import type { Metadata } from 'next'
+import { SITE_URL } from '../lib/siteConfig'
 import PreviewActivity from './PreviewActivity'
 
+const title = 'MZ Property | Melbourne Stays & Property Care'
+const description = 'Explore MZ Property’s Melbourne stays and property-management services.'
+
 export const metadata: Metadata = {
-  title: 'MZ Property | Melbourne Stays & Property Care',
-  description: 'Explore MZ Property’s Melbourne stays and property-management services.',
+  metadataBase: new URL(SITE_URL),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    url: SITE_URL,
+    siteName: 'MZ Property',
+    locale: 'en_AU',
+    type: 'website',
+    images: [{ url: '/homepage/brand-source.png', alt: 'MZ Property' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title,
+    description,
+    images: ['/homepage/brand-source.png'],
+  },
   icons: {
     icon: { url: '/homepage/mz-mark-v2.svg?v=20261017-1', type: 'image/svg+xml' },
     shortcut: '/homepage/mz-mark-v2.svg?v=20261017-1',

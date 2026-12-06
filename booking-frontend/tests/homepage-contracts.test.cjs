@@ -17,8 +17,16 @@ function loadTypeScriptModule(relativePath, replacements = {}) {
   return module.exports
 }
 
-const homepage = loadTypeScriptModule('src/lib/homepage.ts')
+const siteConfig = loadTypeScriptModule('src/lib/siteConfig.ts')
+const propertyPresentation = loadTypeScriptModule('src/lib/publicPropertyPresentation.ts')
+const homepage = loadTypeScriptModule('src/lib/homepage.ts', {
+  './siteConfig': siteConfig,
+  './publicPropertyPresentation': propertyPresentation,
+})
 const carousel = loadTypeScriptModule('src/lib/carouselMath.ts')
+const homePageClient = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomePage.tsx'), 'utf8')
+const testimonialCarousel = fs.readFileSync(path.resolve(__dirname, '../src/app/home/TestimonialCarousel.tsx'), 'utf8')
+const guestTestimonials = fs.readFileSync(path.resolve(__dirname, '../src/lib/guestTestimonials.ts'), 'utf8')
 const homepageServer = loadTypeScriptModule('src/lib/homepageServer.ts', {
   './homepage': homepage,
   './serverApi': {
@@ -95,7 +103,10 @@ test('homepage CMS mapping preserves approved Mission/address fallbacks and uses
   assert.equal(configured.status, 'ready')
   assert.equal(configured.content.heroTitle, 'Configured homepage title')
   assert.deepEqual(configured.content.heroImages, ['/uploads/hero-one.jpg', 'https://images.example/hero-two.jpg'])
-  assert.equal(configured.content.contactEmail, 'hello@example.com')
+  assert.equal(configured.content.contactEmail, 'info@mzproperty.com.au')
+  assert.equal(configured.content.contactPhone, '+61 434 782 499')
+  assert.equal(configured.content.contactWhatsapp, 'https://wa.me/61434782499')
+  assert.equal(configured.content.contactAddress, '130 Gladstone St, South Melbourne VIC 3205')
   assert.equal(configured.content.missionOwner, homepage.DEFAULT_HOMEPAGE_CONTENT.missionOwner)
   assert.equal(configured.content.missionGuest, homepage.DEFAULT_HOMEPAGE_CONTENT.missionGuest)
 
@@ -168,22 +179,19 @@ test('years in business changes only at the Melbourne October anniversary month'
   assert.equal(homepage.mzYearsInBusiness(new Date('2027-09-30T14:30:00.000Z')), 9)
 })
 
-test('homepage business stats accept only a bounded aggregate and keep the approved fallback explicit', () => {
-  assert.equal(homepage.HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT, 121)
-  assert.equal(homepage.HOMEPAGE_MANAGED_COUNT_SOURCE_ENV, 'HOMEPAGE_MANAGED_COUNT_SOURCE')
-  assert.equal(homepage.homepageManagedCountSourceEnabled(undefined), false)
-  assert.equal(homepage.homepageManagedCountSourceEnabled('development'), false)
-  assert.equal(homepage.homepageManagedCountSourceEnabled('guest-site'), true)
-  assert.deepEqual(homepage.sanitizeHomepageBusinessStats({
-    properties_managed_to_date: 121,
-    as_of: '2026-10-01T00:00:00.000Z',
-    internal_rows: [{ address: 'must not be used' }],
-  }), {
-    propertiesManagedToDate: 121,
-    asOf: '2026-10-01T00:00:00.000Z',
-  })
-  assert.deepEqual(homepage.sanitizeHomepageBusinessStats(null), { propertiesManagedToDate: null, asOf: '' })
-  assert.deepEqual(homepage.sanitizeHomepageBusinessStats({ properties_managed_to_date: 'not-a-count' }), { propertiesManagedToDate: null, asOf: '' })
+test('homepage uses stable management wording without unverified ratings or review counts', () => {
+  assert.match(homePageClient, /value: 120, suffix: '\+'/)
+  assert.match(homePageClient, /Homes managed.*across Melbourne/s)
+  assert.doesNotMatch(homePageClient, /\b121\b|15,800|15800|4\.8|Reviews on Airbnb|Platform Rating/)
+})
+
+test('homepage cards remove bare internal unit numbers without changing the stored title', () => {
+  const [property] = homepage.sanitizeHomepagePropertyFeed([{
+    id: 'docklands-stay',
+    is_published: true,
+    hero_title: 'Waterfront 1BR Docklands Apt #6 Free Parking',
+  }])
+  assert.equal(property.title, 'Waterfront 1BR Docklands Apt Free Parking')
 })
 
 test('homepage search query normalization preserves only supported placeholder fields', () => {
@@ -202,6 +210,13 @@ test('testimonial swipe accepts a short fast flick and rebounds a short slow dra
   assert.equal(slow.commit, false)
   const vertical = carousel.decideTestimonialSwipe({ deltaX: -70, deltaY: 120, velocityX: -0.8, viewportWidth: 390, horizontalLocked: false })
   assert.equal(vertical.commit, false)
+})
+
+test('guest testimonials use one neutral source without unverified ratings or Airbnb-led copy', () => {
+  assert.match(testimonialCarousel, /FEATURED_GUEST_TESTIMONIALS/)
+  assert.match(testimonialCarousel, /Guest reviews/)
+  assert.doesNotMatch(`${testimonialCarousel}\n${guestTestimonials}`, /Airbnb|5 out of 5|icon-star/i)
+  for (const author of ['Jacinda', 'Justin', 'Ben']) assert.match(guestTestimonials, new RegExp(author))
 })
 
 test('contact form keeps a stable submission id and only clears after durable success', () => {
@@ -224,8 +239,11 @@ test('homepage branding uses a square favicon and the current footer address', (
   assert.match(layoutSource, /\/homepage\/mz-mark-v2\.svg\?v=20261017-1/)
   assert.doesNotMatch(layoutSource, /icons:\s*\{\s*icon:\s*['"]\/homepage\/brand-source\.png/)
   assert.match(homeSource, /<SiteFooter content=\{content\}/)
-  assert.match(footerSource, /content\.contactAddress/)
-  assert.match(homepageSource, /130 Gladstone St, South Melbourne, VIC 3205/)
+  const siteConfigSource = fs.readFileSync(path.resolve(__dirname, '../src/lib/siteConfig.ts'), 'utf8')
+  assert.match(footerSource, /SITE_CONTACT\.address/)
+  assert.match(siteConfigSource, /130 Gladstone St, South Melbourne VIC 3205/)
+  assert.match(siteConfigSource, /tel:\+61434782499/)
+  assert.match(siteConfigSource, /https:\/\/wa\.me\/61434782499/)
   assert.doesNotMatch(homepageSource, /contactAddress:\s*['"]87 Gladstone St, South Melbourne/)
   assert.match(stylesSource, /filter:invert\(1\) grayscale\(1\) brightness\(1\.35\)/)
   assert.doesNotMatch(stylesSource, /footerBrand img\{filter:brightness\(0\) invert\(1\)/)
@@ -299,7 +317,7 @@ test('Contact is a real shared-navigation route using the durable enquiry bounda
   assert.ok(pageSource.indexOf('setValues(EMPTY_VALUES)') > pageSource.indexOf("if (!response?.ok || !response.id) throw"))
   assert.match(pageSource, /DEFAULT_HOMEPAGE_CONTENT/)
   assert.doesNotMatch(pageSource, /EnglishDatePicker|checkIn|checkOut|name="guests"|enquiry-intent/)
-  assert.match(homepageSource, /130 Gladstone St, South Melbourne, VIC 3205/)
+  assert.match(pageSource, /SITE_CONTACT/)
   assert.doesNotMatch(pageSource, /fetch\s*\(/)
 })
 
@@ -311,7 +329,8 @@ test('public routes use one shared responsive site header', () => {
   const propertySource = fs.readFileSync(path.resolve(__dirname, '../src/app/properties/[id]/PropertyDetailClient.tsx'), 'utf8')
   const placeholderSource = fs.readFileSync(path.resolve(__dirname, '../src/app/property-details/page.tsx'), 'utf8')
 
-  for (const source of [bookingLayoutSource, propertySource, placeholderSource]) assert.match(source, /HomeHeader/)
+  for (const source of [bookingLayoutSource, propertySource]) assert.match(source, /HomeHeader/)
+  assert.match(placeholderSource, /permanentRedirect\(`\/properties\?\$\{/)
   assert.match(headerSource, /isCurrentSiteNavigationItem/)
   assert.match(headerSource, /data-site-header/)
   assert.match(headerSource, /aria-controls="mz-primary-nav"/)
@@ -330,6 +349,14 @@ test('homepage stay search opens the real property collection without claiming l
   assert.match(source, /window\.history\.replaceState\(window\.history\.state, '', `\/\?\$\{query\}`\)/)
   assert.match(source, /router\.push\(`\/properties\?\$\{query\}`\)/)
   assert.match(source, /View matching properties/)
-  assert.match(source, /Live availability is not connected yet/)
+  assert.match(source, /Send an enquiry and our team will confirm availability and price quickly/)
   assert.doesNotMatch(source, /router\.push\(`\/property-details/)
+})
+
+test('public legal footer links never expose unfinished status copy', () => {
+  const links = fs.readFileSync(path.resolve(__dirname, '../src/app/editorial/EditorialLinks.tsx'), 'utf8')
+  assert.match(links, /<a href="\/terms">Terms &amp; Conditions<\/a>/)
+  assert.match(links, /<a href="\/privacy">Privacy Policy<\/a>/)
+  assert.doesNotMatch(links, /coming soon/i)
+  // The unpublished policy page fallback is covered separately in legal-contracts.test.cjs.
 })

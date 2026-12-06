@@ -967,8 +967,8 @@ export default function Page() {
               </Card>
 
               <Card size="small" title="5. 价格提示" className={styles.sectionCard}>
-                <Alert type="warning" showIcon message="PMS 实时价格尚未接入" description="该字段当前只是旧静态文案，不代表平台实时价格。不会自动创建订单、收费或确认申请。" className={styles.editorAlert} />
-                <Form.Item name="price_label" label="旧静态价格文案（非实时）" extra="等待确认公开端隐藏或改为明确的 indicative 文案；未来由 PMS 价格接口替代。"><Input placeholder="例如：A$128（非实时，仅旧资料）" /></Form.Item>
+                <Alert type="info" showIcon message="公开端显示每晚起价" description="填写后会显示为 From $X / night；实际价格和可订状态仍由团队确认，不会自动创建订单或收费。" className={styles.editorAlert} />
+                <Form.Item name="price_label" label="每晚起价（可选）" extra="请输入已确认可公开的澳元起价；留空时公开端不会显示价格。"><Input inputMode="decimal" placeholder="例如：128" /></Form.Item>
               </Card>
 
               <Card size="small" title="6. 地图范围与内部备注" className={styles.sectionCard}>

@@ -2,6 +2,7 @@ export const SITE_NAV_ITEMS = [
   ['/#home', 'Home'],
   ['/properties', 'All Properties'],
   ['/our-story', 'Our Story'],
+  ['/owners', 'List your property'],
   ['/#testimonials', 'Reviews'],
   ['/contact', 'Contact us'],
 ] as const

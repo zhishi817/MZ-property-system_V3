@@ -38,7 +38,7 @@ export function publicPropertyFaq(value: unknown): PublicQuestion[] {
     seen.add(key)
     const streaming = /\b(?:netflix|streaming)\b/.test(key)
     result.push({
-      question: item.question,
+      question: key === 'can i watch the netflix' ? 'Can I watch Netflix?' : item.question,
       answer: streaming
         ? 'Streaming availability varies by apartment. If the TV supports Netflix, sign in with your own account. Ask our team to confirm before booking.'
         : item.answer,

@@ -1,3 +1,6 @@
+import { SITE_CONTACT } from './siteConfig'
+import { publicPropertyTitle } from './publicPropertyPresentation'
+
 export type HomepageProperty = {
   id: string
   title: string
@@ -40,10 +43,10 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   storyIntro: 'Founded in Melbourne in October 2018, MZ Property connects property owners with travellers looking for a place to feel at home. Our work brings together two perspectives: the owner’s long-term investment and the guest’s experience of Melbourne.',
   missionOwner: 'For property owners, our goal is to make owning a home more rewarding, easier, and less stressful.',
   missionGuest: 'For guests, we aim to offer a welcoming home base that makes every Melbourne stay feel personal and memorable.',
-  contactEmail: 'info@mzproperty.com.au',
-  contactPhone: '+61 434 782 499',
-  contactWhatsapp: '',
-  contactAddress: '130 Gladstone St, South Melbourne, VIC 3205',
+  contactEmail: SITE_CONTACT.email,
+  contactPhone: SITE_CONTACT.phoneDisplay,
+  contactWhatsapp: SITE_CONTACT.whatsappHref,
+  contactAddress: SITE_CONTACT.address,
 }
 
 const LEGACY_CMS_COPY = new Set([
@@ -51,11 +54,6 @@ const LEGACY_CMS_COPY = new Set([
   '精选短租房源，适合商务出行、家庭入住和长期停留。',
   'MZ Property 提供真实房源、清晰沟通和本地化服务，让客人在预订前就知道自己会住进什么样的空间。',
 ])
-
-export type HomepageBusinessStats = {
-  propertiesManagedToDate: number | null
-  asOf: string
-}
 
 export type HomepageContactInput = {
   firstName: string
@@ -90,12 +88,6 @@ export const DEFAULT_HOMEPAGE_SEARCH: HomepageSearchInput = {
 }
 
 export const MZ_BUSINESS_START = { year: 2018, month: 10 } as const
-export const HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT = 121
-export const HOMEPAGE_MANAGED_COUNT_SOURCE_ENV = 'HOMEPAGE_MANAGED_COUNT_SOURCE'
-
-export function homepageManagedCountSourceEnabled(value = process.env.HOMEPAGE_MANAGED_COUNT_SOURCE) {
-  return String(value || '').trim().toLowerCase() === 'guest-site'
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -108,16 +100,6 @@ function text(value: unknown, maxLength = 240) {
 function nonNegativeInteger(value: unknown) {
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 50 ? parsed : null
-}
-
-export function sanitizeHomepageBusinessStats(payload: unknown): HomepageBusinessStats {
-  if (!isRecord(payload)) return { propertiesManagedToDate: null, asOf: '' }
-  const propertyCount = Number(payload.properties_managed_to_date)
-  const asOf = text(payload.as_of, 80)
-  return {
-    propertiesManagedToDate: Number.isInteger(propertyCount) && propertyCount >= 0 && propertyCount <= 1000000 ? propertyCount : null,
-    asOf: /^\d{4}-\d{2}-\d{2}T/.test(asOf) ? asOf : '',
-  }
 }
 
 function publicImageUrl(value: unknown) {
@@ -133,25 +115,11 @@ function configuredCopy(value: unknown, fallback: string, maxLength: number) {
   return candidate && !LEGACY_CMS_COPY.has(candidate) ? candidate : fallback
 }
 
-function configuredAddress(value: unknown) {
-  const candidate = text(value, 300)
-  if (!candidate) return DEFAULT_HOMEPAGE_CONTENT.contactAddress
-  const normalized = candidate.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-  if (normalized.startsWith('87 gladstone st ') || normalized === '87 gladstone st') {
-    return DEFAULT_HOMEPAGE_CONTENT.contactAddress
-  }
-  return candidate
-}
-
 export function homepageContentFromPayload(payload: unknown, status: HomepageContentFeed['status'] = 'ready'): HomepageContentFeed {
   if (!isRecord(payload)) return { status: status === 'error' ? 'error' : 'fallback', content: { ...DEFAULT_HOMEPAGE_CONTENT } }
   const heroImages = Array.isArray(payload.hero_background_urls)
     ? payload.hero_background_urls.map(publicImageUrl).filter(Boolean).slice(0, 12)
     : []
-  const emailCandidate = text(payload.contact_email, 180).toLowerCase()
-  const contactEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate)
-    ? emailCandidate
-    : DEFAULT_HOMEPAGE_CONTENT.contactEmail
   const content = {
     heroTitle: configuredCopy(payload.banner_title, DEFAULT_HOMEPAGE_CONTENT.heroTitle, 180),
     heroSubtitle: configuredCopy(payload.banner_subtitle, DEFAULT_HOMEPAGE_CONTENT.heroSubtitle, 360),
@@ -159,10 +127,10 @@ export function homepageContentFromPayload(payload: unknown, status: HomepageCon
     storyIntro: configuredCopy(payload.brand_story, DEFAULT_HOMEPAGE_CONTENT.storyIntro, 1400),
     missionOwner: DEFAULT_HOMEPAGE_CONTENT.missionOwner,
     missionGuest: DEFAULT_HOMEPAGE_CONTENT.missionGuest,
-    contactEmail,
-    contactPhone: text(payload.contact_phone, 80) || DEFAULT_HOMEPAGE_CONTENT.contactPhone,
-    contactWhatsapp: text(payload.contact_whatsapp, 80),
-    contactAddress: configuredAddress(payload.contact_address),
+    contactEmail: DEFAULT_HOMEPAGE_CONTENT.contactEmail,
+    contactPhone: DEFAULT_HOMEPAGE_CONTENT.contactPhone,
+    contactWhatsapp: DEFAULT_HOMEPAGE_CONTENT.contactWhatsapp,
+    contactAddress: DEFAULT_HOMEPAGE_CONTENT.contactAddress,
   }
   const usesCmsValue = (Object.keys(content) as Array<keyof HomepageContent>).some((key) => {
     if (key === 'missionOwner' || key === 'missionGuest') return false
@@ -199,7 +167,7 @@ export function sanitizeHomepagePropertyFeed(payload: unknown): HomepageProperty
     })
     .map((row) => {
       const id = text(row.id, 160)
-      const title = text(row.hero_title, 180)
+      const title = publicPropertyTitle(text(row.hero_title, 180))
       return {
         id,
         title,

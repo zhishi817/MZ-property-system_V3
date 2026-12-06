@@ -18,7 +18,7 @@ type PermissionMeta = {
   privacyRisk: string[]
 }
 type Permission = { code: string; name?: string; meta?: PermissionMeta }
-type User = { id: string; username: string; email?: string; phone_au?: string; role: string; roles?: string[]; color_hex?: string | null }
+type User = { id: string; username: string; contact_nickname?: string | null; email?: string; phone_au?: string; role: string; roles?: string[]; color_hex?: string | null }
 
 export default function RBACPage() {
   const [mounted, setMounted] = useState(false)
@@ -183,6 +183,7 @@ export default function RBACPage() {
   async function submitUser() {
     const v = await userForm.validateFields()
     const payload: any = { ...v }
+    payload.contact_nickname = String(payload.contact_nickname || '').trim() || undefined
     payload.email = String(payload.email || '').trim() || null
     payload.phone_au = payload.phone_au ? normalizeAuPhone(payload.phone_au) : null
     payload.roles = normalizeRoles(payload.role, payload.extra_roles)
@@ -198,7 +199,7 @@ export default function RBACPage() {
     const roles = Array.isArray((u as any).roles) ? ((u as any).roles as any[]) : []
     const all = Array.from(new Set([String(u.role || '').trim(), ...roles.map((x) => String(x || '').trim())].filter(Boolean)))
     const extra = all.filter((x) => x !== String(u.role || '').trim())
-    editUserForm.setFieldsValue({ username: u.username, email: u.email || '', phone_au: u.phone_au || '', role: u.role, extra_roles: extra, color_hex: (u.color_hex || '#3B82F6') })
+    editUserForm.setFieldsValue({ username: u.username, contact_nickname: u.contact_nickname || '', email: u.email || '', phone_au: u.phone_au || '', role: u.role, extra_roles: extra, color_hex: (u.color_hex || '#3B82F6') })
   }
 
   async function submitEditUser() {
@@ -212,6 +213,27 @@ export default function RBACPage() {
     delete payload.extra_roles
     if (!payload.color_hex) delete payload.color_hex
     if (payload.color_hex) payload.color_hex = String(payload.color_hex).trim().toUpperCase()
+    const nickname = String(payload.contact_nickname || '').trim() || null
+    delete payload.contact_nickname
+    // A nickname-only edit must not rewrite roles or invalidate sessions.
+    const originalRoles = normalizeRoles(editUser.role, editUser.roles || [])
+    const otherFieldsChanged = payload.username !== editUser.username
+      || payload.email !== (String(editUser.email || '').trim() || null)
+      || payload.phone_au !== (editUser.phone_au ? normalizeAuPhone(editUser.phone_au) : null)
+      || payload.role !== editUser.role
+      || JSON.stringify([...payload.roles].sort()) !== JSON.stringify([...originalRoles].sort())
+      || String(payload.color_hex || '#3B82F6') !== String(editUser.color_hex || '#3B82F6').toUpperCase()
+    const nicknameChanged = nickname !== (String(editUser.contact_nickname || '').trim() || null)
+    if (!otherFieldsChanged && !nicknameChanged) {
+      setEditUserOpen(false)
+      setEditUser(null)
+      editUserForm.resetFields()
+      return
+    }
+    if (!otherFieldsChanged) {
+      for (const key of Object.keys(payload)) delete payload[key]
+    }
+    if (nicknameChanged) payload.contact_nickname = nickname
     const res = await fetch(`${API_BASE}/rbac/users/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(payload) })
     if (res.ok) {
       message.success('已更新用户')
@@ -960,8 +982,12 @@ export default function RBACPage() {
         </div>
       </Drawer>
       <Modal open={userOpen} onCancel={() => setUserOpen(false)} onOk={submitUser} title="新建用户">
-        <Form form={userForm} layout="vertical" initialValues={{ color_hex: '#3B82F6' }}>
+        <Form name="createSystemUser" form={userForm} layout="vertical" initialValues={{ color_hex: '#3B82F6' }}>
           <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="contact_nickname" label="通讯录昵称（可选）" extra="只在 App 通讯录显示，留空沿用原显示名称。"
+            rules={[{ max: 40, message: '通讯录昵称最多 40 个字符' }]}>
+            <Input maxLength={40} placeholder="例如：小王" />
+          </Form.Item>
           <Form.Item name="email" label="邮箱（可选）" rules={[{ type: 'email' }]}><Input placeholder="可留空" /></Form.Item>
           <Form.Item
             name="phone_au"
@@ -1000,8 +1026,12 @@ export default function RBACPage() {
         onOk={submitEditUser}
         title={`编辑用户：${editUser?.username || ''}`}
       >
-        <Form form={editUserForm} layout="vertical">
+        <Form name="editSystemUser" form={editUserForm} layout="vertical">
           <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="contact_nickname" label="通讯录昵称（可选）" extra="只在 App 通讯录显示，留空沿用原显示名称。"
+            rules={[{ max: 40, message: '通讯录昵称最多 40 个字符' }]}>
+            <Input maxLength={40} placeholder="例如：小王" />
+          </Form.Item>
           <Form.Item name="email" label="邮箱（可选）" rules={[{ type: 'email' }]}><Input placeholder="可留空" /></Form.Item>
           <Form.Item
             name="phone_au"
