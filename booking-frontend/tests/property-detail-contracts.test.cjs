@@ -15,6 +15,7 @@ const placeholder = fs.readFileSync(placeholderPath, 'utf8')
 const availabilityRoute = fs.readFileSync(availabilityRoutePath, 'utf8')
 const previewPage = fs.readFileSync(previewPagePath, 'utf8')
 const previewClient = fs.readFileSync(previewClientPath, 'utf8')
+const guestTestimonials = fs.readFileSync(path.resolve(__dirname, '../src/lib/guestTestimonials.ts'), 'utf8')
 
 test('property detail never creates a booking or collects payment', () => {
   assert.doesNotMatch(client, /Request Booking|Submit request|postJSON[^\n]+(?:bookings|payments)/)
@@ -42,7 +43,7 @@ test('guest controls avoid native menus and public location uses only the fuzzy 
 })
 
 test('unconfigured public data remains guest-friendly instead of being invented', () => {
-  assert.match(client, /Property reviews will appear here/)
+  assert.match(client, /Featured guest testimonials from MZ Property stays/)
   assert.match(client, /Review our accommodation terms for the cancellation and refund policy/)
   assert.match(client, /href="\/terms#cancellation"/)
   assert.doesNotMatch(client, /not configured in the public listing data|No policy inferred/)
@@ -189,4 +190,13 @@ test('default guest count and fallback house rules remain explicit', () => {
   for (const rule of ['No smoking', 'No pets', 'No parties or events', 'Check-in from', 'Check-out by']) assert.ok(client.includes(rule), rule)
   assert.match(client, /configuredHouseRules\.length \? configuredHouseRules/)
   assert.match(client, /configuredHouseRules\.length \? houseRules\.slice\(0, 2\) : houseRules/)
+})
+
+test('property reviews reuse typed featured testimonials until property-specific reviews are supplied', () => {
+  assert.match(guestTestimonials, /export type GuestTestimonial/)
+  assert.match(client, /propertyReviews\?: readonly GuestTestimonial\[\]/)
+  assert.match(client, /FEATURED_GUEST_TESTIMONIALS/)
+  assert.match(client, /showingFeaturedReviews \? FEATURED_GUEST_TESTIMONIALS : propertyReviews/)
+  assert.match(client, /Guest reviews/)
+  assert.doesNotMatch(client, /Not available yet|No property-specific review data is connected|Property reviews will appear here/)
 })

@@ -37681,6 +37681,123 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Rollback: revert the isolated item 6 commit; no schema, data or API migration needs reversal.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-007 — Shared neutral guest testimonials
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 15:32 AEDT
+- **Request:** Remove unavailable property-review copy, reuse existing homepage testimonials when property-specific reviews are absent, remove Airbnb-led wording, use neutral review labels, and retain a typed path for future per-property reviews without inventing content or ratings.
+- **Outcome:** Homepage and property detail share the three existing guest testimonials from one typed source; property pages clearly label the fallback as featured MZ Property testimonials; the Airbnb comparison sentence and unsupported five-star display are gone; and a typed optional property-review prop can replace the fallback later.
+
+### Implementation
+
+- Previous behavior: homepage testimonials were private to the carousel, Ben's quote opened with an Airbnb comparison and every testimonial displayed an unsupported five-star rating; property detail showed unfinished “not available”/disconnected-data copy instead of reviews.
+- New behavior: one typed constant supplies the existing Jacinda, Justin and Ben testimonials to both surfaces; Ben's remaining original sentences are preserved after removing the Airbnb-led sentence; neutral “Guest reviews” language replaces platform-style labels; detail accepts optional typed property reviews and otherwise renders the featured shared set without claiming they belong to that listing.
+- Key decisions: reuse only review text already in the repository; do not create authors, ratings, counts or property associations; remove the star row because no confirmed rating field backs it; keep future property reviews as a component input rather than adding an API or database model.
+
+### Files / Areas
+
+- `booking-frontend/src/lib/guestTestimonials.ts` — define the typed shared featured-testimonial source.
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — consume the shared data, use neutral guest labels, remove the Airbnb-led sentence through the source and remove unsupported star ratings.
+- `booking-frontend/src/app/home/home.module.css` — remove obsolete testimonial-star styling.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — accept typed optional property reviews and render shared featured testimonials when none are supplied.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — replace the empty-review treatment with responsive testimonial cards.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — cover the shared source and absence of Airbnb/rating claims.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — cover the typed property-review input, fallback source and removed unfinished copy.
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — align future browser assertions with three featured review cards; not executed.
+- `docs/change-release-ledger.md` — record this item 7 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: none; future per-property reviews are a typed component prop only and no public review endpoint is invented.
+- Database / migration: none; no database command was run and no CMS content was changed.
+- Config / environment: none.
+- Dependencies: `root/CRL-20261206-006@a72d9007e6fdd59bd1c370b77b8204069180f5d2`; committed-state receipt `1f725ce67b7d54aafeaddca0c503193d5790c146`.
+- Related units: `root/CRL-20261206-005`, which removed unverified aggregate review/rating claims from the homepage records section.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings.
+- `npm run test:homepage --prefix booking-frontend` — passed: 21/21 tests.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 24/24 tests after updating the intentional review fallback contract; existing Node module-type warnings only.
+- `git diff --check` — passed.
+- Browser QA — not run because it requires a running server; source assertions were updated only.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/src/lib/guestTestimonials.ts` is an intentional new file; no other untracked file is in scope.
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — SHA-256: `09323c93fcd30567a611322d5b2ec7f69a7080187cdc4d669a4e6ce27de63efd`
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — SHA-256: `2e4295f531313659ab048f238c700597878ee7e882941c1fec1582aa103ff4b2`
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — SHA-256: `474f561b54047bd860cd54e9d2360468b226b099c68274fbd1739376cbb5a2b3`
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — SHA-256: `bf2e1186db80b28950db509718b2cd62ed391710f0a859ee2d5e03b91db81443`
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — SHA-256: `df545f5d30e37db7dc8891b0608516a1bf159b6323acec20fc46576a02f94efa`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `dc84cdfa9708e28e670b5a6702c76ac43a6df454e92c78763917fe56e889bb92`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `0f227a416a9ece6080bb5e373a55bd96989f96ef4ca47532e08e83f0388200a9`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `2640ff851e29fb840531cfbb1e9565aa100079ea4c2381266635a357b9ee5880`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `3a29703457dea80ce862135e3e379c89ed45a9124a53aae7900e409a95bbd833`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `b562bb1ff2164bc3353acc506cea6a6adaaff9444487d97e18264f04a38917fe`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `f94b96bfb58039b8f0f8b6d896a49878453f585a687786b35c23874bbe871e18`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `23977a28714385c501a053a7bb14be8747a13e4818b52c344a3d65a998acc823`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `3a8dc248a43a63db350622174a8bd693a28998a2104410e821a45e3553bfc658`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `0e4ed4d8f38b2dbe98fc8c34a158459ee0e4f0d0e174082c14b8946d0645a462`
+- `booking-frontend/src/lib/guestTestimonials.ts` — SHA-256: `05e4fff4e51ba0a8b7619572cf74d4edf905887a02a676242defb91ba6fdc6ed`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `b19fcedc6d37673996f5c281a497ea88e873d607fdc571141727f59268684b0d`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `e7c1751ae4acd631d71f51b7768e3f9cbae94c3f95c713a6d4fccbf6585f2a24`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `f1d3352c2d65ab24623321002e25a145630b08d0a79f5baa744e7d2dfee42a9b`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `9ae6e1384ab67af1a0886839ceacdb3fa2cc85689917e81078cfe049407e9fcf`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `c6bbdc92de664966d9820f0381a1db1a44d7616e57db0f5efd002390219ecd90`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `cd5fe3e8aa5da5e01d55e6dfcce4b507d24ecc43d31c4aa3d486786884ab273a`
+
+### Release Attempts
+
+#### RA-20261206-014
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-007`
+- Selected CRL identities: `root/CRL-20261206-007`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `1f725ce67b7d54aafeaddca0c503193d5790c146`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `3cddea647143d2d65318db6374c8ce8d495a68329b8ddf1a70c7794fe56005f3`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-006@a72d9007e6fdd59bd1c370b77b8204069180f5d2`; committed-state receipt `1f725ce67b7d54aafeaddca0c503193d5790c146`.
+- Required validation: `PASS`; evidence: booking frontend typecheck, lint, homepage 21/21, property detail 24/24 and diff check passed.
+- Shared-hunk review: `PASS`; evidence: only item 7 paths are modified after the item 6 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migrations are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO` with one non-blocking P2; evidence: the reviewer reproduced fingerprint `3cddea647143d2d65318db6374c8ce8d495a68329b8ddf1a70c7794fe56005f3`, confirmed the 20/20 gate, reran typecheck plus homepage 21/21 and detail 24/24, verified review provenance/fallback labelling, and found only overly narrow three-column review cards around 768px.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; RA-20261206-015 adds a two-column tablet layout under the existing 980px breakpoint before the local commit.
+
+#### RA-20261206-015
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-007`
+- Selected CRL identities: `root/CRL-20261206-007`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `1f725ce67b7d54aafeaddca0c503193d5790c146`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-006@a72d9007e6fdd59bd1c370b77b8204069180f5d2`; committed-state receipt `1f725ce67b7d54aafeaddca0c503193d5790c146`.
+- Required validation: `PASS`; evidence: booking frontend typecheck, property detail 24/24 and diff check passed after the tablet CSS fix; lint and homepage 21/21 remain passed from the immediately preceding candidate.
+- Shared-hunk review: `PASS`; evidence: only item 7 paths are modified after the item 6 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migrations are in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO`; evidence: the reviewer reproduced fingerprint `a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca`, confirmed the 21/21 gate, reran booking typecheck and property detail 24/24, verified the 3-to-2-to-1 column cascade, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit.
+
+### Risks / Release Notes
+
+- Featured testimonials are deliberately labelled as MZ Property-wide fallback content, not reviews of the current property; no rating or property association is inferred.
+- Property-specific reviews will remain on the shared featured fallback until a confirmed source explicitly supplies the typed prop.
+- Rollback: revert the isolated item 7 commit; there is no data or API migration to unwind.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-002 — Canonical public contact details and guest-copy typo fixes
 
 - **Status:** ready

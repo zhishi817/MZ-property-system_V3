@@ -25,6 +25,8 @@ const homepage = loadTypeScriptModule('src/lib/homepage.ts', {
 })
 const carousel = loadTypeScriptModule('src/lib/carouselMath.ts')
 const homePageClient = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomePage.tsx'), 'utf8')
+const testimonialCarousel = fs.readFileSync(path.resolve(__dirname, '../src/app/home/TestimonialCarousel.tsx'), 'utf8')
+const guestTestimonials = fs.readFileSync(path.resolve(__dirname, '../src/lib/guestTestimonials.ts'), 'utf8')
 const homepageServer = loadTypeScriptModule('src/lib/homepageServer.ts', {
   './homepage': homepage,
   './serverApi': {
@@ -208,6 +210,13 @@ test('testimonial swipe accepts a short fast flick and rebounds a short slow dra
   assert.equal(slow.commit, false)
   const vertical = carousel.decideTestimonialSwipe({ deltaX: -70, deltaY: 120, velocityX: -0.8, viewportWidth: 390, horizontalLocked: false })
   assert.equal(vertical.commit, false)
+})
+
+test('guest testimonials use one neutral source without unverified ratings or Airbnb-led copy', () => {
+  assert.match(testimonialCarousel, /FEATURED_GUEST_TESTIMONIALS/)
+  assert.match(testimonialCarousel, /Guest reviews/)
+  assert.doesNotMatch(`${testimonialCarousel}\n${guestTestimonials}`, /Airbnb|5 out of 5|icon-star/i)
+  for (const author of ['Jacinda', 'Justin', 'Ben']) assert.match(guestTestimonials, new RegExp(author))
 })
 
 test('contact form keeps a stable submission id and only clears after durable success', () => {

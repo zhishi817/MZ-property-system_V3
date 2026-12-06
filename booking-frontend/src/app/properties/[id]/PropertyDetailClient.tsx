@@ -14,6 +14,7 @@ import {
 } from '../../../lib/amenityPresentation'
 import type { GuestSiteAvailability, GuestSiteConfig, GuestSiteProperty, GuestSiteStayService } from '../../../lib/guestSite'
 import { bookingContactHref } from '../../../lib/bookingEnquiry'
+import { FEATURED_GUEST_TESTIMONIALS, type GuestTestimonial } from '../../../lib/guestTestimonials'
 import { publicPropertyTitle, startingPriceDisplay } from '../../../lib/publicPropertyPresentation'
 import { SITE_CONTACT } from '../../../lib/siteConfig'
 import HomeHeader from '../../home/HomeHeader'
@@ -459,11 +460,13 @@ export default function PropertyDetailClient({
   propertyId,
   initialProperty,
   initialConfig,
+  propertyReviews = [],
   previewMode = false,
 }: {
   propertyId: string
   initialProperty: GuestSiteProperty | null
   initialConfig: GuestSiteConfig | null
+  propertyReviews?: readonly GuestTestimonial[]
   previewMode?: boolean
 }) {
   const searchParams = useSearchParams()
@@ -562,6 +565,8 @@ export default function PropertyDetailClient({
   const startingPrice = startingPriceDisplay(property?.price_label)
   const bookingHref = bookingContactHref({ property: displayTitle, checkin: form.checkin, checkout: form.checkout, guests: form.guests })
   const helpHref = bookingContactHref({ property: displayTitle, checkin: form.checkin, checkout: form.checkout, guests: form.guests, subject: 'Property enquiry' })
+  const showingFeaturedReviews = propertyReviews.length === 0
+  const displayedReviews = showingFeaturedReviews ? FEATURED_GUEST_TESTIMONIALS : propertyReviews
   const stayServices = publicStayServices(property?.stay_services)
   const commonQuestions = publicPropertyFaq(initialConfig?.faq_items)
   const hasQuestions = stayServices.length > 0 || commonQuestions.length > 0
@@ -705,7 +710,13 @@ export default function PropertyDetailClient({
               ) : <p className={styles.muted}>No amenities have been confirmed as provided for this public listing.</p>}
               {amenityItems.length > MOBILE_AMENITY_SUMMARY_LIMIT ? <button className={styles.outlineButton} type="button" aria-expanded={amenitiesExpanded} onClick={() => setAmenitiesExpanded((value) => !value)}>{amenitiesExpanded ? 'Show fewer amenities' : 'View all amenities'} <Icon name="arrow" /></button> : null}
             </section>
-            <section className={styles.contentSection} aria-labelledby="reviews-title"><div className={styles.reviewsHeading}><h2 id="reviews-title">Guest reviews</h2><span>Not available yet</span></div><div className={styles.reviewEmpty}><span aria-hidden="true">☆</span><div><strong>Property reviews will appear here</strong><p>No property-specific review data is connected to this public listing.</p></div></div></section>
+            <section className={styles.contentSection} aria-labelledby="reviews-title">
+              <div className={styles.reviewsHeading}><h2 id="reviews-title">Guest reviews</h2><span>{showingFeaturedReviews ? 'Featured guest testimonials' : 'About this stay'}</span></div>
+              {showingFeaturedReviews ? <p>Featured guest testimonials from MZ Property stays.</p> : null}
+              <div className={styles.reviewGrid}>
+                {displayedReviews.map((review) => <blockquote className={styles.reviewCard} data-guest-review key={`${review.author}-${review.title}`}><strong>{review.title}</strong><p>{review.body}</p><cite>{review.author}</cite></blockquote>)}
+              </div>
+            </section>
           </div>
           <aside className={styles.bookingAside} aria-label="Plan your stay">
             <div className={styles.bookingCard}>

@@ -2,25 +2,10 @@
 
 import { useEffect, useRef } from 'react'
 import { decideTestimonialSwipe } from '../../lib/carouselMath'
+import { FEATURED_GUEST_TESTIMONIALS } from '../../lib/guestTestimonials'
 import s from './home.module.css'
 
-const testimonials = [
-  {
-    title: '“Amazing Home, Amazing Team”',
-    body: 'What an amazing place to stay! Centrally located and within walking distance of everything I required! Ming was a wonderful host! Very helpful! I can’t wait to come back and stay again!',
-    author: 'Jacinda',
-  },
-  {
-    title: '“Surpassed All My Expectations!”',
-    body: 'Very convenient, great amenities and communication from the host. The building is well maintained and would return anytime visiting Melbourne.',
-    author: 'Justin',
-  },
-  {
-    title: '“I Couldn’t Be Happier with the House”',
-    body: 'We stayed at 3 Airbnbs while in Melbourne and this was the best by far. Close to multiple tram stops, excellent accommodation with wonderful views — super responsive host and very good amenities in the house.',
-    author: 'Ben',
-  },
-]
+const testimonials = FEATURED_GUEST_TESTIMONIALS
 
 type Gesture = {
   pointerId: number
@@ -462,8 +447,8 @@ export default function TestimonialCarousel() {
         <img src="/homepage/testimonial.jpg" alt="Softly styled sofa and neutral cushions" />
       </div>
       <div className={`${s.testimonialPanel} ${s.reveal}`} data-reveal>
-        <p className={s.eyebrow}>Guest notes</p>
-        <h2 id="testimonials-title">What Clients Say</h2>
+        <p className={s.eyebrow}>Guest reviews</p>
+        <h2 id="testimonials-title">What Guests Say</h2>
         <div className={s.testimonialCopy} data-testimonial-viewport>
           {testimonials.map((testimonial, index) => (
             <article
@@ -475,14 +460,11 @@ export default function TestimonialCarousel() {
               <blockquote>{testimonial.title}</blockquote>
               <p>{testimonial.body}</p>
               <cite>{testimonial.author}</cite>
-              <div className={s.stars} aria-label="5 out of 5 stars">
-                {Array.from({ length: 5 }, (_, star) => <img key={star} src="/homepage/icon-star.svg" alt="" />)}
-              </div>
             </article>
           ))}
         </div>
         <div className={s.carouselFooter}>
-          <div className={s.carouselDots} data-dots data-position="1 / 3" aria-label="Choose testimonial">
+          <div className={s.carouselDots} data-dots data-position={`1 / ${testimonials.length}`} aria-label="Choose testimonial">
             {testimonials.map((testimonial, index) => (
               <button
                 key={testimonial.author}
