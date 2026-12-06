@@ -37765,12 +37765,12 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-design-a-dec06`
 - Base: `604f1098f504d848e76cdec91f2922c902da440b`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `4d6a4e2c385a5a8a962800db58853b0d0dc3e956db6c84f162b997c6eaa5aab8`
-- Commit SHA: not committed
+- Commit SHA: `f8e2793e3ae39d1b6ffba6c33f0e59b940667744`; local commit `design-a(4): unify story contact and owner pages`.
 - Dependencies: `root/CRL-20261206-009`, `root/CRL-20261206-010@604f1098f504d848e76cdec91f2922c902da440b` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
 - Required validation: `PASS`; evidence: typecheck, lint, Owners 3/3, Homepage 22/22, Legal 3/3 and diff check passed; after review fixes, typecheck, Owners 3/3, Homepage 22/22, diff check and hard-coded style scans passed; lint has existing image-element warnings only.
 - Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the nine content-route and contract-test files listed above.
 - Generated-file review: `PASS`; evidence: no generated output, image asset, environment file, cache, dependency artifact or package change is included.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
 - Independent review: `GO`; evidence: the superseded `9dfd176b4e6edc9366038d58d570335fa2e053984563ae22a11e85ecd5cbd341` candidate received NO-GO for one P1 custom Contact CTA treatment and one P2 type-scale exception; the exact revised-candidate re-review reproduced fingerprint `4d6a4e2c385a5a8a962800db58853b0d0dc3e956db6c84f162b997c6eaa5aab8`, confirmed both findings closed and found no P0/P1/P2, scope, secret, generated-file or production-write risk.
 - Action conclusion: `GO`; blockers: none for this exact local content-route design commit. Full build and production screenshots remain required for the complete design pass.
