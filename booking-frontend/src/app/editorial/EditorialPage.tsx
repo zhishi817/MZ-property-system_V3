@@ -19,7 +19,7 @@ export function EditorialArticle({ value, kind, preview = false }: {
   const defaultTitle = kind === 'terms' ? 'Terms & Conditions' : kind === 'privacy' ? 'Privacy Policy' : 'Blog'
   return <EditorialShell preview={preview}>
     <article>
-      {kind === 'blog' && !preview && <a className={style.link} href="/blog">Back to Blog</a>}
+      {kind === 'blog' && !preview && <a className="ds-text-link" href="/blog">Back to Blog</a>}
       <p className={style.eyebrow}>MZ Property · {kind === 'blog' ? 'Blog' : 'Legal'}</p>
       <h1>{value?.title || defaultTitle}</h1>
       {value?.summary && <p className={style.lead}>{value.summary}</p>}

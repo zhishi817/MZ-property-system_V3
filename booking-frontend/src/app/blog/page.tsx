@@ -13,12 +13,12 @@ export default async function Page({ searchParams }: { searchParams: { page?: st
     <h1>Blog</h1>
     {!items.length && <p>{page === 1 ? 'No articles have been published yet.' : 'No articles on this page.'}</p>}
     {items.map(item => <article key={item.slug} className={style.item}>
-      <h2><a className={style.link} href={'/blog/' + item.slug}>{item.title}</a></h2>
+      <h2><a className={style.articleLink} href={'/blog/' + item.slug}>{item.title}</a></h2>
       {item.summary && <p>{item.summary}</p>}
     </article>)}
     <nav className={style.links} aria-label="Blog pages">
-      {page > 1 && <a className={style.link} href={page === 2 ? '/blog' : '/blog?page=' + (page - 1)}>Previous page</a>}
-      {hasMore && <a className={style.link} href={'/blog?page=' + (page + 1)}>Next page</a>}
+      {page > 1 && <a className="ds-text-link" href={page === 2 ? '/blog' : '/blog?page=' + (page - 1)}>Previous page</a>}
+      {hasMore && <a className="ds-text-link" href={'/blog?page=' + (page + 1)}>Next page</a>}
     </nav>
   </EditorialShell>
 }

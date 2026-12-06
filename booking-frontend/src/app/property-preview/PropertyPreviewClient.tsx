@@ -116,8 +116,8 @@ export default function PropertyPreviewClient() {
     return () => window.removeEventListener('message', receive)
   }, [adminOrigin])
 
-  if (rejected) return <main className={styles.waiting}><h1>Preview unavailable</h1><p>Open this preview from the authenticated property editor.</p></main>
-  if (!property) return <main className={styles.waiting}><h1>Waiting for draft preview</h1><p>No unpublished property content is stored or fetched by this route.</p></main>
+  if (rejected) return <main className="ds-preview-state"><h1>Preview unavailable</h1><p>Open this preview from the authenticated property editor.</p></main>
+  if (!property) return <main className="ds-preview-state"><h1>Waiting for draft preview</h1><p>No unpublished property content is stored or fetched by this route.</p></main>
 
   return (
     <div className={styles.previewShell} onClickCapture={(event) => {

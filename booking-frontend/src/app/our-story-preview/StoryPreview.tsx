@@ -21,7 +21,7 @@ export default function StoryPreview() {
     window.parent.postMessage({ type: 'mz-story-preview-ready', nonce }, origin)
     return () => window.removeEventListener('message', receive)
   }, [])
-  if (!content) return <main style={{ padding: 24 }}>Open the Our Story preview from the signed-in admin editor.</main>
+  if (!content) return <main className="ds-preview-state">Open the Our Story preview from the signed-in admin editor.</main>
   return <div onClickCapture={event => {
     if (event.target instanceof Element && event.target.closest('a')) event.preventDefault()
   }}><OurStoryPage content={content} /></div>

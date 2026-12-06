@@ -24,5 +24,5 @@ export default function EditorialPreviewClient() {
     return () => window.removeEventListener('message',listener)
   },[])
   return content ? <EditorialArticle value={content.value} kind={content.kind} preview />
-    : <main style={{ padding:24 }}>Open this preview from the signed-in admin editor.</main>
+    : <main className="ds-preview-state">Open this preview from the signed-in admin editor.</main>
 }

@@ -1,0 +1,63 @@
+.section {
+  min-height: 70svh;
+  padding: calc(var(--headerH) + var(--section-space)) var(--page-gutter) var(--section-space);
+  display: grid;
+  place-items: center;
+  background: var(--color-cream);
+}
+
+.shell {
+  width: min(100%, 48rem);
+}
+
+.panel {
+  padding: clamp(2rem, 6vw, 4.5rem);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.successPanel {
+  display: grid;
+  justify-items: center;
+}
+
+.inquiryBadge {
+  margin-bottom: 1rem;
+  color: var(--color-primary);
+  font-size: var(--text-eyebrow);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-h1);
+  line-height: var(--leading-heading);
+  text-wrap: balance;
+}
+
+.sectionSubtitle {
+  max-width: 38rem;
+  margin: 1.5rem auto 0;
+  color: var(--color-muted);
+}
+
+.successActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+@media (max-width: 38.75rem) {
+  .successActions {
+    width: 100%;
+    display: grid;
+  }
+}

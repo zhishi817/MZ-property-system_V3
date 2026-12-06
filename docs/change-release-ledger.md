@@ -37781,6 +37781,114 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Rollback: revert the nine booking-frontend files listed above; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-012 — Classic Burgundy public utility routes
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 22:51 AEDT
+- **Request:** Complete the approved A - Classic Burgundy pass across the remaining live guest-site editorial, not-found, enquiry-success and authenticated preview states without changing their protocols, SEO or content.
+- **Outcome:** Legal, Blog, 404, enquiry success and preview waiting states now use the central palette, type, spacing, shared shell and three action styles; live success rendering no longer depends on the legacy booking stylesheet.
+
+### Implementation
+
+- Previous behavior: editorial and preview routes contained unrelated blue/grey, orange-red, hard-coded font and pill-button rules; enquiry success reused the legacy booking module and a reduced footer rather than the shared guest shell.
+- New behavior: editorial surfaces consume the A tokens; 404 and success actions use the shared primary/secondary variants; success uses the shared header/footer; all three admin preview waiting states share one tokenized global status pattern.
+- Key decisions: keep the unused legacy `HomeClient` and `booking.module.css` untouched because they are not imported by any live route after this change; preserve preview origin/nonce messaging, enquiry translations, metadata and no-index behavior.
+
+### Files / Areas
+
+- `booking-frontend/src/app/BookingLayout.tsx` — modified: use the shared header/footer shell around translated transactional content.
+- `booking-frontend/src/app/PreviewActivity.tsx` — modified: replace local preview-warning colours and font with central tokens.
+- `booking-frontend/src/app/blog/page.tsx` — modified: use the shared text-link action for pagination and keep article titles as content links.
+- `booking-frontend/src/app/content-preview/EditorialPreviewClient.tsx` — modified: use the shared preview waiting state.
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — modified: use the shared text-link action for the article return action.
+- `booking-frontend/src/app/editorial/editorial.module.css` — modified: tokenized Legal, Blog, pagination and 404 layout/type/link rules.
+- `booking-frontend/src/app/globals.css` — modified: add one shared tokenized preview waiting pattern.
+- `booking-frontend/src/app/inquiry-success/page.tsx` — modified: use a focused module and shared primary/secondary actions.
+- `booking-frontend/src/app/inquiry-success/inquirySuccess.module.css` — added: tokenized transactional success layout.
+- `booking-frontend/src/app/not-found.tsx` — modified: use the shared primary/secondary actions.
+- `booking-frontend/src/app/our-story-preview/StoryPreview.tsx` — modified: use the shared preview waiting state.
+- `booking-frontend/src/app/property-preview/PropertyPreviewClient.tsx` — modified: use the shared preview waiting state without changing the message protocol.
+- `booking-frontend/src/app/property-preview/propertyPreview.module.css` — modified: retain only the preview-detail shell layout.
+- `docs/change-release-ledger.md` — modified: record this utility-route design unit and exact local candidate evidence.
+- `docs/design-system.md` — modified: document the responsive fixed-header offset token for future guest routes.
+
+### Impact / Dependencies
+
+- API: none; preview `postMessage` protocols and guest reads are unchanged.
+- Database / migration: none.
+- Config / environment: none; existing public admin-origin configuration is only read as before.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261206-009` central design tokens and shared shell.
+- Related units: `root/CRL-20261206-009`, `root/CRL-20261206-011`.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings only.
+- `npm run test:homepage --prefix booking-frontend` — passed: 22/22.
+- `npm run test:seo --prefix booking-frontend` — passed: 4/4.
+- `npm run test:legal --prefix booking-frontend` — passed: 3/3.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 24/24; existing Node module-type warnings only.
+- `git diff --check` and hard-coded style scans — passed.
+- Production build and browser screenshots — not run yet; required after this commit.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `booking-frontend/src/app/inquiry-success/inquirySuccess.module.css` is the only new file and is intentional.
+- `booking-frontend/src/app/BookingLayout.tsx` — SHA-256: `796c14e8ec34afd7eb555f12c48a3bc8865cd5541979b22c1192b777112450d7`
+- `booking-frontend/src/app/BookingLayout.tsx` — SHA-256: `8089311d5e9e9599deb98ffac402c40e309eaf0a3ad12c786bac0c2d9b83151c`
+- `booking-frontend/src/app/BookingLayout.tsx` — SHA-256: `aa26268e7cf6920aad1f275b5ed26427a085b7f3f2627ab994f811a904fb08d2`
+- `booking-frontend/src/app/BookingLayout.tsx` — SHA-256: `b9fae62a48aa171ab460112c2913d9f56969f3b33a33d31c88b826d18090aa37`
+- `booking-frontend/src/app/BookingLayout.tsx` — SHA-256: `c076bb3d2744fe91b5d93e5ca7db15fc280e2b77c7e4f1977df9c7bb5c0981b0`
+- `booking-frontend/src/app/PreviewActivity.tsx` — SHA-256: `358dbe8b30922d2b5b1c1f91d5748cd06fda71ba88c0b5ab86255235d2ecf10d`
+- `booking-frontend/src/app/PreviewActivity.tsx` — SHA-256: `5d38abecee9415e543699673cb085a888f4bc800641fd41fb6da48dab57315ad`
+- `booking-frontend/src/app/blog/page.tsx` — SHA-256: `489fb0c526a3c968916b9aa2b2511bbd5dee5d6d3864b6888d3da5411eff6a90`
+- `booking-frontend/src/app/blog/page.tsx` — SHA-256: `a5f5db0f36f9f7e50af01cb59ec1a27669dd0453bac0b382b1fc728b391f14c0`
+- `booking-frontend/src/app/content-preview/EditorialPreviewClient.tsx` — SHA-256: `57488b55b78bd45ed5855d6e8c6e89b869aad1076e1f74c8f466cfd332c1d4d7`
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — SHA-256: `d9e03c79a7b47cc98c28edf132500db16bee1847339a5b149eacdfcfdd311d62`
+- `booking-frontend/src/app/editorial/editorial.module.css` — SHA-256: `f553c6d6ce2c9f1be7c2eff4068b68d9b108e7660ddb09b444f143fc7f009a6c`
+- `booking-frontend/src/app/globals.css` — SHA-256: `54ec01e3f3cb17ef53c1642ea81f6fa9dddaf4d2f133fc7e25688d0f7f2cc446`
+- `booking-frontend/src/app/globals.css` — SHA-256: `a82d0174d14f9c9c443a28042a6a9ff377e91168329b9b558000c9bbef8b2fbc`
+- `booking-frontend/src/app/globals.css` — SHA-256: `fb84b1dc857cb28742f0d39a51dd7ee386104ad1b0668d8d23c3bc252f45b1a6`
+- `booking-frontend/src/app/inquiry-success/inquirySuccess.module.css` — SHA-256: `089e402be6f75a7ce2a0a469b8d0370368b6c5ea854ce489a818b3dbaefa47dc`
+- `booking-frontend/src/app/inquiry-success/page.tsx` — SHA-256: `5a2e7e1e59a6df4e35ab64e8b4e7fa462d8a7de7567012768eb2020a956ed7ac`
+- `booking-frontend/src/app/inquiry-success/page.tsx` — SHA-256: `81cdfa416b086afaab2cd1cedd25e5af4d7fcc982b6e8792a747da51297d2675`
+- `booking-frontend/src/app/inquiry-success/page.tsx` — SHA-256: `ed58cda3b5e21a3424b3bc03d7acd763ac8a6d008bbd2e1703876b7ab61a3afc`
+- `booking-frontend/src/app/not-found.tsx` — SHA-256: `e63990e14990bee335fd91a7dc1f4a2118bc813f19d340021024de156845c181`
+- `booking-frontend/src/app/our-story-preview/StoryPreview.tsx` — SHA-256: `429eef61aac0c93e8e29c20a774b16c1d3699c526c6b6b06d6fa8afa630ae5d4`
+- `booking-frontend/src/app/property-preview/PropertyPreviewClient.tsx` — SHA-256: `95345f42d4f40602df817885e39f05e42b4c1a7a26c829d0f64dd5544f06f6c2`
+- `booking-frontend/src/app/property-preview/propertyPreview.module.css` — SHA-256: `14688713ca41ad6d4d7b4e848be073480fd4215d548e8d6e36faec5700221079`
+- `docs/design-system.md` — SHA-256: `aa5b3f22c396c518d45fdc5797753a9fe153f362a3d397669d26dc494bc5835f`
+
+### Release Attempts
+
+#### RA-20261206-020
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-012`
+- Selected CRL identities: `root/CRL-20261206-012`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `067c270e8cf802388c7d56313b97eb2a075430dd`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
+- Candidate patch SHA-256: `c349707808f4ded5f8fd6c2f9d39a92b5011833a01f3d6eef197b63e88c0d73c`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-009`, `root/CRL-20261206-011@067c270e8cf802388c7d56313b97eb2a075430dd` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-010` branch baseline.
+- Required validation: `PASS`; evidence: typecheck, lint, Homepage 22/22, SEO 4/4, Legal 3/3, Property Detail 24/24, diff check and hard-coded style scans passed; after review fixes, typecheck, Homepage 22/22, SEO 4/4, Legal 3/3 and diff/style scans passed; lint has existing image-element warnings and property-detail tests have existing Node module-type warnings only.
+- Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the fourteen utility-route, shared-shell and design-system files listed above.
+- Generated-file review: `PASS`; evidence: the new inquiry-success CSS module is source; no generated output, image asset, environment file, cache, dependency artifact or package change is included.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
+- Independent review: `GO`; evidence: the superseded `8d675a4b2efcb8b269cd49c20e383b6120f414ef67a39105c9499deb26a0d224` candidate received NO-GO for two P1 findings: undefined shared header offset and local editorial/preview actions; the exact revised-candidate re-review reproduced fingerprint `c349707808f4ded5f8fd6c2f9d39a92b5011833a01f3d6eef197b63e88c0d73c`, confirmed both closed and found no P0/P1/P2, protocol, SEO, scope, secret, generated-file or production-write risk.
+- Action conclusion: `GO`; blockers: none for this exact local public utility route design commit. Production build and screenshots remain required for the complete design pass.
+
+### Risks / Release Notes
+
+- The legacy `HomeClient` and `booking.module.css` remain in source but are not imported by a live route; deleting them would be unrelated cleanup and is intentionally excluded.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Rollback: revert the fourteen source/documentation files listed above; no data rollback is required.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 
 - **Status:** ready

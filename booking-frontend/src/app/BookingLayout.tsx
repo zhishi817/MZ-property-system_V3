@@ -1,25 +1,17 @@
 "use client"
 
 import type { ReactNode } from 'react'
-import styles from './booking.module.css'
+import { DEFAULT_HOMEPAGE_CONTENT } from '../lib/homepage'
 import HomeHeader from './home/HomeHeader'
-import { SiteCopyProvider, useSiteCopy } from './siteContext'
+import SiteFooter from './home/SiteFooter'
+import { SiteCopyProvider } from './siteContext'
 
 function BookingChrome({ children }: { children: ReactNode }) {
-  const { t } = useSiteCopy()
-
   return (
-    <div className={styles.page}>
+    <div>
       <HomeHeader />
-
-      {children}
-
-      <footer className={styles.footer}>
-        <div className={styles.shell}>
-          <div>{t.footerTitle}</div>
-          <div className={styles.footerSubtitle}>{t.footerSubtitle}</div>
-        </div>
-      </footer>
+      <main>{children}</main>
+      <SiteFooter content={DEFAULT_HOMEPAGE_CONTENT} />
     </div>
   )
 }

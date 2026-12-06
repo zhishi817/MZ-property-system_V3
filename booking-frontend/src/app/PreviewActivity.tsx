@@ -93,9 +93,9 @@ export default function PreviewActivity() {
 
   if (!enabled || !warning) return null
   return (
-    <aside role="status" aria-live="polite" style={{ position: 'fixed', zIndex: 2147483000, right: 16, bottom: 16, maxWidth: 340, padding: '12px 14px', background: '#fffdf8', color: '#430611', border: '1px solid #6d071f', boxShadow: '0 12px 32px rgba(67,6,17,.2)', font: '500 14px/1.4 system-ui,sans-serif' }}>
+    <aside role="status" aria-live="polite" style={{ position: 'fixed', zIndex: 2147483000, right: 16, bottom: 16, maxWidth: 340, padding: '12px 14px', background: 'var(--color-card)', color: 'var(--color-ink)', border: '1px solid var(--color-primary)', boxShadow: 'var(--shadow-panel)', font: '500 var(--text-small)/1.4 var(--font-body)' }}>
       Local preview will stop in about 30 seconds due to inactivity.{' '}
-      <button type="button" onClick={() => reportActivity(true)} style={{ border: 0, padding: 0, background: 'transparent', color: '#c92f0a', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>Keep it active</button>
+      <button className="ds-text-link" type="button" onClick={() => reportActivity(true)}>Keep it active</button>
     </aside>
   )
 }

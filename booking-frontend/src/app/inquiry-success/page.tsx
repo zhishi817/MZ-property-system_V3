@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import BookingLayout from '../BookingLayout'
-import styles from '../booking.module.css'
+import styles from './inquirySuccess.module.css'
 import { useSiteCopy } from '../siteContext'
 
 function InquirySuccessContent() {
@@ -16,10 +16,10 @@ function InquirySuccessContent() {
           <h1 className={styles.sectionTitle}>{t.inquirySent}</h1>
           <p className={styles.sectionSubtitle}>{t.inquirySentSubtitle}</p>
           <div className={styles.successActions}>
-            <Link href="/properties" className={`${styles.cta} ${styles.ctaPrimary}`}>
+            <Link href="/properties" className="ds-button ds-button--primary">
               {t.browseMore}
             </Link>
-            <Link href="/" className={`${styles.cta} ${styles.ctaSecondary}`}>
+            <Link href="/" className="ds-button ds-button--secondary">
               {t.backHome}
             </Link>
           </div>

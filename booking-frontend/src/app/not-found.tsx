@@ -9,8 +9,8 @@ export default function NotFound() {
         <h1>That page isn’t here.</h1>
         <p className={style.lead}>The link may be out of date, or the property may no longer be published.</p>
         <div className={style.notFoundActions}>
-          <a className={style.primaryLink} href="/properties">Browse properties</a>
-          <a className={style.secondaryLink} href="/contact">Contact us</a>
+          <a className="ds-button ds-button--primary" href="/properties">Browse properties</a>
+          <a className="ds-button ds-button--secondary" href="/contact">Contact us</a>
         </div>
       </section>
     </EditorialShell>

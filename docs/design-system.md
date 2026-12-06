@@ -48,6 +48,7 @@ Do not add orange-red, green-tinted section backgrounds, decorative blues, or an
 - Container: `--container-max` (1296px) with `--page-gutter` (72px desktop, 22px mobile).
 - Standard card grid gap: `--card-gap` (32px desktop, 22px mobile).
 - Primary and secondary action height: `--control-height` (52px).
+- Fixed site-header offset: `--headerH` (80px desktop, 72px compact, 68px mobile); use it when content begins below `HomeHeader`.
 - Action horizontal padding: `--control-padding-x` (30px).
 - Card and control radius: 2px (`--radius-card`, `--radius-control`).
 - Large round radii are reserved for true circular icon controls and selectable chips (`--radius-round`).
