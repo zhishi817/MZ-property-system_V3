@@ -43071,15 +43071,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06 14:02:09 AEDT`
 - Candidate patch SHA-256: `f20b9edc072e31772fe4e3137466b5c8b53611a85470b1441532551a295468ab`
-- Commit SHA: not committed
+- Commit SHA: `2e0211cffbff7ebef6d0c3b1e388412bca2ea270`
 - Dependencies: none
 - Required validation: `PASS`; evidence: homepage 19/19, property detail 19/19, booking frontend typecheck and diff check passed after resolving review findings; property listing 10/10 remains unchanged from RA-20261206-001.
 - Shared-hunk review: `PASS`; evidence: clean task worktree at start and only item 1 paths are in the candidate.
 - Generated-file review: `PASS`; evidence: no generated files, environment files, caches or dependency files are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical on this named branch and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: independent reviewer matched the candidate fingerprint, reran all three contract suites and typecheck, confirmed the earlier P1/P2 findings resolved, and found no P0/P1/P2 issues.
-- Action conclusion: `GO`; blockers: none for this exact local commit only.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The local content commit completed; it is not pushed, in a PR, merged or deployed.
 
 ### Risks / Release Notes
 
