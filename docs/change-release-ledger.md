@@ -37873,12 +37873,12 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-design-a-dec06`
 - Base: `067c270e8cf802388c7d56313b97eb2a075430dd`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `c349707808f4ded5f8fd6c2f9d39a92b5011833a01f3d6eef197b63e88c0d73c`
-- Commit SHA: not committed
+- Commit SHA: `ec6a4ad10eb961d577574a7752312906fe7c71e0`; local commit `design-a(5): finish public utility routes`.
 - Dependencies: `root/CRL-20261206-009`, `root/CRL-20261206-011@067c270e8cf802388c7d56313b97eb2a075430dd` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-010` branch baseline.
 - Required validation: `PASS`; evidence: typecheck, lint, Homepage 22/22, SEO 4/4, Legal 3/3, Property Detail 24/24, diff check and hard-coded style scans passed; after review fixes, typecheck, Homepage 22/22, SEO 4/4, Legal 3/3 and diff/style scans passed; lint has existing image-element warnings and property-detail tests have existing Node module-type warnings only.
 - Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the fourteen utility-route, shared-shell and design-system files listed above.
 - Generated-file review: `PASS`; evidence: the new inquiry-success CSS module is source; no generated output, image asset, environment file, cache, dependency artifact or package change is included.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
 - Independent review: `GO`; evidence: the superseded `8d675a4b2efcb8b269cd49c20e383b6120f414ef67a39105c9499deb26a0d224` candidate received NO-GO for two P1 findings: undefined shared header offset and local editorial/preview actions; the exact revised-candidate re-review reproduced fingerprint `c349707808f4ded5f8fd6c2f9d39a92b5011833a01f3d6eef197b63e88c0d73c`, confirmed both closed and found no P0/P1/P2, protocol, SEO, scope, secret, generated-file or production-write risk.
 - Action conclusion: `GO`; blockers: none for this exact local public utility route design commit. Production build and screenshots remain required for the complete design pass.
