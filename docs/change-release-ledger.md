@@ -44502,3 +44502,23 @@ Shared cross-thread record of repository changes and selectable release units. D
 - User authorization: `selected-for-commit`; evidence: user requested submission of Root #482 test-only correction.
 - Independent review: `GO`; evidence: read-only reviewer reproduced 3/3 scoped hunks, exact fingerprint and both intended footer and policy assertions; test-only, no runtime or data changes.
 - Action conclusion: `GO`; blockers: none for exact local commit. No deployment.
+
+#### RA-20261206-025
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-001, CRL-20261206-002, CRL-20261206-003, CRL-20261206-004, CRL-20261206-005, CRL-20261206-006, CRL-20261206-007, CRL-20261206-008, CRL-20261204-001, CRL-20261205-001, CRL-20261205-002, CRL-20261206-009, CRL-20261206-010, CRL-20261206-011
+- Selected CRL identities: root/CRL-20261206-001, root/CRL-20261206-002, root/CRL-20261206-003, root/CRL-20261206-004, root/CRL-20261206-005, root/CRL-20261206-006, root/CRL-20261206-007, root/CRL-20261206-008, root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002, root/CRL-20261206-009, root/CRL-20261206-010, root/CRL-20261206-011
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06T10:12:00Z` (UTC hour/minute of preflight).
+- Candidate patch SHA-256: `d77213f6006fb1210ea1d0157bd5ae606f439b59b3d0fc825032deae42510630`
+- Commit SHA: `aade8473b308e5ef09fd0e49b8564238f4b4a415`
+- Dependencies: none
+- Required validation: `PASS`; evidence: previous Root exact range review plus full Website CI local pass and legal, SEO, owner suites for the test-only correction. Hosted check has not rerun.
+- Shared-hunk review: `PASS`; evidence: prior exact layers unchanged and final test-only addition independently reviewed.
+- Generated-file review: `PASS`; evidence: no runtime/generated files or credentials added by the new test.
+- Hunk layers: [{"end":"44ac3d899887dc7e9212be4c58a0035326abe117","crls":["root/CRL-20261206-001"],"patch_sha256":"f20b9edc072e31772fe4e3137466b5c8b53611a85470b1441532551a295468ab"},{"end":"cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3","crls":["root/CRL-20261206-002"],"patch_sha256":"d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8"},{"end":"2abd914494507a75beff9d405abf08a4bf0edb17","crls":["root/CRL-20261206-003"],"patch_sha256":"96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9"},{"end":"01571213ff3c3c0b1a5afeb5c1c8329d74d991c1","crls":["root/CRL-20261206-004"],"patch_sha256":"0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa"},{"end":"18cfb035c773c1a5ee3be7f82d8b41d221dc041c","crls":["root/CRL-20261206-005"],"patch_sha256":"38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25"},{"end":"1f725ce67b7d54aafeaddca0c503193d5790c146","crls":["root/CRL-20261206-006"],"patch_sha256":"a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c"},{"end":"dbc8e061a8b3b9ecbf95465c92338a3366adca0c","crls":["root/CRL-20261206-007"],"patch_sha256":"a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca"},{"end":"fe56bd5b6117fd37869411d1ac26e57d1ed011ea","crls":["root/CRL-20261206-008"],"patch_sha256":"b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7"},{"end":"dd74abb47e2a0c0ea73133cb3dc624a46d693867","crls":["root/CRL-20261204-001","root/CRL-20261205-001","root/CRL-20261205-002"],"patch_sha256":"4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2"},{"end":"edfcacb155384eea92a550693f658c0366d3d375","crls":["root/CRL-20261206-009","root/CRL-20261206-010"],"patch_sha256":"6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5"},{"end":"aade8473b308e5ef09fd0e49b8564238f4b4a415","crls":["root/CRL-20261206-011"],"patch_sha256":"13f7cc20a2c6f810f33bacb88c7d997c8e40ae87da6ad11527b42adb04ba4bd6"}]
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; evidence: user selected Root #482 test correction for commit; approval of exact new SHA before push is pending.
+- Independent review: `GO`; evidence: read-only reviewer reproduced scoped 3/3 hunk gate and patch fingerprint; previous batch portions unchanged.
+- Action conclusion: `GO`; blockers: none for reviewed local committed content; no push or deployment.
