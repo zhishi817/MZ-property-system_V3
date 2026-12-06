@@ -37359,6 +37359,164 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no credentials, tokens, bank details, `.env` content, raw storage keys or customer exports were added. The test record uses existing synthetic `cleaner-1` data and authenticated proof media already present in Preview.
 - Rollback: revert the three settlement frontend file changes and remove this task's appended settlement-modal section from `design-qa.md`; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-005 — Stable property presentation and publication guidance
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 16:16 AEDT
+- **Request:** Replace listing-count claims that can contradict the public catalogue, hide unverified rating/review totals, prefer guest-facing property titles over unit codes, and document representative published inventory plus the established CMS publication path.
+- **Outcome:** The homepage uses stable factual management wording without rating/review counters; guest surfaces remove recognised apartment/free-parking unit numbers from displayed titles without changing stored data; and the requested publication guide distinguishes confirmed public inventory from synthetic fixtures.
+
+### Implementation
+
+- Previous behavior: the homepage displayed a dynamic or fallback count of 121 alongside unverified review/rating totals, while public property titles could expose `#number` unit identifiers; there was no item-specific guide to confirmed inventory and CMS publication.
+- New behavior: homepage records show years in business and “120+ homes managed across Melbourne”; display-only title normalisation removes unit numbers only after recognised apartment/free-parking title cues; a dated guide records the three confirmed Docklands listings and the existing readiness-checked publish action.
+- Key decisions: reuse the existing public `hero_title` field and normalise only at guest display boundaries; preserve unrelated hash-number marketing copy and slash-form addresses; preserve CMS/database values; do not infer real listings from fallback or QA fixture files; do not add a second title field or database change.
+
+### Files / Areas
+
+- `booking-frontend/src/lib/publicPropertyPresentation.ts` — add the shared conservative guest-title normaliser.
+- `booking-frontend/src/lib/homepage.ts` — apply title normalisation to homepage cards and remove the unused stats contract.
+- `booking-frontend/src/lib/serverApi.ts` — remove the now-unused guest-site aggregate stats loader.
+- `booking-frontend/src/app/page.tsx` — stop requesting unsupported aggregate stats.
+- `booking-frontend/src/app/home/HomePage.tsx` — use stable managed-home wording and remove unverified rating/review counters.
+- `booking-frontend/src/app/home/home.module.css` — let the two factual record cards fill the available desktop grid.
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — normalise displayed listing-card titles.
+- `booking-frontend/src/app/properties/[id]/page.tsx` — use the public title for metadata and structured data.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — use the public title in headings, images, sharing and dialogs.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — cover stable record wording and display-only unit-number removal.
+- `booking-frontend/tests/property-listing.test.mjs` — cover conservative title normalisation.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — align future browser assertions with two factual counters and the removed chat entry point; not executed in this task.
+- `docs/mz-site-polish-dec06/suggested-listings.md` — record confirmed public inventory, synthetic-fixture exclusions and the CMS publication workflow.
+- `docs/change-release-ledger.md` — record this item 5 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: removes one unused aggregate GET from homepage rendering; the inventory note is based on the owner-authorised read-only public properties endpoint snapshot from 6 December 2026.
+- Database / migration: none; no database command was run and no CMS/database value is changed.
+- Config / environment: removes the unused homepage managed-count environment switch from runtime code; no environment value was read or printed.
+- Dependencies: `root/CRL-20261206-004@15f7533e1dc71b9640f8d770ba89c9deb74abeea`; committed-state receipt `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`.
+- Related units: `root/CRL-20261206-004`.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings.
+- `npm run test:homepage --prefix booking-frontend` — passed: 20/20 tests.
+- `npm run test:properties --prefix booking-frontend` — passed: 11/11 tests; existing Node module-type warning only.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 22/22 tests; existing Node module-type warnings only.
+- `git diff --check` — passed.
+- Browser QA — not run because the scripts require a running server and may use live-form flows; source assertions were updated only.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/src/lib/publicPropertyPresentation.ts` and `docs/mz-site-polish-dec06/suggested-listings.md` are intentional new files.
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `37423e455a375faff342a11b9b32b9d8a9306859289abbc9da3ad0faf638804b`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `386bb57284263c8804ba5f21eceac44e563f4320472737d772237a5ce6368a11`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `8bec475f5d96c95bdc87cb6fb05298743844331e4bbfc6dd3f12a85d1b7f3f24`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `a3c5cd15ef93651e1fd975072507183665a12ceba3fa44564e84893b39fbbe0c`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `c3d4c2b5b3c6d243508042bd5658b05ce8958beef34988c13ce96fada580614e`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `f1a6ccfa7e60051c2ee26b551a6ab5081dc8cfa907a6d109cc548ae98b0d7f8d`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `6c690de8f5800d838c55e265ad09f222be4f581a17748e63b0795c374d71f615`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `5225e328f31934e104119aa17649fdcbb08f63c7f4102be3e824fb1f2c29913e`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `ae41186c714f01920262d8d47db10066498b2affc105c6b4a6264cf36a4d60ec`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `c1b6ec52508dffebbdaae0a7c30f5c0d25d86d925383ad24b8488dc3b5cff8d5`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `ccc87aab2109cb8931b62701619663160bc94740b660f6c4f5bef28a6ef59c21`
+- `booking-frontend/src/app/page.tsx` — SHA-256: `d428f8b6d2306f9a8ef341476a467b640baa2e3666204d9f6146a570ef7d311c`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `a57fb2769a2230d27337a32d8e296ddf1d45e782891ffba5adff78d62a0db89c`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `d6493456ea1a7990e2e0f8d3c3ec755a3fedaaca6fa74729f4b5e511e866e292`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `1272919f754aba4cb5d9675111f327fbac574a1974895236c1e96669888eadfd`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `2e30355e190ebf9477359b711336f1f8527fe5e32e42af84e93e286943e822bd`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6aea46a537a3de97604b1cbb798aa75e175a46f930d9906a45a089ae57a19dd3`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6f52b221a18ac527912e573fdc41057749efc1d782e90e5016c80189a488791b`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `980cef7fb588f1ccff5ede5a320b8fbfe115917dab1e2133fc6c9678ce78a67f`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `b7f9893c3acc8508d7451dcea9c52c5edc55a0036695267a6d5512fc6ee69848`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `c8d3813bdd7b77f3f1c43323577dbbe084b16d0cfb62c1265d685505e9c585b2`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `13807433c036582f2ca59224840731b710d08711220af1a11e0c2fe1abef21f8`
+- `booking-frontend/src/app/properties/[id]/page.tsx` — SHA-256: `a761b3d995a8238e7bc14f989fcf7a18f2eba2f0eac0270ea3383c3b3c61d187`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `3056e5bcce6b518e3c04ad4d46701fae730b19e0b834a71457f4a25a931e6d0b`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `6e4a2dd3fa2380323831c268c637cc4826d74e15182a78b60cd93c274e17afc0`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `955f2ba6aa8c832ad5757e8f90fb7b5c908e11c1099da4a674da3c725d14fb8c`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `aff48597e405773d4d77c134c64de8a168b5388ba0bb15a37ed01f47902766ee`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `bd8d2fecb3b2bf9b3252bf70fe010e58288cedc204826f3c97fbea395c497339`
+- `booking-frontend/src/lib/publicPropertyPresentation.ts` — SHA-256: `09a9a485eb0ec4bffbff5aa86c1a3676df3d24bd472f3b4840047cefee1b316b`
+- `booking-frontend/src/lib/serverApi.ts` — SHA-256: `3fc0e09f72b84be9bc77eef8de8b364c9f6da4b9b9e504dce05e6b3d6e2ba1f4`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `78bcd3995998cfd937b5f1972113592594e6affe791258389fb8a3246c65bd74`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `98f9a7e66cefd0e030f2805479f75b22a04ac876b35c6c7b47aa9eeb5b0d72e4`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `71d455341391ac835bd93d74018386fafc54944136773648467008c8b891f4eb`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `72bae9d23e4edabe3b94f2936bd0d6dc119e7dbf2169ec3c8981532ee3802ab2`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `97c58a68ca709909667503f068b785a4da836ee1b2783e2927972ae61a4c15d3`
+- `booking-frontend/tests/property-listing.test.mjs` — SHA-256: `a2051bd88a418576f6f619e0bf7836b796a5d6f490651a4a9875fed95e70caf2`
+- `booking-frontend/tests/property-listing.test.mjs` — SHA-256: `f4a3ea1c47b93871449530626f235f70bd8e75a82db128d4be8b3e7ad09f47d3`
+- `docs/mz-site-polish-dec06/suggested-listings.md` — SHA-256: `05562f45cda1cbbc58692f889b801b5da6a22583c1ac252a4700ff6b7ee9e492`
+
+### Release Attempts
+
+#### RA-20261206-009
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-005`
+- Selected CRL identities: `root/CRL-20261206-005`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `4a6c3852edaf24dde90b07c8cb74efba88f616f398e67f3359232b8290f1b4aa`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-004@15f7533e1dc71b9640f8d770ba89c9deb74abeea`; committed-state receipt `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`.
+- Required validation: `PASS`; evidence: homepage 20/20, properties 11/11, property detail 22/22, booking frontend typecheck, lint and diff check passed.
+- Shared-hunk review: `PASS`; evidence: only item 5 paths are modified after the item 4 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `NO-GO`; evidence: the independent reviewer reproduced candidate fingerprint `4a6c3852edaf24dde90b07c8cb74efba88f616f398e67f3359232b8290f1b4aa`, confirmed 38/38 hunks and focused regressions, then found a P1 over-broad hash-number removal rule.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; RA-20261206-010 narrows title normalisation and adds preservation tests.
+
+#### RA-20261206-010
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-005`
+- Selected CRL identities: `root/CRL-20261206-005`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `dab3108b0747276cf2892d13213cfdc864c68b342c927f75eb8685a07119c664`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-004@15f7533e1dc71b9640f8d770ba89c9deb74abeea`; committed-state receipt `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`.
+- Required validation: `PASS`; evidence: homepage 20/20, properties 11/11 including preservation cases, property detail 22/22, booking frontend typecheck, lint and diff check passed after the review fix.
+- Shared-hunk review: `PASS`; evidence: only item 5 paths are modified after the item 4 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `NO-GO`; evidence: the independent reviewer reproduced candidate fingerprint `dab3108b0747276cf2892d13213cfdc864c68b342c927f75eb8685a07119c664`, confirmed the exact scope and found a P1 typo that matched `Apt` but not `Apartment`.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; RA-20261206-011 uses an explicit `Apt|Apartment` alternation and adds the missing positive test.
+
+#### RA-20261206-011
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-005`
+- Selected CRL identities: `root/CRL-20261206-005`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-004@15f7533e1dc71b9640f8d770ba89c9deb74abeea`; committed-state receipt `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`.
+- Required validation: `PASS`; evidence: booking frontend typecheck, homepage 20/20, properties 11/11 including positive Apartment removal plus preservation cases, and diff check passed; unchanged lint/property-detail results remain passed from the immediately preceding candidate.
+- Shared-hunk review: `PASS`; evidence: only item 5 paths are modified after the item 4 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25`, confirmed the 38/38 gate, reran homepage 20/20 and properties 11/11, verified all removal/preservation cases, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit. Push, PR, merge and deployment remain unauthorised.
+
+### Risks / Release Notes
+
+- Title normalisation removes unit-style numbers only after recognised apartment/free-parking cues; CMS editors should still provide distinct natural marketing titles because similarly named units may otherwise look identical.
+- The inventory guide is a dated public-endpoint snapshot and can become stale when CMS publication changes.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-002 — Canonical public contact details and guest-copy typo fixes
 
 - **Status:** ready

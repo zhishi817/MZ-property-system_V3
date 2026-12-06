@@ -17,6 +17,7 @@ import { SITE_CONTACT } from '../../../lib/siteConfig'
 import HomeHeader from '../../home/HomeHeader'
 import { SITE_NAV_ITEMS } from '../../home/siteNavigation'
 import { publicPropertyFaq } from '../../../lib/publicPropertyFaq'
+import { publicPropertyTitle } from '../../../lib/publicPropertyPresentation'
 import PropertyPhotoGallery from './PropertyPhotoGallery'
 import styles from './propertyDetail.module.css'
 
@@ -498,6 +499,7 @@ export default function PropertyDetailClient({
   const scrollPositionRef = useRef(0)
 
   const property = initialProperty
+  const displayTitle = publicPropertyTitle(property?.hero_title) || 'Melbourne stay'
   const gallery = useMemo(() => {
     const source = Array.isArray(property?.gallery_urls) ? property.gallery_urls : []
     const hero = property?.hero_image_url ? [property.hero_image_url] : []
@@ -691,7 +693,7 @@ export default function PropertyDetailClient({
     else if (event.key === 'ArrowLeft') { event.preventDefault(); moveGallery(-1) }
   }
   async function shareProperty() {
-    const data = { title: property?.hero_title || 'MZ Property', url: window.location.href }
+    const data = { title: displayTitle, url: window.location.href }
     try {
       if (navigator.share) await navigator.share(data)
       else if (navigator.clipboard) { await navigator.clipboard.writeText(data.url); setShareMessage('Link copied') }
@@ -709,12 +711,12 @@ export default function PropertyDetailClient({
       <main id="property-content">
         <div className={styles.titleShell}>
           {previewMode ? <span className={styles.backLink}><span aria-hidden="true">←</span> Admin draft preview</span> : <Link className={styles.backLink} href={listingBackHref}><span aria-hidden="true">←</span> All Properties</Link>}
-          <div className={styles.titleRow}><div><h1>{property.hero_title}</h1><p>{property.public_region_label || 'Melbourne'}</p></div>{previewMode ? <div className={styles.previewBadge}>Unpublished · admin only</div> : <div className={styles.titleActions}><button type="button" data-local-save aria-pressed={saved} onClick={() => setSaved((value) => !value)}><Icon name="heart" />{saved ? 'Saved locally' : 'Save'}</button><button type="button" onClick={shareProperty}><Icon name="share" />Share</button></div>}</div>
+          <div className={styles.titleRow}><div><h1>{displayTitle}</h1><p>{property.public_region_label || 'Melbourne'}</p></div>{previewMode ? <div className={styles.previewBadge}>Unpublished · admin only</div> : <div className={styles.titleActions}><button type="button" data-local-save aria-pressed={saved} onClick={() => setSaved((value) => !value)}><Icon name="heart" />{saved ? 'Saved locally' : 'Save'}</button><button type="button" onClick={shareProperty}><Icon name="share" />Share</button></div>}</div>
           <div className={styles.liveMessage} aria-live="polite">{shareMessage}</div>
         </div>
 
         <section className={styles.gallerySection} aria-label="Property photos">
-          {gallery.length ? <><div ref={galleryScrollerRef} className={styles.galleryScroller} tabIndex={0} onKeyDown={handleGalleryKey} onScroll={(event) => { const width = event.currentTarget.clientWidth; if (width) setActiveGallery(Math.round(event.currentTarget.scrollLeft / width)) }}>{gallery.map((url, index) => <figure className={styles.mobileGallerySlide} key={`${url}-${index}`}><img src={url} alt={`${property.hero_title}, photo ${index + 1}`} /></figure>)}</div><div className={`${styles.desktopGallery} ${gallery.length < 2 ? styles.singlePhoto : ''}`}><button type="button" className={styles.galleryMain} onClick={(event) => openDialog('photos', event.currentTarget)} aria-label="View all property photos"><img src={gallery[0]} alt={`${property.hero_title}, main view`} /></button>{gallery.length > 1 ? <div className={styles.gallerySide}>{gallery.slice(1, 3).map((url, index) => <button type="button" key={`${url}-side`} onClick={(event) => openDialog('photos', event.currentTarget)}><img src={url} alt={`${property.hero_title}, view ${index + 2}`} /></button>)}</div> : null}</div><div className={styles.galleryCaption}><span>{gallery.length} {gallery.length === 1 ? 'photo' : 'photos'}</span><button type="button" onClick={(event) => openDialog('photos', event.currentTarget)}>{activeGallery + 1} / {gallery.length} <span aria-hidden="true">·</span> View photos <Icon name="arrow" /></button></div></> : <div className={styles.photoEmpty}>Property photography has not been configured.</div>}
+          {gallery.length ? <><div ref={galleryScrollerRef} className={styles.galleryScroller} tabIndex={0} onKeyDown={handleGalleryKey} onScroll={(event) => { const width = event.currentTarget.clientWidth; if (width) setActiveGallery(Math.round(event.currentTarget.scrollLeft / width)) }}>{gallery.map((url, index) => <figure className={styles.mobileGallerySlide} key={`${url}-${index}`}><img src={url} alt={`${displayTitle}, photo ${index + 1}`} /></figure>)}</div><div className={`${styles.desktopGallery} ${gallery.length < 2 ? styles.singlePhoto : ''}`}><button type="button" className={styles.galleryMain} onClick={(event) => openDialog('photos', event.currentTarget)} aria-label="View all property photos"><img src={gallery[0]} alt={`${displayTitle}, main view`} /></button>{gallery.length > 1 ? <div className={styles.gallerySide}>{gallery.slice(1, 3).map((url, index) => <button type="button" key={`${url}-side`} onClick={(event) => openDialog('photos', event.currentTarget)}><img src={url} alt={`${displayTitle}, view ${index + 2}`} /></button>)}</div> : null}</div><div className={styles.galleryCaption}><span>{gallery.length} {gallery.length === 1 ? 'photo' : 'photos'}</span><button type="button" onClick={(event) => openDialog('photos', event.currentTarget)}>{activeGallery + 1} / {gallery.length} <span aria-hidden="true">·</span> View photos <Icon name="arrow" /></button></div></> : <div className={styles.photoEmpty}>Property photography has not been configured.</div>}
         </section>
 
         <nav className={styles.sectionNav} aria-label="Property sections"><a href="#overview">Overview</a><a href="#amenities">Amenities</a><a href="#location">Location</a><a href="#before-arrival">Before you arrive</a></nav>
@@ -811,7 +813,7 @@ export default function PropertyDetailClient({
           <p className={styles.eyebrow}>Plan your stay</p>
           <h2 id="property-dialog-title">{enquirySent ? 'Enquiry received' : 'Send an enquiry'}</h2>
           <div className={styles.enquirySummary}>
-            <strong>{property.hero_title}</strong>
+            <strong>{displayTitle}</strong>
             <span>{formatDateDisplay(form.checkin)} to {formatDateDisplay(form.checkout)} · {form.guests} {form.guests === '1' ? 'guest' : 'guests'}</span>
           </div>
           {enquirySent ? <div className={styles.enquiryForm} role="status" data-enquiry-receipt tabIndex={-1}>
@@ -832,7 +834,7 @@ export default function PropertyDetailClient({
             </div>
           </form>}
         </> : null}
-        {dialog === 'photos' ? <><p className={styles.eyebrow}>Property gallery</p><h2 id="property-dialog-title">{property.hero_title}</h2><PropertyPhotoGallery photos={photoTour} title={property.hero_title} /></> : null}
+        {dialog === 'photos' ? <><p className={styles.eyebrow}>Property gallery</p><h2 id="property-dialog-title">{displayTitle}</h2><PropertyPhotoGallery photos={photoTour} title={displayTitle} /></> : null}
         {dialog === 'rules' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">House rules</h2><p className={styles.dialogIntro}>{houseRules.length ? 'Review the house rules supplied for this property before your stay.' : 'No property-specific house rules are shown here. Please ask the property team if you need guidance before arrival.'}</p><div className={styles.readingBody}>{houseRules.length ? houseRules.map((rule, index) => <section key={rule}><span>{String(index + 1).padStart(2, '0')}</span><div><h3>Property guidance</h3><p>{rule}</p></div></section>) : <section><span>—</span><div><h3>Need guidance?</h3><p>Please contact the property team if you need guidance before your stay.</p></div></section>}</div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
         {dialog === 'cancellation' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">Cancellation policy</h2><p className={styles.dialogIntro}>{cancellationPolicy ? 'Review the cancellation terms supplied for this property.' : 'Review the standard cancellation and refund policy before requesting a stay.'}</p><div className={styles.readingBody}><section><span>—</span><div><h3>{cancellationPolicy ? 'Cancellation terms' : 'Accommodation terms'}</h3><p>{cancellationPolicy || 'Our accommodation terms explain the standard cancellation and refund policy.'}</p><a href="/terms#cancellation">Read the full cancellation policy</a></div></section></div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
       </div></div> : null}

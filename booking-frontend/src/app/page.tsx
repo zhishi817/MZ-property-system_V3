@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 import HomePage from './home/HomePage'
-import { homepageManagedCountSourceEnabled, homepageSearchFromQuery, mzYearsInBusiness, sanitizeHomepageBusinessStats } from '../lib/homepage'
+import { homepageSearchFromQuery, mzYearsInBusiness } from '../lib/homepage'
 import { loadHomepageContent, loadHomepagePropertyFeed } from '../lib/homepageServer'
-import { loadGuestSiteStats } from '../lib/serverApi'
 import { serializeJsonLd, SITE_CONTACT, SITE_URL } from '../lib/siteConfig'
 
 export const metadata: Metadata = {
@@ -27,14 +26,12 @@ const organizationJsonLd = {
 }
 
 export default async function Page({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
-  const useManagedCountSource = homepageManagedCountSourceEnabled()
-  const [initialContent, initialFeed, rawStats] = await Promise.all([
+  const [initialContent, initialFeed] = await Promise.all([
     loadHomepageContent(),
     loadHomepagePropertyFeed(),
-    useManagedCountSource ? loadGuestSiteStats().catch(() => null) : Promise.resolve(null),
   ])
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }} />
-    <HomePage initialContent={initialContent} initialFeed={initialFeed} initialSearch={homepageSearchFromQuery(searchParams)} initialYearsInBusiness={mzYearsInBusiness()} initialBusinessStats={sanitizeHomepageBusinessStats(rawStats)} />
+    <HomePage initialContent={initialContent} initialFeed={initialFeed} initialSearch={homepageSearchFromQuery(searchParams)} initialYearsInBusiness={mzYearsInBusiness()} />
   </>
 }

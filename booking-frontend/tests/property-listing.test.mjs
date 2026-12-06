@@ -9,6 +9,7 @@ import {
   propertyMatchesListingFilters,
   sanitizeGuestSiteProperties,
 } from '../src/lib/propertyListing.ts'
+import { publicPropertyTitle } from '../src/lib/publicPropertyPresentation.ts'
 
 function property(overrides = {}) {
   return {
@@ -45,6 +46,14 @@ test('public listing sanitizer excludes unpublished and archived rows and drops 
   assert.equal('address' in result[0], false)
   assert.equal('notes' in result[0], false)
   assert.equal('location_note' in result[0], false)
+})
+
+test('public listing titles remove bare internal unit numbers for display only', () => {
+  assert.equal(publicPropertyTitle('Waterfront 1BR Docklands Apt #6 Free Parking'), 'Waterfront 1BR Docklands Apt Free Parking')
+  assert.equal(publicPropertyTitle('Waterfront Apartment #6'), 'Waterfront Apartment')
+  assert.equal(publicPropertyTitle('Waterfront 1BR Docklands Apt with FreeParking#2'), 'Waterfront 1BR Docklands Apt with Free Parking')
+  assert.equal(publicPropertyTitle("Melbourne's #1 family stay"), "Melbourne's #1 family stay")
+  assert.equal(publicPropertyTitle('Apartment #12/34 Collins Street'), 'Apartment #12/34 Collins Street')
 })
 
 test('default listing filters retain every published property', () => {

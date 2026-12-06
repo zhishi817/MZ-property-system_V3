@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT, type HomepageBusinessStats, type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
+import { type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
 import { resolveAssetUrl } from '../../lib/api'
 import AvailabilitySearch from './AvailabilitySearch'
 import ContactForm from './ContactForm'
@@ -11,7 +11,7 @@ import SiteFooter from './SiteFooter'
 import TestimonialCarousel from './TestimonialCarousel'
 import s from './home.module.css'
 
-export default function HomePage({ initialContent, initialFeed, initialSearch, initialYearsInBusiness, initialBusinessStats }: { initialContent: HomepageContentFeed; initialFeed: HomepagePropertyFeed; initialSearch: HomepageSearchInput; initialYearsInBusiness: number; initialBusinessStats: HomepageBusinessStats }) {
+export default function HomePage({ initialContent, initialFeed, initialSearch, initialYearsInBusiness }: { initialContent: HomepageContentFeed; initialFeed: HomepagePropertyFeed; initialSearch: HomepageSearchInput; initialYearsInBusiness: number }) {
   const pageRef = useRef<HTMLDivElement | null>(null)
   const [activeHeroImage, setActiveHeroImage] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
@@ -20,20 +20,14 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
   const heroTitleParts = content.heroTitle.includes(',')
     ? [`${content.heroTitle.split(',')[0].trim()},`, content.heroTitle.split(',').slice(1).join(',').trim()]
     : [content.heroTitle]
-  const propertiesManagedToDate = initialBusinessStats.propertiesManagedToDate ?? HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT
   const records = [
     { value: initialYearsInBusiness, suffix: '', fallback: '', grouped: false, lines: ['Years in', 'Business'] },
-    { value: propertiesManagedToDate, suffix: '', fallback: '', grouped: false, lines: ['Properties managed', 'to date'] },
-    { value: 15800, suffix: '+', fallback: '', grouped: true, lines: ['Reviews on', 'Airbnb'] },
-    { value: 4.8, suffix: '/5', fallback: '', grouped: false, lines: ['Platform', 'Rating'] },
+    { value: 120, suffix: '+', fallback: '', grouped: false, lines: ['Homes managed', 'across Melbourne'] },
   ]
-  const statsCheckedAt = initialBusinessStats.asOf
-    ? new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(initialBusinessStats.asOf))
-    : ''
   const qualities = [
     ['icon-home.svg', 'Expert Property Management', `With ${initialYearsInBusiness} years of experience, we handle listings, maintenance and guest communication for owners.`],
     ['icon-sparkles.svg', 'Premium Cleaning Standards', 'Our cleaning team works to maintain welcoming spaces while preserving each property’s condition.'],
-    ['icon-users.svg', 'Exceptional Guest Satisfaction', 'The business reports more than 15,800 guest reviews across managed stays.'],
+    ['icon-users.svg', 'Guest-focused stays', 'We prepare welcoming homes and provide clear, local support throughout each stay.'],
     ['icon-support.svg', 'Dedicated Support Team', 'Our support team assists owners and guests throughout the property-management and stay journey.'],
   ] as const
 

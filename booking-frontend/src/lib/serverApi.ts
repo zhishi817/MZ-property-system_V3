@@ -43,10 +43,6 @@ export function loadGuestSiteProperties(locale = 'en', featuredOnly = false, opt
   )
 }
 
-export function loadGuestSiteStats() {
-  return serverRequest<unknown>('/public/guest-site/stats', { revalidate: 300 })
-}
-
 export async function loadGuestSiteProperty(propertyId: string, locale = 'en') {
   const params = new URLSearchParams()
   params.set('locale', locale)

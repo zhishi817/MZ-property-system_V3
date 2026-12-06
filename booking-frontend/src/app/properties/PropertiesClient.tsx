@@ -21,6 +21,7 @@ import {
   type PropertyTypeFilter,
 } from '../../lib/propertyListing'
 import type { GuestSiteProperty } from '../../lib/guestSite'
+import { publicPropertyTitle } from '../../lib/publicPropertyPresentation'
 import HomeHeader from '../home/HomeHeader'
 import SiteFooter from '../home/SiteFooter'
 import EnglishSelect, { type EnglishSelectOption } from '../home/EnglishSelect'
@@ -207,7 +208,7 @@ function ListingFilterControls({
 }
 
 function PropertyCard({ property, filters }: { property: GuestSiteProperty; filters: PropertyListingFilters }) {
-  const title = publicText(property.hero_title, 'Published Melbourne stay')
+  const title = publicText(publicPropertyTitle(property.hero_title), 'Published Melbourne stay')
   const region = publicText(property.public_region_label, 'Melbourne')
   const capacity = Math.max(0, Number(property.public_capacity_override ?? property.capacity) || 0)
   const type = publicTypeLabel(property)

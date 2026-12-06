@@ -18,8 +18,13 @@ function loadTypeScriptModule(relativePath, replacements = {}) {
 }
 
 const siteConfig = loadTypeScriptModule('src/lib/siteConfig.ts')
-const homepage = loadTypeScriptModule('src/lib/homepage.ts', { './siteConfig': siteConfig })
+const propertyPresentation = loadTypeScriptModule('src/lib/publicPropertyPresentation.ts')
+const homepage = loadTypeScriptModule('src/lib/homepage.ts', {
+  './siteConfig': siteConfig,
+  './publicPropertyPresentation': propertyPresentation,
+})
 const carousel = loadTypeScriptModule('src/lib/carouselMath.ts')
+const homePageClient = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomePage.tsx'), 'utf8')
 const homepageServer = loadTypeScriptModule('src/lib/homepageServer.ts', {
   './homepage': homepage,
   './serverApi': {
@@ -172,22 +177,19 @@ test('years in business changes only at the Melbourne October anniversary month'
   assert.equal(homepage.mzYearsInBusiness(new Date('2027-09-30T14:30:00.000Z')), 9)
 })
 
-test('homepage business stats accept only a bounded aggregate and keep the approved fallback explicit', () => {
-  assert.equal(homepage.HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT, 121)
-  assert.equal(homepage.HOMEPAGE_MANAGED_COUNT_SOURCE_ENV, 'HOMEPAGE_MANAGED_COUNT_SOURCE')
-  assert.equal(homepage.homepageManagedCountSourceEnabled(undefined), false)
-  assert.equal(homepage.homepageManagedCountSourceEnabled('development'), false)
-  assert.equal(homepage.homepageManagedCountSourceEnabled('guest-site'), true)
-  assert.deepEqual(homepage.sanitizeHomepageBusinessStats({
-    properties_managed_to_date: 121,
-    as_of: '2026-10-01T00:00:00.000Z',
-    internal_rows: [{ address: 'must not be used' }],
-  }), {
-    propertiesManagedToDate: 121,
-    asOf: '2026-10-01T00:00:00.000Z',
-  })
-  assert.deepEqual(homepage.sanitizeHomepageBusinessStats(null), { propertiesManagedToDate: null, asOf: '' })
-  assert.deepEqual(homepage.sanitizeHomepageBusinessStats({ properties_managed_to_date: 'not-a-count' }), { propertiesManagedToDate: null, asOf: '' })
+test('homepage uses stable management wording without unverified ratings or review counts', () => {
+  assert.match(homePageClient, /value: 120, suffix: '\+'/)
+  assert.match(homePageClient, /Homes managed.*across Melbourne/s)
+  assert.doesNotMatch(homePageClient, /\b121\b|15,800|15800|4\.8|Reviews on Airbnb|Platform Rating/)
+})
+
+test('homepage cards remove bare internal unit numbers without changing the stored title', () => {
+  const [property] = homepage.sanitizeHomepagePropertyFeed([{
+    id: 'docklands-stay',
+    is_published: true,
+    hero_title: 'Waterfront 1BR Docklands Apt #6 Free Parking',
+  }])
+  assert.equal(property.title, 'Waterfront 1BR Docklands Apt Free Parking')
 })
 
 test('homepage search query normalization preserves only supported placeholder fields', () => {

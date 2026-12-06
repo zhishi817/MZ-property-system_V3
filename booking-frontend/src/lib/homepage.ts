@@ -1,4 +1,5 @@
 import { SITE_CONTACT } from './siteConfig'
+import { publicPropertyTitle } from './publicPropertyPresentation'
 
 export type HomepageProperty = {
   id: string
@@ -54,11 +55,6 @@ const LEGACY_CMS_COPY = new Set([
   'MZ Property 提供真实房源、清晰沟通和本地化服务，让客人在预订前就知道自己会住进什么样的空间。',
 ])
 
-export type HomepageBusinessStats = {
-  propertiesManagedToDate: number | null
-  asOf: string
-}
-
 export type HomepageContactInput = {
   firstName: string
   lastName: string
@@ -92,12 +88,6 @@ export const DEFAULT_HOMEPAGE_SEARCH: HomepageSearchInput = {
 }
 
 export const MZ_BUSINESS_START = { year: 2018, month: 10 } as const
-export const HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT = 121
-export const HOMEPAGE_MANAGED_COUNT_SOURCE_ENV = 'HOMEPAGE_MANAGED_COUNT_SOURCE'
-
-export function homepageManagedCountSourceEnabled(value = process.env.HOMEPAGE_MANAGED_COUNT_SOURCE) {
-  return String(value || '').trim().toLowerCase() === 'guest-site'
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -110,16 +100,6 @@ function text(value: unknown, maxLength = 240) {
 function nonNegativeInteger(value: unknown) {
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 50 ? parsed : null
-}
-
-export function sanitizeHomepageBusinessStats(payload: unknown): HomepageBusinessStats {
-  if (!isRecord(payload)) return { propertiesManagedToDate: null, asOf: '' }
-  const propertyCount = Number(payload.properties_managed_to_date)
-  const asOf = text(payload.as_of, 80)
-  return {
-    propertiesManagedToDate: Number.isInteger(propertyCount) && propertyCount >= 0 && propertyCount <= 1000000 ? propertyCount : null,
-    asOf: /^\d{4}-\d{2}-\d{2}T/.test(asOf) ? asOf : '',
-  }
 }
 
 function publicImageUrl(value: unknown) {
@@ -187,7 +167,7 @@ export function sanitizeHomepagePropertyFeed(payload: unknown): HomepageProperty
     })
     .map((row) => {
       const id = text(row.id, 160)
-      const title = text(row.hero_title, 180)
+      const title = publicPropertyTitle(text(row.hero_title, 180))
       return {
         id,
         title,

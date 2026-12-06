@@ -5,13 +5,14 @@ import PropertyDetailClient from './PropertyDetailClient'
 import { resolveAssetUrl } from '../../../lib/api'
 import type { GuestSiteProperty } from '../../../lib/guestSite'
 import { loadGuestSiteConfig, loadGuestSiteProperty } from '../../../lib/serverApi'
+import { publicPropertyTitle } from '../../../lib/publicPropertyPresentation'
 import { serializeJsonLd, SITE_URL } from '../../../lib/siteConfig'
 import { SiteCopyProvider } from '../../siteContext'
 
 const loadProperty = cache((id: string) => loadGuestSiteProperty(id, 'en'))
 
 function propertyName(property: GuestSiteProperty) {
-  return String(property.hero_title || '').trim() || 'Melbourne stay'
+  return publicPropertyTitle(property.hero_title) || 'Melbourne stay'
 }
 
 function propertyDescription(property: GuestSiteProperty) {

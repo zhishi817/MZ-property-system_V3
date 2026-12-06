@@ -373,12 +373,6 @@ async function checkViewport(browser, config) {
     assert.equal(await page.locator('#contact-message').inputValue(), 'Please keep this local QA message in the form when the backend is unavailable.')
     expectContactFailure = false
 
-    const chatButton = page.getByRole('button', { name: "Let's Chat!" })
-    await chatButton.click()
-    await page.getByRole('dialog').waitFor({ state: 'visible' })
-    await page.getByRole('button', { name: 'Close chat demo' }).click()
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
-
     await page.reload({ waitUntil: 'networkidle' })
     await page.evaluate(() => document.fonts.ready)
   }
@@ -387,9 +381,8 @@ async function checkViewport(browser, config) {
   await page.waitForTimeout(1550)
   const counterTexts = await page.locator('[data-counter]').allTextContents()
   assert.equal(counterTexts[0], '8', `${config.name} dynamic business years did not reach 8`)
-  assert.equal(counterTexts[1], process.env.HOMEPAGE_QA_EXPECTED_PROPERTY_COUNT || '121', `${config.name} property count did not use the approved preview value`)
-  assert.equal(counterTexts[2], '15,800+', `${config.name} review count did not reach 15,800+`)
-  assert.equal(counterTexts[3], '4.8/5', `${config.name} rating did not reach 4.8/5`)
+  assert.equal(counterTexts[1], '120+', `${config.name} managed-home wording did not reach 120+`)
+  assert.equal(counterTexts.length, 2, `${config.name} exposed an unverified review or rating counter`)
   await page.locator('#contact').scrollIntoViewIfNeeded()
   await page.waitForTimeout(760)
   const contactVisible = await page.locator('#contact').evaluate((section) => (
