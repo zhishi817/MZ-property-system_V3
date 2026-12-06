@@ -44602,3 +44602,23 @@ Shared cross-thread record of repository changes and selectable release units. D
 - User authorization: selected-for-commit; user requested '部署Dev' for the immediately preceding MZ-149 Dev-only change; separate exact commit push authorization pending.
 - Independent review: GO; separate read-only Codex reviewer reproduced 3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7 and 21/21 scoped hunks, rechecked the corrected initial LISTEN shutdown path, and found no unresolved P0/P1.
 - Action conclusion: GO for local commit only; hosted Dev verification and exact push authorization remain pending.
+
+
+#### RA-20261207-002
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-001`
+- Selected CRL identities: `root/CRL-20261207-001`
+- Intended action: `push`
+- Branch: `codex/mz149-dev-listener-sleep`
+- Base: `origin/Dev@328224f2c26db5c2bd35c39496707735fb6eab47`; fetched at `2026-12-06T23:40:05Z` and verified again immediately after owner push confirmation.
+- Candidate patch SHA-256: `3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7`.
+- Commit SHA: `bfa1fd0aea31c0fed97d34932da0e307e57ce5f5`.
+- Dependencies: none.
+- Required validation: PASS; unchanged content passed targeted listener/preview/work-task tests, backend typecheck and the 21-hunk pre-commit gate.
+- Shared-hunk review: PASS; independently reviewed exact 21 selected non-ledger hunks against fetched Dev, and only this CRL section plus its authorization receipt in the shared ledger.
+- Generated-file review: not applicable; source, tests and script registration only, no generated files, secrets or lockfile changes.
+- Technical state: committed.
+- User authorization: approved-for-push; user selected “确认推送 bfa1fd0 并部署 Dev” in response to exact Root commit/branch and ledger-only receipt (Sentinel_594c3394ccd081919878b8149f7d8eb4). Dev PR and normal Render automatic deployment only.
+- Independent review: GO; separate reviewer verified exact content fingerprint, ledger-only receipt, approval and target; no unresolved blockers.
+- Action conclusion: GO; blockers: none for this exact Dev-only push. No authorization for Production.
