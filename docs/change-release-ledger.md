@@ -44042,3 +44042,240 @@ Shared cross-thread record of repository changes and selectable release units. D
 - The cancellation boundary is expressed as more than 3 but fewer than 7 days for 50%, and within 3 days for no refund; owner confirmation of exact cut-off time remains advisable before release.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261204-001 — MZ-143 keep compatible cleaning cards adjacent in an inspector group
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-04 AEDT
+- **Request:** In the MZ web Task Arrangement page, keep each inspector's existing group and put the same cleaner's different tasks next to one another where existing priority allows it.
+- **Outcome:** The local web display clusters compatible cleaning cards by cleaner without resorting saved layout or changing assignments.
+
+### Implementation
+
+- Only a non-completed final group with an assigned inspector is eligible. Within each original subrow, retain each cleaner's original relative order and order cleaner blocks by first appearance.
+- Keep work/non-cleaning, unassigned, check-in-only, deferred/conflict, time-sensitive, explicitly ordered, and high/urgent cards in place as boundaries. Do not cross changes in date, region, status or inspection mode. Filtering projects the same ordering and responsive wrapping happens afterward.
+- For reordered rows, translate a visual drop line back to canonical item IDs before using the existing insertion/assignment/save path. Unchanged rows retain their previous insertion calculation.
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx` — group display projection and drop-line integration.
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — stable clustering and canonical drop-index helpers.
+- `frontend/src/app/task-center/taskCenterDisplay.test.ts` — order, anchors and drag-index tests.
+- `docs/change-release-ledger.md` — scoped change and evidence.
+
+### Impact / Dependencies
+
+- No backend, DB, data, API shape, staff App/OTA, installation or environment changes. Browser fixture requests cannot write to shared environments. Rollback is a web code revert, with no data restoration.
+- Root base `origin/Dev@4d30fecdb8b983f963457b64c9b9d7c9c47b55f0`; source-only isolated candidate. No commit, push, PR, merge or deployment. No credentials or private task records added.
+
+### Validation
+
+- Task-center vitest: 23/23 passed across two suites. Frontend application-source typecheck passed with test files excluded. Full frontend typecheck reports two errors in untouched tests (finance profile document preview and recurring payment rules). Authenticated shared Dev and production validation not run.
+- Isolated Chromium fixture against the actual local `/task-center` route at two viewport widths passed: same-cleaner clustering, independent inspector and region rows, unchanged numbered priority anchor, no API writes. Drag target indexing was unit-tested; authenticated drag/save and production validation were not run.
+- A second isolated Chromium run performed drag, save and reload on synthetic cards at one column. It sent exactly one intercepted Save Board request, inserted the card at the expected canonical item index, preserved both other rows and the inspector, had empty cleaning/work assignment changes, and reproduced the projected order on synthetic read-back. No request reached shared Dev.
+- The local authenticated acceptance preview reached verified Dev (`appEnv=dev`, `databaseRole=dev`, PostgreSQL healthy) through a read-only guard: login page 200, unauthorized account read 401, and Save Board blocked with 405 before forwarding. Human login and real task-board visual verification are tracked separately; no real drag/save was run.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; only previously reviewed source, migration and test paths were staged.
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `31b2311677f6f421ba05cb022372e6f703c84746aca249cc5af17259e52d1d5a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `37a0bf0f7d53c501e0b4dc005afcbf60e38a075eb4f27881168f911799dbd260`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `4cf5974fd246b9a01932972f5f07effa03e9a5bed67f2fe0079543aa07a8e6c3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `6f0783e79484ade0c85124c1dbd107e47effaccd94b9c99879ebfe9caaf35316`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `a89b2e4466f34cbb03b60e9201b5199146e36c101fe8fb7894d324ca3f5e80c3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `d6666c1095befbdddd2fa8f474016f731b07a6605801a849eb33cbd23aec9e9a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e5f05bb6bd9ff3506206441ce9e85a8499ba322bb58d8cf168c7491f0aa782f3`
+- `frontend/src/app/task-center/taskCenterDisplay.test.ts` — SHA-256: `704553f0c307ebffd56e84a031046b4535eab5c85ec76cfb2ce1b2bb5cea06aa`
+- `frontend/src/app/task-center/taskCenterDisplay.test.ts` — SHA-256: `dce9e1d70729592485293201f60d259188d6b2b50152b85a6aaa0c440c8ea8ca`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `b96ef63afb59db08505a8ff6768cda7b0550cc12b7f278a0553ad76d03654454`
+
+### Release Attempts
+
+#### RA-20261206-021
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-001, CRL-20261205-001, CRL-20261205-002
+- Selected CRL identities: root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact website candidate parent, based on `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2`
+- Commit SHA: not committed
+- Dependencies: root/CRL-20261205-002 is coordinated with mobile/CRL-20261205-002; additive migration requires separate approval before any production execution.
+- Required validation: `PASS`; evidence: task-center frontend 23/23, backend TypeScript, 13 delete-outcome checks, cleaning sync, two isolated PostgreSQL HTTP suites (delete/dedup and nickname).
+- Shared-hunk review: `PASS`; evidence: exact isolated source paths and no website paths in this staged rangediff.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files, or build artifacts.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
+- Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
+- Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.
+
+## CRL-20261205-001 — MZ-148 atomic order-delete task cleanup and truthful outcomes
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Prevent orphaned active schedule cards after order deletion and report the actual cleanup outcome.
+- **Outcome:** Single hard delete and de-duplication cancel exact unstarted linked tasks before deleting the order. Open arrivals that reference a departing task and tasks with execution evidence require review; closed history is retained. Existing orphan rows are not migrated.
+
+### Implementation
+
+- Share a guarded transactional pre-delete routine with existing order identity, password-chain, and turnover locks. Validate execution and inbound links before a cancellation. Preserve assignees on historical rows; never choose a replacement by matching the room and date.
+- Queue downstream cleanup with an exact committed task receipt. Distinguish cancellation, retained history, a proven empty operation, and an unverified result. Store queue disposition and worker transaction together without altering ordinary order status cancellation.
+
+### Files / Areas
+
+- `backend/src/modules/orders.ts` — shared pre-delete handling for the single-order route and de-duplication.
+- `backend/src/services/cleaningSync.ts` — precise locks, review guards, cancellation, and verified counts.
+- `backend/src/services/cleaningSyncJobsWorker.ts` — classify and persist disposition.
+- `backend/scripts/tests/test_cleaning_delete_outcome.ts` — focused disposition checks.
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — isolated PostgreSQL regression for exact cancellation, preserved assignments, dependency review and rollback.
+- `docs/change-release-ledger.md` — this record.
+
+### Impact / Dependencies
+
+- No schema, dependency, or permission changes. Hard deletion is blocked if it would hide work underway or break another active arrival; bulk deduplication rolls back on the same conflicts. Existing orphan rows are reviewed separately. No blind replay. Roll back the candidate by reverting its code.
+
+### Validation
+
+- Backend TypeScript, 13 outcome checks, in-memory cleaning sync, local HTTP turnover regression and isolated PostgreSQL topology integration passed. In PostgreSQL, the production preparation function plus FK verified exact order ownership, untouched assignments, blocked active arrival and started work, and rollback of tasks and events.
+- 2026-12-05 follow-up: the isolated PostgreSQL suite now exercises the normal HTTP DELETE and confirmation-code deduplication endpoints with one synthetic order owning assigned arrival and checkout cards on different dates. Both cards are present before the action and absent from the Web task-list API after it; both cancelled history records, assignees and membership-removal events are preserved. Each route commits exactly one delete job with a receipt of two matched and two cancelled; deduplication retains the correct order. The outcome classifier accepts that persisted receipt even though the FK has already cleared both task links. Existing App task-refresh and execution-visibility suites passed 88/88 separately.
+- Not run: browser order-delete/deduplication clicks, full App API or device checks for this pair, worker retry on a real database, settlement acceptance, or production validation of the candidate. No commit, push, PR, deploy or OTA.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; only previously reviewed source, migration and test paths were staged.
+- `backend/scripts/tests/test_cleaning_delete_outcome.ts` — SHA-256: `f7e5956be1a950315f8e0328e71d33885d707ecfbf58a43baaf5982755e3c09d`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `11c3bc373ba29061f00ff810e228ef99dd41fe8abc616f41263769056b504bb4`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `2e1ff8f6350cab3274858c808cfcacbaf99885eaefa88208d7dfa2322bb24773`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `318df72a294cf2c9582d6c5e5c555953dbc520e05bdf17924ee1d344490f41c2`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `3d23ea23a2b5ebe90da48e799ab51f1f9aa3ccdc7a044fc797abd62a4d5e743f`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `3f51307edd4cf7ede1c442281d7f70d50a7854b3d6f68e751500f9147ff10006`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `4ad1d33c16acfa778c487530b2416aa81cb665d960de9293f8f1ffcfd70ad913`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `6d75c487d05cd24bb9a4ba4a83a05da9c046bae0bfd034599e4ff777b6fde31a`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `9d5bce96b69761a8f639e49a9cfd7f23884f8a114a491027f3caf5632d72ea6e`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `a6b3d6963a2930735db608584f704f69515e101de11c1adc6f5f480e8369833f`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `df9d53548305e57c5793fc3893490558bd1e2d8ef73c4b29f3ba58033175cf69`
+- `backend/src/modules/orders.ts` — SHA-256: `249f565d8815114d2bd8a651aa537f6f0cee26be565638bf4e7c5fcfca7e97ec`
+- `backend/src/modules/orders.ts` — SHA-256: `437abcfa0074df5869a48eb4b569598d1add8ab9cf8580cf601634cfa950778b`
+- `backend/src/modules/orders.ts` — SHA-256: `502550dcf4b515e338649844c30fe02634521d7b295181ce812fe0c16bbf67c6`
+- `backend/src/modules/orders.ts` — SHA-256: `54bc9b00076f7cdc67cfcbdc30d67262f00a5e7d9afc4896ec1e63cb8e8b367b`
+- `backend/src/modules/orders.ts` — SHA-256: `56d9e27ee87f1dbf43f5c0d934a9480a28c675637f0bee75e4807c5390c1d49d`
+- `backend/src/modules/orders.ts` — SHA-256: `78df5e41035abfc494c8004ff685a2528034fbf30ebb6f3289408c45e3edaf64`
+- `backend/src/modules/orders.ts` — SHA-256: `87d8b76f4138c62ba3fbe2a0a3508ad4e8032953ef4481be71be96d332fa5667`
+- `backend/src/modules/orders.ts` — SHA-256: `9d527cd6a5a07579ee18dfad092a969a0549c2bb9b5adce0ab141e42e3d1f9cd`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `111837b49bf437d2751c461373b05ec2e565fe28a6e04c228069b7dc57dcdf4c`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `5be46ef5c19906eafd47f78bc72f04a65d8550c2616ed8bc7e161c0e42ad72bf`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `9cffc0783dd6fb5b8db475d15ae1ba45d4c2983e2db774f5d09093bcfbb303a7`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `fca0d18ee9799324df9697484ca13dfd7e987258ca9b6bc1d0a06f201d383a79`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `5e4d90e774857a05ff45e8872ea9560b33132b86db82e6c906820b0c6e932379`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `85591b00e2dd1dbb3b04036cb8371d178848b4eb758630548b29b2d694e2233e`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `9fc6bb5076929b9f7bd25812d2642fb2d928fa27dbe45dce892d7d6ceb90162c`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `a1c7d5f1de8257d15d21a2166c2af981ff7b43763865b470bf0d4244d4a146fb`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `a597ce66221b3c7db8f4d064fd3b0d1d7024449912b6ffecdf78abc943d93f46`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `c2b948075f2b20979f1aa68f29f9f954786ba43391da4bea065810f43b90689a`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `c9bcebfb823d691ac9034529d34deaec35ccc00c6b2574bc71b7c1b741b38144`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `caf737dcd71f26fe7f128c9bb38451d5d8ecf80f5c4c9861e22094b63c2b340d`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `ee3b76dc2e984d6d8eb399a1922c16863cc505f9d3c9e169b47991ec7da587fa`
+
+### Release Attempts
+
+#### RA-20261206-021
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-001, CRL-20261205-001, CRL-20261205-002
+- Selected CRL identities: root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact website candidate parent, based on `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2`
+- Commit SHA: not committed
+- Dependencies: root/CRL-20261205-002 is coordinated with mobile/CRL-20261205-002; additive migration requires separate approval before any production execution.
+- Required validation: `PASS`; evidence: task-center frontend 23/23, backend TypeScript, 13 delete-outcome checks, cleaning sync, two isolated PostgreSQL HTTP suites (delete/dedup and nickname).
+- Shared-hunk review: `PASS`; evidence: exact isolated source paths and no website paths in this staged rangediff.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files, or build artifacts.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
+- Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
+- Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.
+
+## CRL-20261205-002 — MZ-150 admin registration of contact nicknames
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Enter and edit a user's contact nickname directly in the existing system-user dialog.
+- **Outcome:** The create and edit dialogs show an optional directory-only nickname below username. Existing login, profile display name, legal name and permission boundaries are unchanged.
+
+### Implementation
+
+- Store the trimmed optional nickname separately, expose it only in the existing contact projection and admin user record, and keep older-schema directory reads compatible.
+- When only nickname changes, send only that field so roles and sessions are not rewritten. Clearing the field restores the original directory fallback in the paired App change.
+
+### Files / Areas
+
+- `backend/src/modules/rbac.ts` — optional admin input.
+- `backend/src/modules/users.ts` — narrow contacts projection.
+- `frontend/src/app/rbac/page.tsx` — existing dialogs and save payload.
+- `backend/scripts/migrations/20261205_mz150_contact_nickname.sql` — additive nullable field.
+- `backend/scripts/tests/test_contact_nickname_pg.ts` — real isolated PostgreSQL + Express route assertions with fixture authorization.
+- `frontend/scripts/contact-nickname-browser-qa.cjs` — actual system-user UI with an isolated browser API fixture.
+- `docs/change-release-ledger.md` — this record.
+
+### Impact / Dependencies
+
+- Apply additive migration before allowing nonempty writes. App directory rendering depends on `mobile/CRL-20261205-002`. No data backfill, login, scheduling, settlement, or role permission change. Roll back application code without dropping existing nickname data.
+
+### Validation
+
+- Chromium on the actual local RBAC page verified edit, save, reopen, clear, nickname-only PATCH and the create-dialog field. Browser requests used an isolated fixture; separate integration tests verified real PostgreSQL persistence.
+- Regression: role changes made after opening the modal survive a nickname-only save, verified with the actual browser UI and independently through the real HTTP route on isolated PostgreSQL. Login username, existing display name and settlement legal name remain separate.
+- Backend TypeScript and isolated PostgreSQL HTTP save/read/clear/validation passed, including nickname-only session guard, old-schema contacts read, and exclusion of legal name and password hash from contacts. The full frontend TypeScript run surfaced two existing errors outside RBAC. No signed-in Dev browser acceptance, commit, push, PR, deployment, or production mutation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; only previously reviewed source, migration and test paths were staged.
+- `backend/scripts/migrations/20261205_mz150_contact_nickname.sql` — SHA-256: `f14a751fe68144e04a424964b6fe66fd41f4203edd34ceb1b11208bfa277f5da`
+- `backend/scripts/tests/test_contact_nickname_pg.ts` — SHA-256: `219bccf12b78953c30ac454aaf9c7c8b60b4f523f0d4ad5de776d47ac1d7cace`
+- `backend/src/modules/rbac.ts` — SHA-256: `5137b057aec5a7ea3e5a17778478ec52693c8a009051d6536e1c45dd32f907b3`
+- `backend/src/modules/rbac.ts` — SHA-256: `62b1a8164cf7f2c7933fa21b3b1863aecd8f8a4d80bcc16d826232532e8bff73`
+- `backend/src/modules/rbac.ts` — SHA-256: `bb9de7395815f2778dbc034d42a5cc035bdeb529e1b26d784985bede783fc448`
+- `backend/src/modules/rbac.ts` — SHA-256: `d69bf9c3086d36b8230cd7cfadd086e6eb10fd253f391628fa290809d7148993`
+- `backend/src/modules/users.ts` — SHA-256: `1270d3b9a7f3b5515e0bb41fc73e15bd0c9e4b8320c8350d2521469af1af1317`
+- `backend/src/modules/users.ts` — SHA-256: `9a979db0328346efb3c0afeea6eb1253f2a4836f1b9223a4fe98d178a723dc48`
+- `backend/src/modules/users.ts` — SHA-256: `dbff93ebcccad322a1f99c57ea5585de92791a5eaf15834f8afee7bb51ef446a`
+- `backend/src/modules/users.ts` — SHA-256: `e3274d5109b36e21b680b8a5ded693b6605bb5c03ccbc747b61df9cfa1d54cb2`
+- `frontend/scripts/contact-nickname-browser-qa.cjs` — SHA-256: `0965b6ec2dd705df50a41e9048c43c9244c71209335cc34cde404bbea1604898`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `0663c9c773690202b72d9a43ff59c16db01ce354f882328efa312b90ff0522ac`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `0cdde66898c6f4d3ded56b5c26520193fb60e057d26ec87b28cd392af9a173fd`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `3b4dea03650467463162f18fa79c09398f5841171ba065c18d93db6a3cd912a7`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `4e4f599f8608509919ba495ca2985c09c1a2ef67ddb5d4886969575a1efc78c3`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `78d2d9fc2416f2e564c74b9ebdeca85af1853e1855b54331b6b6f21706975b0c`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `9f4cb097325f81a6ff0f186293961ccc43be14e0ff95995bc0f9630808864e15`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `cdb44906fe8a70e491dbed7b99fb19fa28a848a0f3946b7054f8dfbf3a0363f6`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `ea257a2360d274e4848e6b0f820b28825163de6f949ca0165403c6eb863150bd`
+
+### Release Attempts
+
+#### RA-20261206-021
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-001, CRL-20261205-001, CRL-20261205-002
+- Selected CRL identities: root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact website candidate parent, based on `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2`
+- Commit SHA: not committed
+- Dependencies: root/CRL-20261205-002 is coordinated with mobile/CRL-20261205-002; additive migration requires separate approval before any production execution.
+- Required validation: `PASS`; evidence: task-center frontend 23/23, backend TypeScript, 13 delete-outcome checks, cleaning sync, two isolated PostgreSQL HTTP suites (delete/dedup and nickname).
+- Shared-hunk review: `PASS`; evidence: exact isolated source paths and no website paths in this staged rangediff.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files, or build artifacts.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
+- Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
+- Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.

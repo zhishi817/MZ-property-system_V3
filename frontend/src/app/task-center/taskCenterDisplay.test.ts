@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { groupInspectorRowByCleaner, taskCenterProjectedDropIndex } from './taskCenterDisplay'
 import { cleaningNightsDisplayLabels, cleaningTaskFlowLabelText, deferredInspectionConflictPresentation, deferredInspectionMergePresentation, guestReadyNotificationPresentation, guestReadyOperationId, hasTaskCenterRequiredExecutor, isDeferredInspectionDisplayTask, maintenanceDetailContentText, resolveTaskCenterColumns, taskCenterBoardInspectionDueDate, taskCenterDailyGroupCounts, taskCenterGuestReadyMutationTarget, taskCenterInspectionAssignmentPatch, taskCenterInspectionAssignmentTaskIds, taskCenterTaskMatchesGuestReadyTarget } from './taskCenterDisplay'
 
 describe('taskCenterDisplay', () => {
@@ -314,5 +315,42 @@ describe('taskCenterDisplay', () => {
     for (const role of ['admin', 'offline_manager', 'cleaner', 'cleaning_inspector']) {
       expect(guestReadyNotificationPresentation({ guest_ready_notification: { status: 'not_notified' } }, role)).toBeNull()
     }
+  })
+})
+
+describe('MZ-143 compatible cleaner cards', () => {
+  const group = (tasks: ReadonlyArray<{ id: string; cleaner: string; priority: string }>) =>
+    groupInspectorRowByCleaner(tasks, (task) => task.cleaner, (task) => task.priority).map((task) => task.id)
+
+  it('clusters by first appearance and preserves each cleaner’s card order without editing the source', () => {
+    const tasks = Object.freeze([
+      { id: 'A1', cleaner: 'A', priority: 'same' },
+      { id: 'B1', cleaner: 'B', priority: 'same' },
+      { id: 'A2', cleaner: 'A', priority: 'same' },
+      { id: 'C1', cleaner: 'C', priority: 'same' },
+      { id: 'B2', cleaner: 'B', priority: 'same' },
+    ])
+    expect(group(tasks)).toEqual(['A1', 'A2', 'B1', 'B2', 'C1'])
+    expect(tasks.map((task) => task.id)).toEqual(['A1', 'B1', 'A2', 'C1', 'B2'])
+  })
+
+  it('keeps pinned cards in place and never crosses a priority boundary', () => {
+    expect(group([
+      { id: 'A1', cleaner: 'A', priority: 'first' },
+      { id: 'B1', cleaner: 'B', priority: 'first' },
+      { id: 'PIN', cleaner: '', priority: 'first' },
+      { id: 'B2', cleaner: 'B', priority: 'first' },
+      { id: 'A2', cleaner: 'A', priority: 'first' },
+      { id: 'A3', cleaner: 'A', priority: 'second' },
+      { id: 'B3', cleaner: 'B', priority: 'second' },
+      { id: 'B4', cleaner: 'B', priority: 'first' },
+    ])).toEqual(['A1', 'B1', 'PIN', 'B2', 'A2', 'A3', 'B3', 'B4'])
+  })
+
+  it('resolves drops from visible card IDs in the underlying order, including when an anchor moved', () => {
+    expect(taskCenterProjectedDropIndex(['A1', 'B1', 'A2', 'B2'], ['A1', 'A2'], true)).toBe(2)
+    expect(taskCenterProjectedDropIndex(['A1', 'B1', 'A2', 'B2'], ['A1', 'A2'], false)).toBe(3)
+    expect(taskCenterProjectedDropIndex(['A1', 'B1', 'B2'], ['A1', 'A2'], true)).toBe(1)
+    expect(taskCenterProjectedDropIndex(['B1'], ['A2'], false)).toBeUndefined()
   })
 })

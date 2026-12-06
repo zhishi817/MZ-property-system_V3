@@ -662,7 +662,7 @@ async function cancelOrderCleaningTasks(params: {
   orderId: string
   reason: 'source_order_deleted' | 'source_order_missing' | 'source_order_inactive'
   client?: any
-}): Promise<{ action: 'cancelled' | 'no_change'; terminalHistoryPreserved: boolean }> {
+}): Promise<{ action: 'cancelled' | 'no_change'; terminalHistoryPreserved: boolean; matchedTasks: number; cancelledTasks: number }> {
   const rows = await loadOrderExplicitTurnoverTopology(params.orderId, params.client, { forUpdate: true })
   const byId = new Map(rows.map((row: any) => [String(row?.id || ''), row]))
   const orderRows = rows.filter((row: any) => (
@@ -753,6 +753,9 @@ async function cancelOrderCleaningTasks(params: {
       status: 'cancelled',
       execution_state: CANCELLED_EXECUTION_STATE,
     }, params.client)
+    if (!after || normalizeExecutionState(after) !== CANCELLED_EXECUTION_STATE || after.status !== 'cancelled') {
+      throw new Error('order_cleanup_cancellation_not_persisted')
+    }
     await logCleaningSync({
       jobId: params.jobId,
       orderId: params.orderId,
@@ -766,7 +769,42 @@ async function cancelOrderCleaningTasks(params: {
     await emitCleaningTaskRemovalEvent({ before: taskBefore, after, reason: params.reason, client: params.client })
     cancelled += 1
   }
-  return { action: cancelled ? 'cancelled' : 'no_change', terminalHistoryPreserved }
+  return { action: cancelled ? 'cancelled' : 'no_change', terminalHistoryPreserved, matchedTasks: orderRows.length, cancelledTasks: cancelled }
+}
+
+// Must run inside the same transaction as DELETE ... FROM orders.
+export async function prepareCleaningTasksForOrderDeletion(orderId: string, client: any) {
+  await ensureCleaningSchemaV2()
+  assertPasswordAuthoritySchemaReady()
+  await lockCleaningOrderIdentityKey(client, orderId)
+  const order = await client.query('SELECT id, property_id FROM orders WHERE id::text=$1 FOR UPDATE', [orderId])
+  if (!order.rows[0]) return null
+  await lockOrderPasswordChainTopology(client, orderId, order.rows[0].property_id)
+  await lockOrderTurnoverTopology({ client, orderId, nextPropertyId: order.rows[0].property_id })
+  const rows = await loadOrderExplicitTurnoverTopology(orderId, client, { forUpdate: true })
+  const affected = rows.filter(t => String(t.order_id || '') === orderId)
+  const incoming = new Set(affected.filter(t => cleaningTaskKind(t) === CHECKOUT_TASK_TYPE).map(t => String(t.id)))
+  const conflict = (code: string, message: string) => Object.assign(new Error(message), { status: 409, code })
+  for (const row of rows) {
+    if (incoming.has(String(row.linked_checkout_task_id || ''))
+      && String(row.order_id || '') !== orderId
+      && normalizeExecutionState(row) === ACTIVE_EXECUTION_STATE) {
+      throw conflict('ORDER_DELETE_TURNOVER_REVIEW', '有其他入住关联此退房，请先核对并调整周转关联')
+    }
+  }
+  for (const row of affected) {
+    if (normalizeExecutionState(row) !== ACTIVE_EXECUTION_STATE) continue
+    if (!['pending', 'assigned', 'scheduled'].includes(String(row.status || '').trim().toLowerCase())
+      || !!(row as any).checked_out_at || await hasManualTaskExecutionRecords(row, client)) {
+      throw conflict('ORDER_DELETE_EXECUTION_REVIEW', '关联任务已有执行记录，请先核对处理结果')
+    }
+  }
+  const receipt = await cancelOrderCleaningTasks({ orderId, reason: 'source_order_deleted', client })
+  const expectedCancelled = affected.filter(row => normalizeExecutionState(row) === ACTIVE_EXECUTION_STATE).length
+  if (receipt.matchedTasks !== affected.length || receipt.cancelledTasks !== expectedCancelled) {
+    throw conflict('ORDER_DELETE_TASKS_CHANGED', '关联任务已经变化，请刷新后重试')
+  }
+  return { matchedTasks: receipt.matchedTasks, cancelledTasks: receipt.cancelledTasks }
 }
 
 async function insertTask(row: any, client?: any, opts?: { preserveExisting?: boolean }): Promise<any | null> {
@@ -3365,7 +3403,7 @@ export async function syncOrderToCleaningTasks(
       if (!cancellation.terminalHistoryPreserved) {
         await reconcileDeferredInspectionCheckinReplacement({ checkinOrderId: id, pgClient: client })
       }
-      return { action: cancellation.action }
+      return cancellation
     }
 
     const order = await loadOrder(id, client, { forShare: !!client })
