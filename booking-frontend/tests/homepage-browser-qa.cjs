@@ -129,6 +129,7 @@ async function checkViewport(browser, config) {
     { label: 'Home', href: '/#home' },
     { label: 'All Properties', href: '/properties' },
     { label: 'Our Story', href: '/our-story' },
+    { label: 'List your property', href: '/owners' },
     { label: 'Reviews', href: '/#testimonials' },
     { label: 'Contact us', href: '/contact' },
   ]

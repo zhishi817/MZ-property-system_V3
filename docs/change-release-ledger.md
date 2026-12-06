@@ -37798,6 +37798,117 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Rollback: revert the isolated item 7 commit; there is no data or API migration to unwind.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-008 — Owner services and property-listing enquiry page
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 15:40 AEDT
+- **Request:** Create a public `/owners` page covering the requested management services, process and service areas; reuse the existing story and enquiry submission boundary with owner management preselected; and add “List your property” to shared desktop/mobile navigation and the footer.
+- **Outcome:** Owners have a canonical, responsive service page with confirmed site history/count wording, six management service areas, a four-step process, Melbourne service areas and the existing durable enquiry form preselected for short-term rental management; the route is reachable from all shared navigation surfaces.
+
+### Implementation
+
+- Previous behavior: SEO and the legacy `/listing-with-us` redirect pointed to a future `/owners` route, but no owner page existed; navigation had no owner entry; the existing homepage enquiry form could not receive an initial topic.
+- New behavior: `/owners` publishes metadata, factual story/record wording, the requested service and process content, responsive layouts and a preselected management enquiry; the shared nav array supplies desktop/mobile/detail menus and the shared footer links the route; existing browser-QA source expectations include the new item.
+- Key decisions: reuse `DEFAULT_HOMEPAGE_CONTENT.storyIntro`, “Since 2018” and “120+ homes managed across Melbourne”; reuse `ContactForm` and `/public/guest-site/contact-messages`; make `initialTopic` optional so homepage behavior stays unchanged; add no owner API, table, CMS module or backend write path.
+
+### Files / Areas
+
+- `booking-frontend/src/app/owners/page.tsx` — add canonical metadata, owner services, process, service areas, factual story/record content and the preselected enquiry section.
+- `booking-frontend/src/app/owners/owners.module.css` — add responsive owner-page presentation.
+- `booking-frontend/src/app/home/ContactForm.tsx` — accept and retain an optional initial enquiry topic while preserving the existing submission API.
+- `booking-frontend/src/app/home/siteNavigation.ts` — add “List your property” to the shared desktop/mobile/detail navigation source.
+- `booking-frontend/src/app/home/SiteFooter.tsx` — add the owner route to the shared footer menu.
+- `booking-frontend/package.json` — register the focused owner-page contract test.
+- `booking-frontend/tests/owners-contracts.test.cjs` — cover page content, confirmed facts, metadata, form reuse and shared navigation.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — align future homepage/header/footer browser assertions with the new navigation item; not executed.
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — add the owner route and desktop/mobile navigation order to future browser QA; not executed.
+- `docs/change-release-ledger.md` — record this item 8 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: reuses the existing `/public/guest-site/contact-messages` POST only when a guest submits the form; no API call was made during validation and no new endpoint is added.
+- Database / migration: none; no database command was run and no new persistence model is added.
+- Config / environment: no new environment requirement; the existing item 3 sitemap and `/listing-with-us` 301 now have a real `/owners` target.
+- Dependencies: `root/CRL-20261206-007@dd6c03f81cf637afc06527ca2dfae3e6c88ad775`; committed-state receipt `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`.
+- Related units: resolves the forward dependency recorded by `root/CRL-20261206-003@ce3fef55110406a258811799dd829c801f6a4a93` for the owner sitemap URL and legacy redirect.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed after correcting the optional initial-topic type.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings.
+- `npm run test:owners --prefix booking-frontend` — passed: 3/3 tests.
+- `npm run test:homepage --prefix booking-frontend` — passed: 21/21 tests.
+- `npm run test:seo --prefix booking-frontend` — passed: 4/4 tests.
+- `git diff --check` — passed.
+- Browser QA — not run because the scripts require a running server; homepage and navigation-consistency source assertions were updated only.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/src/app/owners/page.tsx`, `booking-frontend/src/app/owners/owners.module.css` and `booking-frontend/tests/owners-contracts.test.cjs` are intentional new files; no other untracked file is in scope.
+- `booking-frontend/package.json` — SHA-256: `6d80f07adc5beb39fc903dcd0302f12fb7f30be448933ca80d98bd0bf6b7bf88`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `2303e75106454395e85d9cf7c038f9e673031414047e27a0b954f3c55e8293c9`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `4aea6df7044bb7ed1d017f3230ff11edd8f0ba009352bb90b79d5281c793ecdd`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `e029e81e71c3497267af3e38052dd0d16792ecf2a53b2da19db4024a98382399`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `d1575a7b3b6db42b0508c2f46a2e2163789139c83d15b1a0d9487c4fc7a4c135`
+- `booking-frontend/src/app/home/siteNavigation.ts` — SHA-256: `0bceaa6e05f45963655e465f15332b1a184c9086d4485fd2f98ac714b482765f`
+- `booking-frontend/src/app/owners/owners.module.css` — SHA-256: `6d3a5431929da851560112840b064cffee6de1169d474e89664089e9e5bc6be2`
+- `booking-frontend/src/app/owners/page.tsx` — SHA-256: `a6d448755aa5a3760ffd6a73b91fff4bb2ebfe60fe4b751f9cad9c0737b0aa75`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `8c1f690f2574dcb62ef1a1789dcba589edb87738f8876a9bb3f9a6e65895458f`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `7e56647411ca1aa8848067bddbbd3b0aa2164df51baf79afa879a5e185cc2c52`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `9e64da8da9929fff1fea12585f2d2cd92989139644e6e855d3f42f3618c2754e`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `f2239fa793cff887c3774e82f5a27e008c2486e12dc23bfbbde13fac34d7478e`
+- `booking-frontend/tests/owners-contracts.test.cjs` — SHA-256: `7d7e8dacecab60df33fa7aaec229250df2bf4bb77c2e71929ebd6d0c00069379`
+
+### Release Attempts
+
+#### RA-20261206-016
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-008`
+- Selected CRL identities: `root/CRL-20261206-008`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `df803302be4a52e320952a3f7160617765ff5f84d2f096153a6ba3d5ba7a74b1`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-007@dd6c03f81cf637afc06527ca2dfae3e6c88ad775`; committed-state receipt `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`. Resolves the forward dependency from `root/CRL-20261206-003`.
+- Required validation: `PASS`; evidence: booking frontend typecheck, lint, owners 3/3, homepage 21/21, SEO 4/4 and diff check passed.
+- Shared-hunk review: `PASS`; evidence: only item 8 paths are modified after the item 7 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migrations are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO` with one non-blocking P2; evidence: the reviewer reproduced fingerprint `df803302be4a52e320952a3f7160617765ff5f84d2f096153a6ba3d5ba7a74b1`, confirmed the 13/13 gate and all validations, verified the owner facts/form/navigation/dependency, and found only page-level OpenGraph metadata replacing the root image, site name and locale.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; RA-20261206-017 restores the complete branded OpenGraph fields and adds matching Twitter metadata before commit.
+
+#### RA-20261206-017
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-008`
+- Selected CRL identities: `root/CRL-20261206-008`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-007@dd6c03f81cf637afc06527ca2dfae3e6c88ad775`; committed-state receipt `dbc8e061a8b3b9ecbf95465c92338a3366adca0c`. Resolves the forward dependency from `root/CRL-20261206-003`.
+- Required validation: `PASS`; evidence: booking frontend typecheck, owners 3/3, SEO 4/4 and diff check passed after the metadata fix; lint and homepage 21/21 remain passed from the immediately preceding candidate.
+- Shared-hunk review: `PASS`; evidence: only item 8 paths are modified after the item 7 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migrations are in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO`; evidence: the reviewer reproduced fingerprint `b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7`, confirmed the 13/13 gate, reran typecheck plus owners 3/3, SEO 4/4 and homepage 21/21, verified the complete OG/Twitter metadata, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit.
+
+### Risks / Release Notes
+
+- The listed inner-city service areas are based on locations already present in public site content/search; the page asks owners elsewhere in Melbourne to confirm coverage rather than promising service.
+- The owner form intentionally uses the existing durable contact-message boundary and does not add property-management workflow automation.
+- Rollback: revert the isolated item 8 commit; no data, schema or API migration needs reversal.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-002 — Canonical public contact details and guest-copy typo fixes
 
 - **Status:** ready

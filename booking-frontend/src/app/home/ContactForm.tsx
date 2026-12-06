@@ -8,9 +8,9 @@ import s from './home.module.css'
 
 const EMPTY_FORM: HomepageContactInput = { firstName: '', lastName: '', email: '', message: '' }
 
-export default function ContactForm() {
+export default function ContactForm({ initialTopic = '' }: { initialTopic?: EnquiryTopic | '' }) {
   const [values, setValues] = useState(EMPTY_FORM)
-  const [topic, setTopic] = useState<EnquiryTopic | ''>('')
+  const [topic, setTopic] = useState<EnquiryTopic | ''>(initialTopic)
   const [topicError, setTopicError] = useState('')
   const [errors, setErrors] = useState<HomepageContactErrors>({})
   const [submitting, setSubmitting] = useState(false)
@@ -64,7 +64,7 @@ export default function ContactForm() {
       })
       if (!response?.ok || !response.id) throw new Error('contact_message_not_saved')
       setValues(EMPTY_FORM)
-      setTopic('')
+      setTopic(initialTopic)
       setTopicError('')
       setErrors({})
       submissionIdRef.current = null
