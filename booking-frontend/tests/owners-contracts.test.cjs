@@ -20,7 +20,10 @@ test('owners page publishes the requested services, process, areas and confirmed
   assert.match(owners, /siteName: 'MZ Property'/)
   assert.match(owners, /twitter: \{/)
   assert.match(owners, /images: \['\/homepage\/brand-source\.png'\]/)
-  assert.match(ownersCss, /@media \(max-width:900px\)/)
+  assert.match(ownersCss, /@media \(max-width: 56\.25rem\)/)
+  assert.match(ownersCss, /var\(--color-primary-dark\)/)
+  assert.match(ownersCss, /var\(--color-sand\)/)
+  assert.doesNotMatch(ownersCss, /var\(--burnt\)|var\(--sage\)/)
 })
 
 test('owners page reuses the durable enquiry component with management preselected', () => {

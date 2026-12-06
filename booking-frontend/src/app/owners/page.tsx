@@ -57,7 +57,7 @@ export default function OwnersPage() {
             <p className={s.eyebrow}>For owners · Melbourne</p>
             <h1 id="owners-title">List your property with a team that cares for the details</h1>
             <p className={s.heroIntro}>From guest communication and pricing to cleaning, inspections and maintenance coordination, we help owners manage furnished Melbourne stays with a clear, practical approach.</p>
-            <div className={s.heroActions}><a className={s.primaryAction} href="#owner-enquiry">Discuss your property</a><a className={s.secondaryAction} href="/our-story">Read our story</a></div>
+            <div className={s.heroActions}><a className="ds-button ds-button--primary" href="#owner-enquiry">Discuss your property</a><a className="ds-button ds-button--secondary" href="/our-story">Read our story</a></div>
           </div>
           <aside className={s.heroRecord} aria-label="MZ Property experience">
             <div><strong>Since 2018</strong><span>Melbourne property care</span></div>

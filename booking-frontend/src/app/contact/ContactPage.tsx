@@ -417,7 +417,7 @@ export default function ContactPage({ initialPrefill }: { initialPrefill?: Conta
               </label>
 
               <div className={s.formFooter}>
-                <button className={home.button} type="submit" disabled={submitting} aria-describedby="contact-enquiry-note contact-enquiry-feedback">{submitting ? 'Opening the conversation…' : 'Let’s talk'}</button>
+                <button className="ds-button ds-button--primary" type="submit" disabled={submitting} aria-describedby="contact-enquiry-note contact-enquiry-feedback">{submitting ? 'Opening the conversation…' : 'Let’s talk'}</button>
                 <p id="contact-enquiry-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your enquiry goes to the MZ Property team’s enquiries inbox, not to email.</p>
               </div>
               <p className={`${s.formFeedback} ${feedback?.kind === 'success' ? s.formSuccess : feedback ? s.formFailure : ''}`} id="contact-enquiry-feedback" role={feedback?.kind === 'error' ? 'alert' : 'status'} aria-live="polite">{feedback?.message || ''}</p>
@@ -432,13 +432,13 @@ export default function ContactPage({ initialPrefill }: { initialPrefill?: Conta
             <article>
               <span>New bookings</span>
               <p>Browse the current property collection and continue from the stay that suits you.</p>
-              <a href="/#properties">Explore Our Properties <span aria-hidden="true">→</span></a>
+              <a className="ds-text-link" href="/#properties">Explore Our Properties <span aria-hidden="true">→</span></a>
             </article>
             <article>
               <span>Existing bookings</span>
               <p>For help with an existing stay, contact the MZ team through the verified channels below.</p>
-              <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
-              <a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a>
+              <a className={s.contactLink} href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
+              <a className={s.contactLink} href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a>
             </article>
           </section>
         </section>
@@ -449,7 +449,7 @@ export default function ContactPage({ initialPrefill }: { initialPrefill?: Conta
             <h2 id="location-title">South Melbourne,<br /> close to the city.</h2>
             <address>{SITE_CONTACT.address}</address>
             <p>Please contact the team before planning a visit; walk-in availability and office hours are not listed here.</p>
-            <a className={s.directionsLink} href={SITE_MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
+            <a className={`ds-text-link ${s.directionsLink}`} href={SITE_MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
           </div>
           <div className={s.mapPlaceholder} role="img" aria-label={`Office location for ${SITE_CONTACT.address}`}>
             <span>Office location</span>

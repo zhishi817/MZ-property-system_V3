@@ -61,7 +61,7 @@ export default function OurStoryPage({ content }: { content?: StoryContent | nul
             <p className={s.eyebrow}>{story['hero.eyebrow']}</p>
             <h1 id="story-page-title">{story['hero.title']}</h1>
             <p className={s.heroIntro}>{story['hero.paragraph1']}</p>
-            <a className={s.textLink} href="#beginning">{story['hero.button']} <span aria-hidden="true">↓</span></a>
+            <a className="ds-text-link" href="#beginning">{story['hero.button']} <span aria-hidden="true">↓</span></a>
           </div>
           <StoryImage
             src={story['hero.image']}
@@ -158,7 +158,7 @@ export default function OurStoryPage({ content }: { content?: StoryContent | nul
           <p className={`${s.eyebrow} ${s.eyebrowLight} ${s.reveal}`} data-reveal>{story['contact.eyebrow']}</p>
           <h2 id="story-contact-title" className={s.reveal} data-reveal>{story['contact.title']}</h2>
           <p className={s.reveal} data-reveal>{story['contact.paragraph1']}</p>
-          <a className={`${s.contactButton} ${s.reveal}`} data-reveal href="/contact">{story['contact.button']} <span aria-hidden="true">→</span></a>
+          <a className={`ds-button ds-button--primary ${s.reveal}`} data-reveal href="/contact">{story['contact.button']} <span aria-hidden="true">→</span></a>
         </section>
       </main>
       <SiteFooter content={DEFAULT_HOMEPAGE_CONTENT} />

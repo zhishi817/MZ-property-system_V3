@@ -37686,6 +37686,101 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Rollback: revert the four property catalogue/detail file changes; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-011 — Classic Burgundy story, contact and owner pages
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 22:40 AEDT
+- **Request:** Apply the approved A - Classic Burgundy visual system to the guest-site Our Story, Contact and Owners routes while preserving their existing copy, data sources, navigation and form behavior.
+- **Outcome:** The three content routes now use the central colour, type, spacing, card, section, action and form contracts; orange-red and green-tinted surfaces are removed, Contact form affordances are accessible, and the page hierarchy remains responsive.
+
+### Implementation
+
+- Previous behavior: these routes retained legacy local palette aliases, orange-red emphasis, pale-green sections, oversized cramped headings, one-off CTA variants and weak or non-inline form affordances.
+- New behavior: the routes consume only the central A tokens, shared primary/secondary/text-link actions and one type scale; sections alternate cream and sand, with deep burgundy reserved for statistics/CTA bands; Contact required markers remain beside labels and controls use visible muted borders plus the burgundy focus ring.
+- Key decisions: preserve all published story, owner-service and enquiry copy; keep the Our Story timeline as an approved statistics band; update only tests that encoded superseded CSS breakpoints or the removed duplicated property-detail navigation implementation.
+
+### Files / Areas
+
+- `booking-frontend/src/app/contact/ContactPage.tsx` — modified: use the shared primary form action without changing validation or submission behavior.
+- `booking-frontend/src/app/contact/contact.module.css` — modified: tokenized Contact hero, enquiry panel, form, guest paths and office section.
+- `booking-frontend/src/app/contact/enquiryTopics.module.css` — modified: tokenized accessible enquiry choices and feedback.
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — modified: use shared text-link and primary action primitives.
+- `booking-frontend/src/app/our-story/ourStory.module.css` — modified: apply the shared type scale, section spacing and approved cream/sand/burgundy sequence.
+- `booking-frontend/src/app/owners/page.tsx` — modified: use shared primary and secondary hero actions.
+- `booking-frontend/src/app/owners/owners.module.css` — modified: tokenized owner hero, statistics, services, process, areas and enquiry sections.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — modified: assert the shared property-detail header/footer instead of its removed duplicated navigation source.
+- `booking-frontend/tests/owners-contracts.test.cjs` — modified: replace the legacy pixel-breakpoint assertion with central-token and responsive-contract assertions.
+- `docs/change-release-ledger.md` — modified: record this content-route design unit and exact local candidate evidence.
+
+### Impact / Dependencies
+
+- API: none; Contact submission and all read-only route data calls are unchanged.
+- Database / migration: none.
+- Config / environment: none.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261206-009` central design tokens and `root/CRL-20261206-010` shared property-detail shell.
+- Related units: `root/CRL-20261206-009`, `root/CRL-20261206-010`.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings only.
+- `npm run test:owners --prefix booking-frontend` — passed: 3/3.
+- `npm run test:homepage --prefix booking-frontend` — passed: 22/22 after updating two superseded shared-navigation assertions.
+- `npm run test:legal --prefix booking-frontend` — passed: 3/3.
+- `git diff --check` — passed.
+- Production build and browser screenshots — not run yet; required after all remaining public/utility routes complete the visual pass.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`; candidate contains nine existing booking-frontend files only.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `06eafe03e14274118f6ca0d776d7d2d353059853dc700ea3914abaff8f69b781`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `411592d949c57d68ff0b1ec73e82d80223d7a225985765fda87a5f8947f600ef`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `60841165c833bdd8c5aa6865e9b3e32b65271ac23c26084809d5a16f223aaaa4`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `fc3c5f7663f4dba3f8190f3f04b9310163d81c544469204000f65bd61cd2fe70`
+- `booking-frontend/src/app/contact/contact.module.css` — SHA-256: `8865069375c7de38e33cb773df1739cd01ee0d265a5430d45ce56c268c87b6d1`
+- `booking-frontend/src/app/contact/enquiryTopics.module.css` — SHA-256: `f9bdabd540b6323b9fb4e2fa8ee120cc09732e8f4f4999761301bee8d9201617`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `487fcc48272be32b71af72973a8b9d92c3ceea8f810e24d23c836e82cadb5ee8`
+- `booking-frontend/src/app/our-story/OurStoryPage.tsx` — SHA-256: `51e9263e59fa27e4714b44373dc2273e957d477e7e79ff54aa9b178287a18b59`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `23949562c0eef77651ab6d03edcd257be507364cda4206c0b16959193f493ed8`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `755f09ab4aa7a75f1a63c4c0a036114bf21b99eeabfecb42e5ea071e415dd370`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `a96db94c87beed002b0ab0d49827367f90d48f8d6252f46ac5cee7066db0a6e0`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `b189e4965907b4a704d44a684e3f3df83706380eae62d8bd8b60837d26c5aab3`
+- `booking-frontend/src/app/owners/owners.module.css` — SHA-256: `904432d53ad990ffbecd6fbf151f3dc8a08c76bd75f4ad996bfcd8ec6e0a74de`
+- `booking-frontend/src/app/owners/page.tsx` — SHA-256: `3b7cd7b7878cca0c0367a6a253c3ed9c14796dfab62508bbadf3a31325934f81`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `5c48b9c087a7ddb132cc30e9e1208af38745fa1aea9fd741dc1969afefc13f5d`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `7ef3eafdb23d0646a0689e1dc31c4233c9ccf5d931f52b90ee5401119fcbc8c0`
+- `booking-frontend/tests/owners-contracts.test.cjs` — SHA-256: `c440b379728ca9fcfd6393b9006fa08f9bc0148c7ce828226ac83933d3bd71ba`
+
+### Release Attempts
+
+#### RA-20261206-019
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-011`
+- Selected CRL identities: `root/CRL-20261206-011`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `604f1098f504d848e76cdec91f2922c902da440b`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
+- Candidate patch SHA-256: `4d6a4e2c385a5a8a962800db58853b0d0dc3e956db6c84f162b997c6eaa5aab8`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-009`, `root/CRL-20261206-010@604f1098f504d848e76cdec91f2922c902da440b` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
+- Required validation: `PASS`; evidence: typecheck, lint, Owners 3/3, Homepage 22/22, Legal 3/3 and diff check passed; after review fixes, typecheck, Owners 3/3, Homepage 22/22, diff check and hard-coded style scans passed; lint has existing image-element warnings only.
+- Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the nine content-route and contract-test files listed above.
+- Generated-file review: `PASS`; evidence: no generated output, image asset, environment file, cache, dependency artifact or package change is included.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
+- Independent review: `GO`; evidence: the superseded `9dfd176b4e6edc9366038d58d570335fa2e053984563ae22a11e85ecd5cbd341` candidate received NO-GO for one P1 custom Contact CTA treatment and one P2 type-scale exception; the exact revised-candidate re-review reproduced fingerprint `4d6a4e2c385a5a8a962800db58853b0d0dc3e956db6c84f162b997c6eaa5aab8`, confirmed both findings closed and found no P0/P1/P2, scope, secret, generated-file or production-write risk.
+- Action conclusion: `GO`; blockers: none for this exact local content-route design commit. Full build and production screenshots remain required for the complete design pass.
+
+### Risks / Release Notes
+
+- The visual rules have passed source-level checks but still require production-browser inspection at the requested desktop and mobile sizes.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Rollback: revert the nine booking-frontend files listed above; no data rollback is required.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 
 - **Status:** ready
