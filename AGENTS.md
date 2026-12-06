@@ -1,5 +1,13 @@
 # Repository Agent Instructions
 
+## Guest Site Design System
+
+All guest-site UI work in `booking-frontend/` must use the design tokens and reusable patterns documented in `docs/design-system.md`.
+
+- Do not hard-code colours or font families in guest-site components or CSS modules.
+- Reuse the documented primary, secondary, and text-link styles; do not introduce another button variant.
+- New guest-site sections, cards, and forms must follow the documented spacing, typography, contrast, and responsive rules.
+
 ## Shared Change Ledger
 
 For every repository mutation, use `.codex/skills/change-release-ledger/SKILL.md` in the same turn.

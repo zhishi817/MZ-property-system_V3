@@ -37359,6 +37359,87 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no credentials, tokens, bank details, `.env` content, raw storage keys or customer exports were added. The test record uses existing synthetic `cleaner-1` data and authenticated proof media already present in Preview.
 - Rollback: revert the three settlement frontend file changes and remove this task's appended settlement-modal section from `design-qa.md`; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-009 — Classic Burgundy guest-site design system
+
+- **Status:** in-progress
+- **Repository:** `root`
+- **Updated:** 2026-12-06 21:36 AEDT
+- **Request:** Apply the approved A - Classic Burgundy visual system to the complete `booking-frontend` guest site, retain existing copy and functionality, document the standard, and make small local commits without push, PR, merge, deployment or database work.
+- **Outcome:** In progress. The first candidate establishes central colour, typography, spacing, radius and action tokens; moves the site to Inter and Cormorant Garamond through `next/font/google`; and records the mandatory future-work rules.
+
+### Implementation
+
+- Previous behavior: guest-site CSS used multiple local palettes, two embedded font aliases and several incompatible button geometries; no repository design-system guide or guest-site agent rule existed.
+- New behavior: `globals.css` is the central A-system source, layout exposes the two approved Google fonts, shared primary/secondary/text-link classes define the three action styles, and the repository documents/enforces token reuse.
+- Key decisions: retain only Cormorant Garamond 500 for headings; keep body copy at 17px desktop / 16px mobile and small copy at 14px; reserve white for cards; derive overlays and shadows from approved tokens; delete the now-unreferenced embedded font file.
+
+### Files / Areas
+
+- `AGENTS.md` — modified: require all future `booking-frontend` UI work to use the documented tokens and three action styles.
+- `booking-frontend/src/app/globals.css` — modified: define approved colours, typography, spacing, geometry, focus treatment and action primitives.
+- `booking-frontend/src/app/layout.tsx` — modified: load Inter and Cormorant Garamond through `next/font/google` and expose CSS variables.
+- `booking-frontend/src/app/mz-fonts.css` — deleted: remove the unused embedded legacy font source after layout migration.
+- `docs/design-system.md` — added: document tokens, usage, patterns and do / do not rules.
+- `docs/change-release-ledger.md` — modified: record this design-system unit and local commit evidence.
+
+### Impact / Dependencies
+
+- API: none.
+- Database / migration: none.
+- Config / environment: no new variables; Next's bundled font loader is used.
+- Dependencies: no package or lockfile change; depends on the eight committed `site-polish` units already in this branch.
+- Related units: `root/CRL-20261206-001` through `root/CRL-20261206-008` are preserved as the content/functionality baseline.
+
+### Validation
+
+- `npm run lint --prefix booking-frontend` — passed for candidate 1 with existing `@next/next/no-img-element` warnings only.
+- `npm run typecheck --prefix booking-frontend` — passed for candidate 1.
+- `git diff --check` — passed for candidate 1.
+- Full build, all existing tests and production-browser screenshots — not run yet; required after the complete visual pass.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `docs/design-system.md` is the only new file in candidate 1 and is intentional.
+- `AGENTS.md` — SHA-256: `0412756f31814ea06120f232c329e9bd3de88da50df7ad6c1d0c7060bd56a955`
+- `booking-frontend/src/app/globals.css` — SHA-256: `2509e30d1d81b45e5c98f5e43de526e3bc041bc00be42bb202687eb59ed824f9`
+- `booking-frontend/src/app/globals.css` — SHA-256: `99561cd9ba23b9b140925531b851c4ef3d3a8026143d50ebf6cab41b61edd552`
+- `booking-frontend/src/app/globals.css` — SHA-256: `d3630d8bb00cfdffd01528f55223a6f72b61f30b2c997e0468dca4c2532227ce`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `0ab6f317c6b68458bfa4f8d1b4d87198c9a84b8f63b5ca8ea1e8678eee682f5a`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `2686d5cbbe519c6acbe1decd3622bc255b7edc9e2b3ca3e35a532d066fc249fd`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `35452a635a250547794be6ebb7723c022355f6aa4e68f3dbe505db86f2e7ff69`
+- `booking-frontend/src/app/layout.tsx` — SHA-256: `c6378a303cb28964a683d3417f146efd47522fcffd6dcf241fe1767cec4cdd73`
+- `booking-frontend/src/app/mz-fonts.css` — SHA-256: `1b9f5da9e9733ddbd9a931bf7b379480e040044731f602332cfb4078080f3231`
+- `docs/design-system.md` — SHA-256: `c23be1e3e8e65ba117ad7c0b0c4b70dd07bc536dd04c714376dd74ff1db8a751`
+
+### Release Attempts
+
+#### RA-20261206-009-01
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-009`
+- Selected CRL identities: `root/CRL-20261206-009`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
+- Candidate patch SHA-256: `413987ad6b8371b94ae708435ca9e849222fe68bf55549fac0bdf5a77d5f32d4`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-001` through `root/CRL-20261206-008` as the committed branch baseline.
+- Required validation: `PASS`; evidence: candidate 1 lint, typecheck and diff check passed; lint has existing image-element warnings only.
+- Shared-hunk review: `PASS`; evidence: task-start worktree was clean and candidate 1 touches only the listed design foundation files.
+- Generated-file review: `PASS`; evidence: no build output, cache, environment or dependency artifact is included.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
+- Independent review: `GO`; evidence: independent read-only review reproduced fingerprint `413987ad6b8371b94ae708435ca9e849222fe68bf55549fac0bdf5a77d5f32d4`, confirmed 10/10 non-ledger hunks, scope, font/token consistency, and secret/generated-file safety, with no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local foundation commit. Full build, all tests and screenshots remain required for the complete design pass.
+
+### Risks / Release Notes
+
+- Fonts are loaded through the Next.js font pipeline; the production build must confirm font retrieval and bundling.
+- The first commit creates the contract only. Page modules will be migrated in later commits in this same CRL; until then, some old local styles still override the global tokens.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 
 - **Status:** ready

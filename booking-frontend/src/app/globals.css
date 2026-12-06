@@ -1,3 +1,44 @@
+:root {
+  --color-primary: #6a1b2b;
+  --color-primary-dark: #4b121e;
+  --color-cream: #faf5ee;
+  --color-sand: #f0e7da;
+  --color-ink: #2b1e1c;
+  --color-muted: #5e4b47;
+  --color-border: #dacbba;
+  --color-card: #ffffff;
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: #f0e7da;
+
+  --font-heading: var(--font-cormorant), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+
+  --text-h1: clamp(2.875rem, 5.833vw, 5.25rem);
+  --text-h2: clamp(2.375rem, 3.611vw, 3.25rem);
+  --text-h3: clamp(1.5rem, 1.875vw, 1.6875rem);
+  --text-body: 1.0625rem;
+  --text-small: 0.875rem;
+  --text-eyebrow: 0.75rem;
+  --leading-heading: 1.1;
+  --leading-body: 1.65;
+
+  --container-max: 81rem;
+  --page-gutter: clamp(1.375rem, 5vw, 4.5rem);
+  --section-space: 6.5rem;
+  --card-gap: 2rem;
+  --control-height: 3.25rem;
+  --control-padding-x: 1.875rem;
+  --radius-control: 0.125rem;
+  --radius-card: 0.125rem;
+  --radius-round: 999px;
+
+  --shadow-card: 0 1.125rem 2.5rem color-mix(in srgb, var(--color-primary-dark) 14%, transparent);
+  --shadow-panel: 0 1.5rem 4rem color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --focus-ring: 0 0 0 0.1875rem color-mix(in srgb, var(--color-primary) 24%, transparent);
+  --filter-on-dark: brightness(0) invert(1);
+  --filter-primary: brightness(0) saturate(100%) invert(16%) sepia(39%) saturate(2897%) hue-rotate(324deg) brightness(91%) contrast(89%);
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -13,9 +54,21 @@ body {
 }
 
 body {
-  font-family: "Inter", "Segoe UI", sans-serif;
-  color: #0f172a;
-  background: #ffffff;
+  min-width: 20rem;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  line-height: var(--leading-heading);
 }
 
 a {
@@ -27,4 +80,87 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 0.1875rem solid var(--color-primary);
+  outline-offset: 0.1875rem;
+}
+
+.ds-button {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  padding: 0 var(--control-padding-x);
+  border: 0.09375rem solid var(--color-primary);
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.ds-button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-dark);
+}
+
+.ds-button--primary:hover:not(:disabled),
+.ds-button--primary:focus-visible:not(:disabled) {
+  border-color: var(--color-primary-dark);
+  background: var(--color-primary-dark);
+}
+
+.ds-button--secondary {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.ds-button--secondary:hover:not(:disabled),
+.ds-button--secondary:focus-visible:not(:disabled) {
+  background: var(--color-primary);
+  color: var(--color-on-dark);
+}
+
+.ds-button:disabled,
+.ds-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ds-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  border-bottom: 0.09375rem solid currentColor;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ds-text-link:hover,
+.ds-text-link:focus-visible {
+  color: var(--color-primary-dark);
+}
+
+@media (max-width: 43.75rem) {
+  :root {
+    --text-body: 1rem;
+    --text-eyebrow: 0.6875rem;
+    --page-gutter: 1.375rem;
+    --section-space: 4rem;
+    --card-gap: 1.375rem;
+  }
 }
