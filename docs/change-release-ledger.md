@@ -11677,7 +11677,7 @@
 - Required validation: `PASS`; evidence: Root backend Phase 1/3/5 contracts、TypeScript/build、frontend 9 targeted tests、TypeScript、target/full lint、96/96 page Next build、Feature Registry 与 ledger coverage 均通过
 - Shared-hunk review: `PASS`; evidence: both selected Root CRLs own the shared FR-029 and Phase 5 test updates; latest Dev media-storage rules were retained during hunk-level reconciliation
 - Generated-file review: `PASS`; evidence: backend build 产生的 10 个 tracked `dist` 差异已精确反向清理；候选无未跟踪文件、依赖目录、缓存或构建产物
-- Technical state: `candidate`
+- Technical state: `verified`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested “OK 把这三个提交推送” for the three listed CRLs; push authorization must be renewed after exact commit SHA exists
 - Independent review: `NO-GO`; evidence: reviewer found the zero-value settlement document failure, empty partner-submission object mismatch, and unrelated FR-031/FR-032 date drift
 - Action conclusion: `BLOCKED`; blockers: reviewer findings required source and regression-test changes
@@ -37563,6 +37563,128 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Fonts are loaded through the Next.js font pipeline; the production build must confirm font retrieval and bundling.
 - The homepage/shared shell now uses the contract. Other guest routes will be migrated in later commits in this same CRL; until then, those route modules still contain old local visual rules.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-010 — Classic Burgundy property catalogue and detail
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 22:24 AEDT
+- **Request:** Continue the approved A - Classic Burgundy guest-site visual pass across the public property catalogue and property detail route without changing copy, data, search, date, enquiry, booking or SEO behavior.
+- **Outcome:** The property catalogue now uses the lighter A hero treatment, tokenized search controls and balanced equal-height cards; property detail uses the same central palette, type scale and three action styles, plus the shared original-logo footer.
+
+### Implementation
+
+- Previous behavior: `/properties` and `/properties/[id]` retained the legacy orange-red accent, local font aliases, several one-off action styles and a duplicate detail footer referencing a non-original placeholder asset.
+- New behavior: both routes consume the central A colour, font, type, radius and action tokens; catalogue cards align copy with image edges and balance titles; the detail route preserves its existing interactive gallery, dates, guests, map and enquiry behavior while sharing the standard footer.
+- Key decisions: keep filter chips, date controls, steppers, map controls and compact save/share controls as task-specific controls rather than introducing CTA variants; use the shared primary, secondary and arrow-link primitives for all calls to action; derive overlays and shadows only from approved central tokens.
+
+### Files / Areas
+
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — modified: apply shared action primitives to catalogue actions and preserve the property-card structure.
+- `booking-frontend/src/app/properties/properties.module.css` — modified: implement the lighter A catalogue hero, tokenized search/filter drawer, balanced equal-height cards, responsive layout and approved section backgrounds.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — modified: use shared actions and the shared original-logo footer without changing property, date, guest, map or enquiry logic.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — modified: replace legacy orange/red, local fonts and one-off type sizes with the central design tokens while preserving detail-page layout and controls.
+- `docs/change-release-ledger.md` — modified: record this property-surface design unit and exact local candidate evidence.
+
+### Impact / Dependencies
+
+- API: none; existing public property and read-only availability calls are unchanged.
+- Database / migration: none.
+- Config / environment: none.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261206-009` local commits `9745d1c6ca0150b49a04d823094e56055c5d0838` and `3c36728ec1992369d54aaffea0cc452bcf1da865` for the central tokens and shared shell.
+- Related units: `root/CRL-20261206-009`.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings only.
+- `npm run test:properties --prefix booking-frontend` — passed: 13/13; existing Node module-type warning only.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 24/24; existing Node module-type warnings only.
+- `npm run test:legal --prefix booking-frontend` — passed: 3/3.
+- `npm run test:seo --prefix booking-frontend` — passed: 4/4.
+- `git diff --check` — passed.
+- Production build and browser screenshots — not run yet; required after all guest routes complete the visual pass.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`; candidate contains four existing `booking-frontend` files only.
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `0343299731756c465e6737849e85f55c25faa21067e0fa45c6746365a76dec9b`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `5662b9fbba83f8dbcfec5c3b69f4a2ac163485454931496e446d39592887b007`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `7ddaa9f3c2ae4f8a3d58b6880444e61a097452819fcdedf8b6890db0d830f87e`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `8584f0b8290706c488fd4d8be7483b33811e580933a9df0fb6fbe8cbe0d641fe`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `875a0db9a5d6e3a4d9539a894950d76f9c0fc43d57b844cce695bd5b35cbbbcc`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `c39d3fcbfdc8fdf5ff6b93447e124816cd511830833f9d4fcc014c5e01a5b531`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `0f88ab9e1aa16ea866a89bebdc75f9027439ec9210e74043a8d9da004255a27d`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `288997f1932b5fe4be97dbc06120f8f900674a2bcef3b21b9a44ef758e6fe698`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `2cc25bac3db2e7a61db68483592a9d8a3bdb1a47caea39dae2ed68d06b06de5e`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `31f0ec8dbd0848437a018ae76ff0ba756c1c9313a0c88b11274cbb4c1a7e282a`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `33a5039bbe03dbdce3fb7279d96e9935f16fd162cfcf928b0f24835813fee7ba`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `3a7cbcb4613b543add2566df6a20461eaebd94586ee68cb9f5db7c69e033d5ce`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `44793252f83ea50d4e0f1823c5e3532734d074dc740fa04ab2b10b682df76e98`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `4a3d49cdc53b125c6924e4b802227939ab86afcdf3491a526a69b2c1b6c1b619`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `6a29a3031d5804c57c36f3df8ac214d14789988918c51032fc9e6830c8b013e3`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `7299229b3104692364a7dfd3579953b197374f70fc504d3a5ad5633c55176045`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `99c7b8a602fb7f9b362d4fc7168079423f30b9cbb7ced06dacc35f8147c128c8`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `afbc35fb105c39145b09975090caf1382774257f40d04377608983ee46f17dd1`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `c477c47ef9cb51cca12732d31298e2f25f7de1d89a37e3fcdf10f3f529e17b3b`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `cb2359bca00c8467adff27bf2cb7e800f42bac7758c1ee4f8ec2ecc9f8887417`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `e7c46e6488297f8cd2cff2fb64d7940760a0aec774e17a7c36cacc61d1a7a1c4`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `13e8fb7ff54d9154d6988f5fae8d27c0fe830d908a5e14da3c045359f286f3ba`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `71e493d363d94f7197c16606a5677bcf166063e3463da1e725a3716521e164a4`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `983ac6d095922ad0e21e8afa08082b120d3a3324951e78b60759697f0243090b`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `31acfc806b0a7a5a741e216ea73e8465132cf1ba6795b333567e24bf2e3e15d0`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `3b5e752309e6fa86ecc71e892ca761a7ecc22fc72dffbb17d8e8affdff153f66`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `3e53625576d6f1eb542e0ea54b0e56f1ad90d4d1244bb4b3de9322670851ff62`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `52eb302381e64538586fa4d0f2d24edfa9c7e20a6318299eb1a420527f50f79d`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `b77385509c291bf6c1dd03b6b7680eee525ccc49fec046581f29d4b3367329aa`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `c5fc7ebcf8b58684520bc099dda8d3720b120569e4e09f539eeb51174a79379b`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `9e504bebf9296c64aa1b35b49e91da5de4f2f804e42febf49de7e66bb7511ec7`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `9eed8c7f3b7521f2289ebc5bd1edf2a06a813bc9740263524bab171c80801490`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `9f051bb3c372a4f67feeae761cd6bc330b7512046be5eacbdb1643326e1e76c4`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `e90a5aa8304368186609cf15edacc9ef5c22f88bec4af26535c3daf9a6cb8436`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `a4f6eac0997df2c23a30688402025f87f1561fc3242797110a1ec2ce514e46bf`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `ea69b57564550267088609d7daacf0814314e9794d591dc91c654bab09b58a6d`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `cc44a412183556ac633b3af9bdcaf85c4e229ef9bb4339dc7d8225a5ff2fb1ce`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `cf3488acb1aa591822ad2f80f33fc08ad742e45a8398925fcb956bd04b928238`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `120cb8534721d4746a7f9288306107226e1c2f7d8c6ed864a377010dadc97117`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `5993a7dc434776a84e01884a808cd4f58a307d578a1e0fe01793608c52e2a797`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `ae251e11c0acb353bd9da67224c69dede2c953f5a170c8e353097f8bfa361b42`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `e35095a99e7ca05bf27bd4dd4290cddabf495fff96ea622927a0d42322b90410`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `e3fecc49494b43dfc6ff81eae8cd3bef39255e28d718d0278f6512c9f5a04ace`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `ec455f46afc52d4e39ff211f0839697bd08a1f78ec64c22f5e59243d560bfb91`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `ed9e5a06c9e844b293876a3782d75420792cafb600f02b4e53abf90a818a4aac`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `f087e8f859f5de552273f050c9fc1b24afd80393ffc57d0e3ed1b759ccf788c6`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `fed78b104f4723f508f7e05de1627c8e17f7cd3c693b9727550f9653991ea251`
+
+### Release Attempts
+
+#### RA-20261206-018
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-010`
+- Selected CRL identities: `root/CRL-20261206-010`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `3c36728ec1992369d54aaffea0cc452bcf1da865`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
+- Candidate patch SHA-256: `3e0269323a321d4eb4851d33423140802b9eaf16e72c40bd0a736fc93aab0630`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-009@3c36728ec1992369d54aaffea0cc452bcf1da865` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
+- Required validation: `PASS`; evidence: typecheck, lint, 13/13 properties, 24/24 property-detail, 3/3 legal, 4/4 SEO and diff check passed; after review fixes, typecheck, lint, 13/13 properties, 24/24 property-detail and diff check passed again; lint has existing image-element warnings only.
+- Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the four property catalogue/detail files listed above.
+- Generated-file review: `PASS`; evidence: no generated output, image asset, environment file, cache, dependency artifact or package change is included.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested small local `design-a(N)` commits and prohibited remote actions.
+- Independent review: `GO`; evidence: the superseded `f0d170406b767946415771d4caaed5863dc12a8b709b680a32e5b17079e7fdde` candidate received NO-GO for two P1 and one P2 style-contract findings; the exact revised-candidate re-review reproduced fingerprint `3e0269323a321d4eb4851d33423140802b9eaf16e72c40bd0a736fc93aab0630`, confirmed all findings closed, checked 5 staged files / 47 non-ledger hunks and found no P0/P1/P2, scope, secret, generated-file or production-write risk.
+- Action conclusion: `GO`; blockers: none for this exact local property catalogue/detail commit. Full build and production screenshots remain required for the complete design pass.
+
+### Risks / Release Notes
+
+- The detail CSS changes are intentionally visual only, but production-browser inspection remains required to catch responsive overlaps, image crops and horizontal scrolling.
+- The complete guest-site build and screenshots are deferred until remaining guest routes have adopted the design system.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Rollback: revert the four property catalogue/detail file changes; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 

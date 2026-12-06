@@ -167,7 +167,7 @@ function ListingFilterControls({
           onOpenChange={(open) => setOpenSelect(open ? 'guests' : null)}
           onChange={(guests) => onChange({ ...filters, guests })}
         />
-        {showSubmit ? <button className={styles.showButton} type="submit">Show stays <img src="/homepage/icon-arrow-right.svg" alt="" /></button> : null}
+        {showSubmit ? <button className={`ds-button ds-button--primary ${styles.showButton}`} type="submit">Show stays <img src="/homepage/icon-arrow-right.svg" alt="" /></button> : null}
       </div>
 
       <div className={styles.filterGroups}>
@@ -248,7 +248,7 @@ function PropertyCard({ property, filters }: { property: GuestSiteProperty; filt
       </Link>
       <div className={styles.cardFooter}>
         {startingPrice ? <span>{startingPrice}</span> : null}
-        <Link href={contactHref}>Check availability <img src="/homepage/icon-arrow-right.svg" alt="" /></Link>
+        <Link className="ds-text-link" href={contactHref}>Check availability <img src="/homepage/icon-arrow-right.svg" alt="" /></Link>
       </div>
     </article>
   )
@@ -440,7 +440,7 @@ export default function PropertiesClient({
           <form className={styles.filterShell} onSubmit={submitDesktop} data-desktop-filters>
             <div className={styles.filterHeading}>
               <div><p className={styles.eyebrow}>Search the collection</p><h2 id="search-title">Shape your stay.</h2></div>
-              <button className={styles.clearButton} type="button" onClick={clearAppliedFilters}>Clear all</button>
+              <button className={`ds-button ds-button--secondary ${styles.clearButton}`} type="button" onClick={clearAppliedFilters}>Clear all</button>
             </div>
             <ListingFilterControls idPrefix="desktop" filters={desktopDraft} areas={areas} errors={desktopErrors} showSubmit onChange={setDesktopDraft} />
             <div className={styles.desktopActions}>
@@ -468,7 +468,7 @@ export default function PropertiesClient({
             <div className={styles.statusPanel} role="alert">
               <strong>We could not load the property collection.</strong>
               <span>{feedMessage}</span>
-              <button className={styles.outlineButton} type="button" onClick={retryProperties}>Retry</button>
+              <button className={`ds-button ds-button--secondary ${styles.outlineButton}`} type="button" onClick={retryProperties}>Retry</button>
             </div>
           ) : null}
           {feedStatus === 'empty' ? (
@@ -481,7 +481,7 @@ export default function PropertiesClient({
             <div className={styles.statusPanel} role="status">
               <strong>No properties match these filters.</strong>
               <span>Try a different area, group size, bedroom count or property type.</span>
-              <button className={styles.outlineButton} type="button" onClick={clearAppliedFilters}>Clear filters</button>
+              <button className={`ds-button ds-button--secondary ${styles.outlineButton}`} type="button" onClick={clearAppliedFilters}>Clear filters</button>
             </div>
           ) : null}
           {feedStatus === 'ready' && filteredProperties.length ? (
@@ -512,8 +512,8 @@ export default function PropertiesClient({
               <div className={styles.honestyNote} role="note"><strong>Keep your stay preferences.</strong><span>Your selected dates are passed to the property page and enquiry form.</span></div>
             </div>
             <div className={styles.drawerActions}>
-              <button className={styles.clearButton} type="button" onClick={() => { setMobileDraft(DEFAULT_PROPERTY_LISTING_FILTERS); setMobileErrors({}) }}>Clear all</button>
-              <button className={styles.showButton} type="button" onClick={applyDrawer}>Show {mobileResultCount} {mobileResultCount === 1 ? 'stay' : 'stays'}</button>
+              <button className={`ds-button ds-button--secondary ${styles.clearButton}`} type="button" onClick={() => { setMobileDraft(DEFAULT_PROPERTY_LISTING_FILTERS); setMobileErrors({}) }}>Clear all</button>
+              <button className={`ds-button ds-button--primary ${styles.showButton}`} type="button" onClick={applyDrawer}>Show {mobileResultCount} {mobileResultCount === 1 ? 'stay' : 'stays'}</button>
             </div>
           </section>
         </div>
