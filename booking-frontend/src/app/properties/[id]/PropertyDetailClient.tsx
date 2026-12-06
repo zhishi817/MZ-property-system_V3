@@ -13,6 +13,7 @@ import {
   sortAmenitiesForDisplay,
 } from '../../../lib/amenityPresentation'
 import type { GuestSiteAvailability, GuestSiteConfig, GuestSiteProperty, GuestSiteStayService } from '../../../lib/guestSite'
+import { SITE_CONTACT } from '../../../lib/siteConfig'
 import HomeHeader from '../../home/HomeHeader'
 import { SITE_NAV_ITEMS } from '../../home/siteNavigation'
 import { publicPropertyFaq } from '../../../lib/publicPropertyFaq'
@@ -557,9 +558,6 @@ export default function PropertyDetailClient({
   const stayServices = publicStayServices(property?.stay_services)
   const commonQuestions = publicPropertyFaq(initialConfig?.faq_items)
   const hasQuestions = stayServices.length > 0 || commonQuestions.length > 0
-  const contactEmail = String(initialConfig?.contact_email || 'info@mzproperty.com.au').trim()
-  const contactPhone = String(initialConfig?.contact_phone || '+61 434 782 499').trim()
-  const contactAddress = String(initialConfig?.contact_address || '130 Gladstone St, South Melbourne, VIC 3205').trim()
 
   useEffect(() => {
     const selected = Number(form.guests)
@@ -804,7 +802,7 @@ export default function PropertyDetailClient({
         </section>
       </main>
 
-      <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}<EditorialLinks section="menu" /></div><div><h2>Contact</h2><a href={`mailto:${contactEmail}`}>{contactEmail}</a><a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}>{contactPhone}</a><address>{contactAddress}</address></div><div><h2>Legal</h2><EditorialLinks section="legal" /></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd</div></footer>
+      <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}<EditorialLinks section="menu" /></div><div><h2>Contact</h2><a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a><a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a><a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">WhatsApp</a><address>{SITE_CONTACT.address}</address></div><div><h2>Legal</h2><EditorialLinks section="legal" /></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd</div></footer>
       <div className={styles.mobileStayBar} data-mobile-stay-bar><button type="button" onClick={(event) => openDialog('dates', event.currentTarget)}><span>{form.checkin && form.checkout ? `${formatDateDisplay(form.checkin)} – ${formatDateDisplay(form.checkout)}` : 'Choose dates'}</span><small>Price confirmed by the team</small></button><button className={styles.primaryButton} data-date-dialog-trigger type="button" onClick={(event) => openDialog('dates', event.currentTarget)}>Select dates <Icon name="arrow" /></button></div>
 
       {dialog ? <div className={styles.dialogOverlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><div ref={dialogRef} className={`${styles.dialog} ${dialog === 'dates' ? styles.dateDialog : ''} ${dialog === 'photos' ? styles.photoDialog : ''}`} role="dialog" aria-modal="true" aria-labelledby="property-dialog-title"><button className={styles.dialogClose} type="button" onClick={closeDialog} disabled={enquiryPending}>Close <Icon name="close" /></button>

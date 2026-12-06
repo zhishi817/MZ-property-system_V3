@@ -17,7 +17,8 @@ function loadTypeScriptModule(relativePath, replacements = {}) {
   return module.exports
 }
 
-const homepage = loadTypeScriptModule('src/lib/homepage.ts')
+const siteConfig = loadTypeScriptModule('src/lib/siteConfig.ts')
+const homepage = loadTypeScriptModule('src/lib/homepage.ts', { './siteConfig': siteConfig })
 const carousel = loadTypeScriptModule('src/lib/carouselMath.ts')
 const homepageServer = loadTypeScriptModule('src/lib/homepageServer.ts', {
   './homepage': homepage,
@@ -95,7 +96,10 @@ test('homepage CMS mapping preserves approved Mission/address fallbacks and uses
   assert.equal(configured.status, 'ready')
   assert.equal(configured.content.heroTitle, 'Configured homepage title')
   assert.deepEqual(configured.content.heroImages, ['/uploads/hero-one.jpg', 'https://images.example/hero-two.jpg'])
-  assert.equal(configured.content.contactEmail, 'hello@example.com')
+  assert.equal(configured.content.contactEmail, 'info@mzproperty.com.au')
+  assert.equal(configured.content.contactPhone, '+61 434 782 499')
+  assert.equal(configured.content.contactWhatsapp, 'https://wa.me/61434782499')
+  assert.equal(configured.content.contactAddress, '130 Gladstone St, South Melbourne VIC 3205')
   assert.equal(configured.content.missionOwner, homepage.DEFAULT_HOMEPAGE_CONTENT.missionOwner)
   assert.equal(configured.content.missionGuest, homepage.DEFAULT_HOMEPAGE_CONTENT.missionGuest)
 
@@ -224,8 +228,11 @@ test('homepage branding uses a square favicon and the current footer address', (
   assert.match(layoutSource, /\/homepage\/mz-mark-v2\.svg\?v=20261017-1/)
   assert.doesNotMatch(layoutSource, /icons:\s*\{\s*icon:\s*['"]\/homepage\/brand-source\.png/)
   assert.match(homeSource, /<SiteFooter content=\{content\}/)
-  assert.match(footerSource, /content\.contactAddress/)
-  assert.match(homepageSource, /130 Gladstone St, South Melbourne, VIC 3205/)
+  const siteConfigSource = fs.readFileSync(path.resolve(__dirname, '../src/lib/siteConfig.ts'), 'utf8')
+  assert.match(footerSource, /SITE_CONTACT\.address/)
+  assert.match(siteConfigSource, /130 Gladstone St, South Melbourne VIC 3205/)
+  assert.match(siteConfigSource, /tel:\+61434782499/)
+  assert.match(siteConfigSource, /https:\/\/wa\.me\/61434782499/)
   assert.doesNotMatch(homepageSource, /contactAddress:\s*['"]87 Gladstone St, South Melbourne/)
   assert.match(stylesSource, /filter:invert\(1\) grayscale\(1\) brightness\(1\.35\)/)
   assert.doesNotMatch(stylesSource, /footerBrand img\{filter:brightness\(0\) invert\(1\)/)
@@ -299,7 +306,7 @@ test('Contact is a real shared-navigation route using the durable enquiry bounda
   assert.ok(pageSource.indexOf('setValues(EMPTY_VALUES)') > pageSource.indexOf("if (!response?.ok || !response.id) throw"))
   assert.match(pageSource, /DEFAULT_HOMEPAGE_CONTENT/)
   assert.doesNotMatch(pageSource, /EnglishDatePicker|checkIn|checkOut|name="guests"|enquiry-intent/)
-  assert.match(homepageSource, /130 Gladstone St, South Melbourne, VIC 3205/)
+  assert.match(pageSource, /SITE_CONTACT/)
   assert.doesNotMatch(pageSource, /fetch\s*\(/)
 })
 

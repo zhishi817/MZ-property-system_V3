@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { postJSON } from '../../lib/api'
 import { DEFAULT_HOMEPAGE_CONTENT } from '../../lib/homepage'
+import { SITE_CONTACT, SITE_MAP_URL } from '../../lib/siteConfig'
 import HomeHeader from '../home/HomeHeader'
 import SiteFooter from '../home/SiteFooter'
 import home from '../home/home.module.css'
@@ -22,8 +23,6 @@ const EMPTY_VALUES: FormValues = {
   currentUse: '',
   message: '',
 }
-
-const MAP_URL = 'https://www.google.com/maps/search/?api=1&query=130%20Gladstone%20St%2C%20South%20Melbourne%2C%20VIC%203205'
 
 type ContactSelectProps = {
   name: 'propertyType' | 'currentUse'
@@ -356,8 +355,9 @@ export default function ContactPage() {
           <div className={s.heroIntro}>
             <p>Planning a stay, looking for someone to manage your short-term rental, or getting your property ready for guests or sale? Tell us what you need.</p>
             <p className={s.previewNotice}>Use the form below to reach the MZ Property team.</p>
-            <a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a>
-            <a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a>
+            <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
+            <a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a>
+            <a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">WhatsApp</a>
           </div>
         </section>
 
@@ -374,8 +374,9 @@ export default function ContactPage() {
               <h3>Talk to our team.</h3>
               <p>For booking questions, property management or staging, start with the form or contact us directly.</p>
               <dl>
-                <div><dt>Email</dt><dd><a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a></dd></div>
-                <div><dt>Phone</dt><dd><a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a></dd></div>
+                <div><dt>Email</dt><dd><a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a></dd></div>
+                <div><dt>Phone</dt><dd><a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a></dd></div>
+                <div><dt>WhatsApp</dt><dd><a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">Message us</a></dd></div>
               </dl>
             </aside>
 
@@ -431,8 +432,8 @@ export default function ContactPage() {
             <article>
               <span>Existing bookings</span>
               <p>For help with an existing stay, contact the MZ team through the verified channels below.</p>
-              <a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a>
-              <a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a>
+              <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
+              <a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a>
             </article>
           </section>
         </section>
@@ -441,11 +442,11 @@ export default function ContactPage() {
           <div className={s.locationCopy}>
             <p className={s.eyebrow}>Visit our office</p>
             <h2 id="location-title">South Melbourne,<br /> close to the city.</h2>
-            <address>{content.contactAddress}</address>
+            <address>{SITE_CONTACT.address}</address>
             <p>Please contact the team before planning a visit; walk-in availability and office hours are not listed here.</p>
-            <a className={s.directionsLink} href={MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
+            <a className={s.directionsLink} href={SITE_MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
           </div>
-          <div className={s.mapPlaceholder} role="img" aria-label={`Office location for ${content.contactAddress}`}>
+          <div className={s.mapPlaceholder} role="img" aria-label={`Office location for ${SITE_CONTACT.address}`}>
             <span>Office location</span>
             <strong>130</strong>
             <b>Gladstone St</b>

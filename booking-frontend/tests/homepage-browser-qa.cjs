@@ -93,7 +93,7 @@ async function checkViewport(browser, config) {
     assert.match(await freshTab.locator('link[rel="icon"]').getAttribute('href') || '', /\/homepage\/mz-mark-v2\.svg\?v=20261017-1$/, 'fresh tab did not receive the versioned square favicon')
     await freshTab.close()
   }
-  assert.equal(await page.locator('h1').textContent(), 'Hosting Made Simple,Stay Made Memorable')
+  assert.equal(await page.locator('h1').textContent(), 'Hosting Made Simple, Stay Made Memorable')
   for (const id of ['home', 'properties', 'records', 'story', 'qualities', 'testimonials', 'contact']) {
     await page.locator(`#${id}`).waitFor({ state: 'visible' })
   }
@@ -105,7 +105,7 @@ async function checkViewport(browser, config) {
     'For property owners, our goal is to make owning a home more rewarding, easier, and less stressful.',
     'For guests, we aim to offer a welcoming home base that makes every Melbourne stay feel personal and memorable.',
   ], `${config.name} Story / Mission copy changed`)
-  assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), '130 Gladstone St, South Melbourne, VIC 3205', `${config.name} footer address is stale`)
+  assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), '130 Gladstone St, South Melbourne VIC 3205', `${config.name} footer address is stale`)
   const footerLogo = page.locator('footer img[alt="MZ Property"]')
   const footerLogoMetrics = await footerLogo.evaluate((image) => ({
     naturalRatio: image.naturalWidth / image.naturalHeight,

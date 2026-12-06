@@ -37359,6 +37359,146 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no credentials, tokens, bank details, `.env` content, raw storage keys or customer exports were added. The test record uses existing synthetic `cleaner-1` data and authenticated proof media already present in Preview.
 - Rollback: revert the three settlement frontend file changes and remove this task's appended settlement-modal section from `design-qa.md`; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-002 — Canonical public contact details and guest-copy typo fixes
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 14:35 AEDT
+- **Request:** Use the confirmed phone, WhatsApp, office address and email everywhere on the guest site, centralise those values, and correct the specified public copy typos.
+- **Outcome:** Public contact renderers now share one configuration, stale CMS contact values cannot override the confirmed details, the homepage heading includes its missing space, and the Netflix FAQ question is grammatically correct.
+
+### Implementation
+
+- Previous behavior: guest contact values were duplicated or sourced from editable configuration, the homepage line break removed the visible space after its comma, and the legacy Netflix FAQ question could render as “Can I watch the Netflix?”.
+- New behavior: public pages use `SITE_CONTACT`, including canonical `tel:` and WhatsApp links; the heading and FAQ wording are corrected.
+- Key decisions: retain CMS contact fields in API types for compatibility, but do not render them publicly; do not change the unverified “Long stay enqiure welcome” value because it is absent from source and may be CMS/database content.
+
+### Files / Areas
+
+- `booking-frontend/src/lib/siteConfig.ts` — define canonical public contact details and office map URL.
+- `booking-frontend/src/lib/homepage.ts` — expose canonical contact values through existing homepage content without allowing stale CMS overrides.
+- `booking-frontend/src/lib/publicPropertyFaq.ts` — correct the known Netflix FAQ question while retaining its safe equipment answer.
+- `booking-frontend/src/app/HomeClient.tsx` — use canonical contact details in the legacy home renderer.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — use canonical email, phone, WhatsApp, address and map URL.
+- `booking-frontend/src/app/home/HomePage.tsx` — retain a visible space after the comma across the hero line break.
+- `booking-frontend/src/app/home/SiteFooter.tsx` — use canonical contact links and address.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — use canonical contact links and address in the detail footer.
+- `booking-frontend/package.json` — include the public FAQ regression in the property-detail contract suite.
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — align the optional browser assertion with the canonical address.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — align optional browser assertions with the corrected hero and address.
+- `booking-frontend/tests/homepage-cms-browser-qa.cjs` — assert stale CMS address data does not override the canonical public address.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — cover canonical public contact behavior and configuration.
+- `booking-frontend/tests/public-property-faq.test.mjs` — cover the corrected Netflix question.
+- `docs/change-release-ledger.md` — record this item 2 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: none; existing payload compatibility is preserved.
+- Database / migration: none; no database command was run and no CMS data was changed.
+- Config / environment: none.
+- Dependencies: `root/CRL-20261206-001@2e0211cffbff7ebef6d0c3b1e388412bca2ea270`; this item builds on the preceding guest-copy cleanup.
+- Related units: `root/CRL-20261206-001`; its committed-state receipt is `44ac3d899887dc7e9212be4c58a0035326abe117`.
+
+### Validation
+
+- `npm run test:homepage --prefix booking-frontend` — passed: 19/19 tests.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 22/22 tests, including the newly wired FAQ regression; existing Node module-type warning only.
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `git diff --check` — passed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/src/lib/siteConfig.ts` is the only new file and is intentional.
+- `booking-frontend/package.json` — SHA-256: `b41f2b79f50bc987d4431d6a76ccd27a9489ef11ff8b52e3d4ba75f28884ec62`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `232f170a593594ca283d50f7f6eef5bb6f7c15f3ced06887e5e55408d61b29ce`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `3f95b3bcf2514d3bf2a1aa172a31693015b7113e21a4bd454d504d6b48dfbc21`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `4078f96b3fa377c6ce0727dd2177a5783f9e83c9c36d3a2c0e776bfbaf60353e`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `50830d3bb135981efb773ed045c2a946b76f3e19c877d7df89f70a650f7e6e27`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `7d73107fe4c2aa9bd5f682dd3a593c505ff563e2f8f0be3e093061a46e59bb8f`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `bb79c8926dfa85157372d44692a6623962b0cf1c1b52773c715fe1c3f4746850`
+- `booking-frontend/src/app/HomeClient.tsx` — SHA-256: `da0b8c277ef7d9246d909356770e117325a233ccf29a1e246146ce25c0c557fc`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `2950bc7df635cb78665a359fcc45a8321e96facfd95519799feafc023fdcc758`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `47ac47a557287ce9e88168eccce7a9bc4891a230949105f624c8914e7cba1877`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `5b5d1f89f13f95aa7e7a9ddfc23f47821e5f46a1491d2417ea8be8895aed085e`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `6f218ce59aa5b933c93f5d735450836c410b52e4c81cbc419ea8f220444042ad`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `a1ff754f62ba3b77b24784dbf79bd977db1ea64fb049fe0dc15aed34dcebbb00`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `a57e9992b2c17f31b521d9bea55f2112d23d7c659f29a491acf4e32e091ec241`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `b184c2fba7d80d077f6859e4696225752b4cad13263b1b56398f62ddff26b897`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `b48b452ab39cf25421682fa23e7394339ee10b7b851d8a0e1b212214bee12de8`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `4c8cab2be6d62c292d52e59ecfaafca966ab83d0af26cab2d6a3677341706edb`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `09e2d441f54e6022efb8ed40822a20abe989d4aba8202d95bdc5f294bd4046e0`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `2aa844875b2c046b200861991464bf240ca98c5d7e2747b87232bbdd193aea16`
+- `booking-frontend/src/app/home/SiteFooter.tsx` — SHA-256: `99c6fbdc0e65fd62b264fb0581edbf1ab8ce9b570d595a3a4386c1ec3d699ab7`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `1d9e90c0e23a961d0e6ef00c08a9910ca15453cdb73d0f30e7af43b554553230`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `4d6c73766e2a9ae2c56aa05f5ecfc9dcf138b4a8ae2cdf78b0dd864da97b38cd`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `e3b6b7bcd27a5436d4b317d4de4a793e869f3f1f2b9cca3af1cb49742d1c5c55`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `02b5590343cd8c82233980ab74955243938cb4bcf4075486de2ae7cc4c266fa5`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `492bb00a904df3af3f9ddb7615f98c5d178983c43935fe27fd262d53233adb03`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `98d47cd9d6023181a2551c6820099159d1408c162f075cfb2a0c05647ef95989`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `f082aee5aeeec07446289934b389d379198b0c844119c9a851fd70f87d741b51`
+- `booking-frontend/src/lib/homepage.ts` — SHA-256: `f15965cd6645ff781e0e87ce1453ab14caf157422afa871e45975ecdbddd2df7`
+- `booking-frontend/src/lib/publicPropertyFaq.ts` — SHA-256: `e4701166738c7bddd0f272080096b688b495d7b85c762bd57ec773def2c6e8a0`
+- `booking-frontend/src/lib/siteConfig.ts` — SHA-256: `465e374dea6676e00537912f1316bcf7333f5e458efec5df1727e4a28855fba3`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `ffb570bb9bca1d4d0e7e234166237d2a46042c23927888605db403d782e11521`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `11974422df613f8bb3e54b45f844c74c81d010677823e0ef4fd53dbd86c248c6`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `8b92cd20888e8dd437d9ee279f548f7139733976c37b2b3af88c285b6b291694`
+- `booking-frontend/tests/homepage-cms-browser-qa.cjs` — SHA-256: `8ea646300852d94614d84b94072cc5df3710fd8c363fe55b289a26da60f97758`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `5e68da4c0c3de420f11e1ff6f2737bf85b3af5e40e2d909ea57e79a37462b1fb`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `788530e005b583aa058f72d57d5379c7b2dac2415a83b2387d996b2625ff4c95`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `a51fa31cb89bcfb5f64b5293f5703b46229e3283f7178e3d72d541ba750aad65`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `fd9e4e2a3e44418b3edbff1a5e8c6df2d6ee09420532af4b9b3702d5e1480634`
+- `booking-frontend/tests/public-property-faq.test.mjs` — SHA-256: `e35d61883d4371a1f2d2495ffaa99ad21b6acde9dde7cb1b1691b4cb713ae27e`
+
+### Release Attempts
+
+#### RA-20261206-003
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-002`
+- Selected CRL identities: `root/CRL-20261206-002`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06 14:02:09 AEDT`.
+- Incremental parent: `2e0211cffbff7ebef6d0c3b1e388412bca2ea270`; committed `root/CRL-20261206-001` on this branch. The candidate fingerprint is the exact incremental parent-to-index content diff excluding the ledger.
+- Candidate patch SHA-256: `fd86210624513e630cbe28fcf34792812e0497c5016eaf8a354cbe2a4f6cd60e`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-001@2e0211cffbff7ebef6d0c3b1e388412bca2ea270`; item 2 builds on the item 1 guest-copy cleanup committed earlier on the selected branch.
+- Required validation: `PASS`; evidence: homepage 19/19, property detail/FAQ 22/22, booking frontend typecheck and diff check passed.
+- Shared-hunk review: `PASS`; evidence: the worktree was clean after item 1 and only item 2 paths are in the candidate.
+- Generated-file review: `PASS`; evidence: no generated files, environment files, caches or dependency artifacts are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `NO-GO`; evidence: implementation and safety review found no P0/P1/P2 code defect, but identified two P1 ledger-evidence gaps and one P2 item-boundary issue.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; the missing dependency/commit receipts and unused SEO constant are corrected in RA-20261206-004.
+
+#### RA-20261206-004
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-002`
+- Selected CRL identities: `root/CRL-20261206-002`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06 14:02:09 AEDT`.
+- Incremental parent: `44ac3d899887dc7e9212be4c58a0035326abe117`; ledger-only receipt for committed `root/CRL-20261206-001@2e0211cffbff7ebef6d0c3b1e388412bca2ea270`. The candidate fingerprint is the exact incremental parent-to-index content diff excluding the ledger.
+- Candidate patch SHA-256: `d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-001@2e0211cffbff7ebef6d0c3b1e388412bca2ea270`; item 2 builds on the item 1 guest-copy cleanup committed earlier on the selected branch.
+- Required validation: `PASS`; evidence: homepage 19/19, property detail/FAQ 22/22, booking frontend typecheck and diff check passed on the corrected candidate.
+- Shared-hunk review: `PASS`; evidence: the worktree was clean after item 1 and only item 2 paths plus the item 1 evidence receipt are in the candidate.
+- Generated-file review: `PASS`; evidence: no generated files, environment files, caches or dependency artifacts are in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8`, reran the focused tests and typecheck, verified the corrected dependency topology, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit only.
+
+### Risks / Release Notes
+
+- Contact content delivered by the CMS remains in its API shape but is deliberately ignored by public renderers; authenticated CMS behavior is unchanged.
+- The source does not contain “Long stay enqiure welcome”; if it appears live, it is CMS/database content and was not modified under the no-database rule.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
 
 ## CRL-20260912-003 — 异议补充申报按费用规则自动计入周结算（root）
 

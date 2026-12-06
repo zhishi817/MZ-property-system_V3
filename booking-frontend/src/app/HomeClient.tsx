@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { resolveAssetUrl } from '../lib/api'
 import type { GuestSiteConfig, GuestSiteProperty } from '../lib/guestSite'
+import { SITE_CONTACT } from '../lib/siteConfig'
 import styles from './booking.module.css'
 import { resolveConfiguredText, useSiteCopy } from './siteContext'
 
@@ -128,9 +129,9 @@ export default function HomeClient({
     [activeRegion, properties],
   )
   const mapUrl = useMemo(() => {
-    const target = String(config.contact_address || '').trim()
+    const target = SITE_CONTACT.address
     return target ? `https://www.google.com/maps?q=${encodeURIComponent(target)}&output=embed` : ''
-  }, [config.contact_address])
+  }, [])
   const weekdays = locale === 'zh' || locale === 'zh-Hant' ? WEEKDAYS_ZH : WEEKDAYS_EN
   const checkinDate = parseIsoDate(search.checkin)
   const checkoutDate = parseIsoDate(search.checkout)
@@ -494,9 +495,9 @@ export default function HomeClient({
           <div className={`${styles.panel} ${styles.locationPanel}`}>
             {mapUrl ? <iframe className={styles.mapFrame} src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade" title="MZ Property location" /> : <div className={styles.mapFrame} />}
             <div className={styles.locationBody}>
-              <strong>{config.contact_address || t.addressPending}</strong>
+              <strong>{SITE_CONTACT.address}</strong>
               <div className={styles.muted} style={{ marginTop: 8 }}>
-                {config.contact_phone || config.contact_email || t.contactPending}
+                {SITE_CONTACT.phoneDisplay}
               </div>
             </div>
           </div>
@@ -545,11 +546,11 @@ export default function HomeClient({
           <div className={styles.contactGrid}>
             <div className={styles.panel}>
               <strong>{t.email}</strong>
-              <div className={styles.muted}>{config.contact_email || t.notSetYet}</div>
+              <div className={styles.muted}>{SITE_CONTACT.email}</div>
             </div>
             <div className={styles.panel}>
               <strong>{t.phoneWhatsApp}</strong>
-              <div className={styles.muted}>{config.contact_phone || config.contact_whatsapp || t.notSetYet}</div>
+              <div className={styles.muted}>{SITE_CONTACT.phoneDisplay}</div>
             </div>
           </div>
         </div>

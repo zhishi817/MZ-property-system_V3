@@ -138,7 +138,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
           <div className={s.heroShade} aria-hidden="true" />
           <div className={s.heroPanel}>
             <p className={s.eyebrow}>Melbourne stays &amp; property care</p>
-            <h1 id="hero-title">{heroTitleParts.map((part, index) => <span key={`${part}-${index}`}>{part}{index < heroTitleParts.length - 1 ? <br /> : null}</span>)}</h1>
+            <h1 id="hero-title">{heroTitleParts.map((part, index) => <span key={`${part}-${index}`}>{part}{index < heroTitleParts.length - 1 ? <> <br /></> : null}</span>)}</h1>
             <p>{content.heroSubtitle}</p>
             <a className={s.button} href="#properties"><span>Find Properties</span><img src="/homepage/icon-arrow-right.svg" alt="" /></a>
           </div>

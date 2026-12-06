@@ -1,3 +1,5 @@
+import { SITE_CONTACT } from './siteConfig'
+
 export type HomepageProperty = {
   id: string
   title: string
@@ -40,10 +42,10 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   storyIntro: 'Founded in Melbourne in October 2018, MZ Property connects property owners with travellers looking for a place to feel at home. Our work brings together two perspectives: the owner’s long-term investment and the guest’s experience of Melbourne.',
   missionOwner: 'For property owners, our goal is to make owning a home more rewarding, easier, and less stressful.',
   missionGuest: 'For guests, we aim to offer a welcoming home base that makes every Melbourne stay feel personal and memorable.',
-  contactEmail: 'info@mzproperty.com.au',
-  contactPhone: '+61 434 782 499',
-  contactWhatsapp: '',
-  contactAddress: '130 Gladstone St, South Melbourne, VIC 3205',
+  contactEmail: SITE_CONTACT.email,
+  contactPhone: SITE_CONTACT.phoneDisplay,
+  contactWhatsapp: SITE_CONTACT.whatsappHref,
+  contactAddress: SITE_CONTACT.address,
 }
 
 const LEGACY_CMS_COPY = new Set([
@@ -133,25 +135,11 @@ function configuredCopy(value: unknown, fallback: string, maxLength: number) {
   return candidate && !LEGACY_CMS_COPY.has(candidate) ? candidate : fallback
 }
 
-function configuredAddress(value: unknown) {
-  const candidate = text(value, 300)
-  if (!candidate) return DEFAULT_HOMEPAGE_CONTENT.contactAddress
-  const normalized = candidate.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-  if (normalized.startsWith('87 gladstone st ') || normalized === '87 gladstone st') {
-    return DEFAULT_HOMEPAGE_CONTENT.contactAddress
-  }
-  return candidate
-}
-
 export function homepageContentFromPayload(payload: unknown, status: HomepageContentFeed['status'] = 'ready'): HomepageContentFeed {
   if (!isRecord(payload)) return { status: status === 'error' ? 'error' : 'fallback', content: { ...DEFAULT_HOMEPAGE_CONTENT } }
   const heroImages = Array.isArray(payload.hero_background_urls)
     ? payload.hero_background_urls.map(publicImageUrl).filter(Boolean).slice(0, 12)
     : []
-  const emailCandidate = text(payload.contact_email, 180).toLowerCase()
-  const contactEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate)
-    ? emailCandidate
-    : DEFAULT_HOMEPAGE_CONTENT.contactEmail
   const content = {
     heroTitle: configuredCopy(payload.banner_title, DEFAULT_HOMEPAGE_CONTENT.heroTitle, 180),
     heroSubtitle: configuredCopy(payload.banner_subtitle, DEFAULT_HOMEPAGE_CONTENT.heroSubtitle, 360),
@@ -159,10 +147,10 @@ export function homepageContentFromPayload(payload: unknown, status: HomepageCon
     storyIntro: configuredCopy(payload.brand_story, DEFAULT_HOMEPAGE_CONTENT.storyIntro, 1400),
     missionOwner: DEFAULT_HOMEPAGE_CONTENT.missionOwner,
     missionGuest: DEFAULT_HOMEPAGE_CONTENT.missionGuest,
-    contactEmail,
-    contactPhone: text(payload.contact_phone, 80) || DEFAULT_HOMEPAGE_CONTENT.contactPhone,
-    contactWhatsapp: text(payload.contact_whatsapp, 80),
-    contactAddress: configuredAddress(payload.contact_address),
+    contactEmail: DEFAULT_HOMEPAGE_CONTENT.contactEmail,
+    contactPhone: DEFAULT_HOMEPAGE_CONTENT.contactPhone,
+    contactWhatsapp: DEFAULT_HOMEPAGE_CONTENT.contactWhatsapp,
+    contactAddress: DEFAULT_HOMEPAGE_CONTENT.contactAddress,
   }
   const usesCmsValue = (Object.keys(content) as Array<keyof HomepageContent>).some((key) => {
     if (key === 'missionOwner' || key === 'missionGuest') return false

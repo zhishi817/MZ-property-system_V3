@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit --incremental false",
     "test:homepage": "node --test tests/homepage-contracts.test.cjs",
     "test:properties": "node --test tests/property-listing.test.mjs tests/properties-listing-contracts.test.cjs",
-    "test:property-detail": "node --test tests/property-detail-contracts.test.cjs tests/amenity-presentation.test.mjs",
+    "test:property-detail": "node --test tests/property-detail-contracts.test.cjs tests/amenity-presentation.test.mjs tests/public-property-faq.test.mjs",
     "test:browser:homepage": "node tests/homepage-browser-qa.cjs",
     "test:browser:properties": "node tests/properties-listing-browser-qa.cjs",
     "test:browser:our-story": "node tests/our-story-browser-qa.cjs",
