@@ -37781,15 +37781,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `1f725ce67b7d54aafeaddca0c503193d5790c146`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Candidate patch SHA-256: `a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca`
-- Commit SHA: not committed
+- Commit SHA: `dd6c03f81cf637afc06527ca2dfae3e6c88ad775`
 - Dependencies: `root/CRL-20261206-006@a72d9007e6fdd59bd1c370b77b8204069180f5d2`; committed-state receipt `1f725ce67b7d54aafeaddca0c503193d5790c146`.
 - Required validation: `PASS`; evidence: booking frontend typecheck, property detail 24/24 and diff check passed after the tablet CSS fix; lint and homepage 21/21 remain passed from the immediately preceding candidate.
 - Shared-hunk review: `PASS`; evidence: only item 7 paths are modified after the item 6 receipt commit.
 - Generated-file review: `PASS`; evidence: no generated output, environment files, caches, dependency artifacts or migrations are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly selected all eight items for one local commit per item where practical and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: the reviewer reproduced fingerprint `a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca`, confirmed the 21/21 gate, reran booking typecheck and property detail 24/24, verified the 3-to-2-to-1 column cascade, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The content commit completed locally; it is not pushed, in a PR, merged or deployed.
 
 ### Risks / Release Notes
 
