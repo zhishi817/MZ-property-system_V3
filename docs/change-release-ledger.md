@@ -43475,15 +43475,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `2abd914494507a75beff9d405abf08a4bf0edb17`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Candidate patch SHA-256: `0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa`
-- Commit SHA: not committed
+- Commit SHA: `15f7533e1dc71b9640f8d770ba89c9deb74abeea`
 - Dependencies: `root/CRL-20261206-003@ce3fef55110406a258811799dd829c801f6a4a93`; committed-state receipt `2abd914494507a75beff9d405abf08a4bf0edb17`.
 - Required validation: `PASS`; evidence: legal 3/3, homepage 19/19, property detail 22/22, booking frontend typecheck and diff check passed after the review fixes; lint remains passed from RA-20261206-007 because the fixes only replace values/imports.
 - Shared-hunk review: `PASS`; evidence: only item 4 paths are modified after the item 3 receipt commit.
 - Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa`, confirmed 14/14 hunks, reran legal/typecheck/diff checks, verified both review fixes, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit only.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The local content commit completed; it is not pushed, in a PR, merged or deployed.
 
 ### Risks / Release Notes
 
