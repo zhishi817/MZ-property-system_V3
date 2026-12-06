@@ -311,7 +311,8 @@ test('public routes use one shared responsive site header', () => {
   const propertySource = fs.readFileSync(path.resolve(__dirname, '../src/app/properties/[id]/PropertyDetailClient.tsx'), 'utf8')
   const placeholderSource = fs.readFileSync(path.resolve(__dirname, '../src/app/property-details/page.tsx'), 'utf8')
 
-  for (const source of [bookingLayoutSource, propertySource, placeholderSource]) assert.match(source, /HomeHeader/)
+  for (const source of [bookingLayoutSource, propertySource]) assert.match(source, /HomeHeader/)
+  assert.match(placeholderSource, /permanentRedirect\(`\/properties\?\$\{/)
   assert.match(headerSource, /isCurrentSiteNavigationItem/)
   assert.match(headerSource, /data-site-header/)
   assert.match(headerSource, /aria-controls="mz-primary-nav"/)
@@ -330,6 +331,14 @@ test('homepage stay search opens the real property collection without claiming l
   assert.match(source, /window\.history\.replaceState\(window\.history\.state, '', `\/\?\$\{query\}`\)/)
   assert.match(source, /router\.push\(`\/properties\?\$\{query\}`\)/)
   assert.match(source, /View matching properties/)
-  assert.match(source, /Live availability is not connected yet/)
+  assert.match(source, /Send an enquiry and our team will confirm availability and price quickly/)
   assert.doesNotMatch(source, /router\.push\(`\/property-details/)
+})
+
+test('public legal links never expose unfinished status copy', () => {
+  const links = fs.readFileSync(path.resolve(__dirname, '../src/app/editorial/EditorialLinks.tsx'), 'utf8')
+  const page = fs.readFileSync(path.resolve(__dirname, '../src/app/editorial/EditorialPage.tsx'), 'utf8')
+  assert.match(links, /<a href="\/terms">Terms &amp; Conditions<\/a>/)
+  assert.match(links, /<a href="\/privacy">Privacy Policy<\/a>/)
+  assert.doesNotMatch(`${links}\n${page}`, /coming soon/i)
 })

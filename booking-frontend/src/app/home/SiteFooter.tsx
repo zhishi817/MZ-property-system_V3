@@ -4,7 +4,7 @@ import EditorialLinks from '../editorial/EditorialLinks'
 
 type FooterContent = Pick<HomepageContent, 'contactEmail' | 'contactPhone' | 'contactWhatsapp' | 'contactAddress'>
 
-export default function SiteFooter({ content, footerLabel = 'Website implementation candidate' }: { content: FooterContent; footerLabel?: string }) {
+export default function SiteFooter({ content, footerLabel = '' }: { content: FooterContent; footerLabel?: string }) {
   return (
     <footer className={s.siteFooter}>
       <div className={s.footerGrid}>
@@ -14,7 +14,7 @@ export default function SiteFooter({ content, footerLabel = 'Website implementat
         <div><h2>Info</h2><a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a><a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>Tel: {content.contactPhone}</a>{content.contactWhatsapp ? <a href={`https://wa.me/${content.contactWhatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}<address>{content.contactAddress}</address></div>
         <div><h2>Legal</h2><EditorialLinks section="legal" /></div>
       </div>
-      <div className={s.footerBottom}><span>© 2026 MZ Property Pty Ltd</span><span>{footerLabel}</span></div>
+      <div className={s.footerBottom}><span>© 2026 MZ Property Pty Ltd</span>{footerLabel ? <span>{footerLabel}</span> : null}</div>
     </footer>
   )
 }

@@ -40,14 +40,13 @@ test('guest controls avoid native menus and public location uses only the fuzzy 
   assert.doesNotMatch(client, /geocod|location_note/)
 })
 
-test('unconfigured public data remains explicit instead of being invented', () => {
-  assert.match(client, /Live PMS price/)
-  assert.match(client, /Not connected/)
+test('unconfigured public data remains guest-friendly instead of being invented', () => {
+  assert.match(client, /our team will confirm the price for your dates/)
   assert.match(client, /Property reviews will appear here/)
   assert.match(client, /Cancellation terms vary by stay/)
   assert.match(client, /Confirm before booking/)
   assert.doesNotMatch(client, /not configured in the public listing data|No policy inferred/)
-  assert.match(client, /no property has been selected automatically/)
+  assert.doesNotMatch(client, /Live PMS price|Not connected/)
 })
 
 test('current Chinese source labels have deterministic English display mappings', () => {
@@ -67,7 +66,10 @@ test('current Chinese source labels have deterministic English display mappings'
   ]) {
     assert.match(client, new RegExp(`${pair[0]}: '${pair[1]}'`))
   }
-  assert.match(client, /English property description pending/)
+  assert.match(client, /Contact our team for more details about this Melbourne stay/)
+  assert.doesNotMatch(client, /pending English publication/)
+  assert.match(client, /hasAdditionalDetails/)
+  assert.match(client, /Contact our team to confirm any additional details/)
   assert.doesNotMatch(client, /\{property\.type \|\| 'Property overview'\}/)
   assert.match(client, /property\?\.booking_highlights/)
   assert.match(client, /overviewTags\.join/)
@@ -113,9 +115,8 @@ test('effective stay policy drives services and the shared preview allowlist', (
   assert.doesNotMatch(previewClient, /address:|location_note:|notes:/)
 })
 
-test('public pricing is not represented as live before the PMS integration', () => {
-  assert.match(client, /Live PMS price/)
-  assert.match(client, /Not connected/)
+test('public pricing remains enquiry-led when no starting price is available', () => {
+  assert.match(client, /confirm the price for your dates/)
   assert.match(client, /Price confirmed by the team/)
   assert.doesNotMatch(client, /Nightly rate/)
   assert.doesNotMatch(client, /\{priceLabel \|\|/)
@@ -165,9 +166,11 @@ test('admin draft preview reuses the detail renderer without a public draft fetc
   assert.match(client, /if \(previewMode\) \{ setAvailability\(null\); setAvailabilityPending\(false\); return \}/)
 })
 
-test('homepage search no-id route preserves its honest placeholder contract', () => {
-  assert.match(placeholder, /Property details are coming soon\./)
-  assert.match(placeholder, /No availability search, reservation or payment has been performed\./)
+test('legacy no-id property route redirects to the public collection', () => {
+  assert.match(placeholder, /homepageSearchFromQuery\(searchParams\)/)
+  assert.match(placeholder, /homepageSearchQuery/)
+  assert.match(placeholder, /permanentRedirect\(`\/properties\?\$\{/)
+  assert.doesNotMatch(placeholder, /coming soon|placeholder/i)
 })
 
 test('guest enquiry preserves the selected stay, guards repeat submits and stays unavailable in admin draft', () => {

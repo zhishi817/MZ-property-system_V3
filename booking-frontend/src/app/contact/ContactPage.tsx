@@ -445,12 +445,12 @@ export default function ContactPage() {
             <p>Please contact the team before planning a visit; walk-in availability and office hours are not listed here.</p>
             <a className={s.directionsLink} href={MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
           </div>
-          <div className={s.mapPlaceholder} role="img" aria-label={`Static location placeholder for ${content.contactAddress}`}>
-            <span>Location preview</span>
+          <div className={s.mapPlaceholder} role="img" aria-label={`Office location for ${content.contactAddress}`}>
+            <span>Office location</span>
             <strong>130</strong>
             <b>Gladstone St</b>
             <small>South Melbourne · VIC 3205</small>
-            <p>Office address preview—not a live map.</p>
+            <p>Please contact our team before visiting.</p>
           </div>
         </section>
       </main>

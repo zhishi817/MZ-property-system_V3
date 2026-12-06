@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT, type HomepageBusinessStats, type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
 import { resolveAssetUrl } from '../../lib/api'
 import AvailabilitySearch from './AvailabilitySearch'
-import ChatDemo from './ChatDemo'
 import ContactForm from './ContactForm'
 import HomeHeader from './HomeHeader'
 import PropertyShowcase from './PropertyShowcase'
@@ -21,7 +20,6 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
   const heroTitleParts = content.heroTitle.includes(',')
     ? [`${content.heroTitle.split(',')[0].trim()},`, content.heroTitle.split(',').slice(1).join(',').trim()]
     : [content.heroTitle]
-  const propertyCountIsFallback = initialBusinessStats.propertiesManagedToDate == null
   const propertiesManagedToDate = initialBusinessStats.propertiesManagedToDate ?? HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT
   const records = [
     { value: initialYearsInBusiness, suffix: '', fallback: '', grouped: false, lines: ['Years in', 'Business'] },
@@ -177,9 +175,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
               ))}
             </dl>
           </div>
-          <p className={s.recordsNote}>{propertyCountIsFallback
-            ? `The cumulative property total currently uses the user-provided temporary fallback of ${HOMEPAGE_PROPERTIES_MANAGED_FALLBACK_COUNT} until the public aggregate is available; it is not a live availability count. Years are calculated from October 2018; review and rating figures remain pending business confirmation.`
-            : `The cumulative property total includes archived management records and is not live availability${statsCheckedAt ? `; data checked ${statsCheckedAt}` : ''}. Review and rating figures remain pending business confirmation.`}</p>
+          <p className={s.recordsNote}>Melbourne-based experience supporting property owners and guests since 2018.</p>
         </section>
 
         <section className={`${s.section} ${s.storySection}`} id="story" aria-labelledby="story-title">
@@ -210,7 +206,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
                   </article>
                 ))}
               </div>
-              <p className={s.contentNote}>Service figures and availability commitments are carried over from earlier website content and remain subject to business confirmation.</p>
+              <p className={s.contentNote}>Send an enquiry and our team will confirm the details for your property or stay.</p>
             </div>
             <figure className={`${s.qualitiesImage} ${s.reveal}`} data-reveal><img src="/homepage/qualities.jpg" alt="Bedroom styled with warm rust-toned throw and greenery" /></figure>
           </div>
@@ -225,7 +221,6 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
             <h2 id="contact-title">Ready to List or stay with us?</h2>
             <p>Get in touch with us today and let’s make it happen.</p>
             <ContactForm />
-            <ChatDemo />
           </div>
         </section>
       </main>

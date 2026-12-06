@@ -78,7 +78,7 @@ export default function AvailabilitySearch({ initialSearch }: { initialSearch: H
           <img src="/homepage/icon-arrow-right.svg" alt="" />
         </button>
       </form>
-      <p className={s.availabilityNote}>Live availability is not connected yet. Continue to the property collection with your selected stay preferences.</p>
+      <p className={s.availabilityNote}>Send an enquiry and our team will confirm availability and price quickly.</p>
     </div>
   )
 }

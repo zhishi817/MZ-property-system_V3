@@ -23,7 +23,7 @@ export function EditorialArticle({ value, kind, preview = false }: {
       <p className={style.eyebrow}>MZ Property · {kind === 'blog' ? 'Blog' : 'Legal'}</p>
       <h1>{value?.title || defaultTitle}</h1>
       {value?.summary && <p className={style.lead}>{value.summary}</p>}
-      {!value ? <p>Coming soon.</p> : <div className={style.body}>
+      {!value ? <p>Please contact our team if you need current policy information.</p> : <div className={style.body}>
         {value.body.split(/\r?\n[ \t]*\r?\n+/).map((paragraph,index) => <p key={index}>{paragraph}</p>)}
       </div>}
     </article>

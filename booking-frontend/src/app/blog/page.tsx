@@ -10,7 +10,7 @@ export default async function Page({ searchParams }: { searchParams: { page?: st
   return <EditorialShell>
     <p className={style.eyebrow}>MZ Property</p>
     <h1>Blog</h1>
-    {!items.length && <p>{page === 1 ? 'Coming soon.' : 'No articles on this page.'}</p>}
+    {!items.length && <p>{page === 1 ? 'No articles have been published yet.' : 'No articles on this page.'}</p>}
     {items.map(item => <article key={item.slug} className={style.item}>
       <h2><a className={style.link} href={'/blog/' + item.slug}>{item.title}</a></h2>
       {item.summary && <p>{item.summary}</p>}

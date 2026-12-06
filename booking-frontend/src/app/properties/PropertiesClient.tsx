@@ -225,7 +225,7 @@ function PropertyCard({ property, filters }: { property: GuestSiteProperty; filt
         <div className={styles.propertyMedia}>
           {image
             ? <img src={image} alt={`${title} published property image`} />
-            : <div className={styles.photoPending}><span>Photography coming soon</span></div>}
+            : <div className={styles.photoPending}><span>Ask our team for current photos</span></div>}
           <span className={styles.publishedBadge}>{property.is_new_listing ? 'New Listing' : 'Published listing'}</span>
         </div>
         <div className={styles.propertyCopy}>
@@ -414,7 +414,7 @@ export default function PropertiesClient({
           </div>
           <div className={styles.introNote}>
             <p>Explore the full MZ Property collection through one clear, considered search experience.</p>
-            <p className={styles.availabilityNotice}><strong>Plan first, confirm later.</strong> Dates are carried into property details, but live Hostex availability and pricing are not connected.</p>
+            <p className={styles.availabilityNotice}><strong>Plan your stay.</strong> Choose your dates and send an enquiry so our team can confirm availability and price.</p>
           </div>
         </section>
 
@@ -434,8 +434,8 @@ export default function PropertiesClient({
             <ListingFilterControls idPrefix="desktop" filters={desktopDraft} areas={areas} errors={desktopErrors} showSubmit onChange={setDesktopDraft} />
             <div className={styles.desktopActions}>
               <div className={styles.honestyNote} role="note">
-                <strong>Availability comes later.</strong>
-                <span>Dates are retained for the detail page only. They do not filter this list by live availability and no live price is shown.</span>
+                <strong>Your dates travel with you.</strong>
+                <span>Open a property to review your stay preferences, then ask our team to confirm availability and price.</span>
               </div>
             </div>
           </form>
@@ -481,8 +481,8 @@ export default function PropertiesClient({
         </section>
 
         <section className={styles.closing} aria-labelledby="closing-title">
-          <div><p className={styles.eyebrow}>A clearer path to the right stay</p><h2 id="closing-title">Browse first.<br />Confirm live details later.</h2></div>
-          <p>This collection supports useful discovery now. Live availability and pricing remain reserved for the approved Hostex integration phase; until then, property details stay factual and enquiry-led.</p>
+          <div><p className={styles.eyebrow}>A clearer path to the right stay</p><h2 id="closing-title">Find a stay.<br />Confirm the details.</h2></div>
+          <p>Explore the collection, choose your dates and send an enquiry. Our team will confirm availability and price with you.</p>
         </section>
       </main>
       <SiteFooter content={footerContent} footerLabel="Published property collection" />
@@ -498,7 +498,7 @@ export default function PropertiesClient({
             </div>
             <div className={styles.drawerContent}>
               <ListingFilterControls idPrefix="mobile" filters={mobileDraft} areas={areas} errors={mobileErrors} onChange={setMobileDraft} />
-              <div className={styles.honestyNote} role="note"><strong>No live availability check.</strong><span>Dates are saved with your search and passed to details only.</span></div>
+              <div className={styles.honestyNote} role="note"><strong>Keep your stay preferences.</strong><span>Your selected dates are passed to the property page and enquiry form.</span></div>
             </div>
             <div className={styles.drawerActions}>
               <button className={styles.clearButton} type="button" onClick={() => { setMobileDraft(DEFAULT_PROPERTY_LISTING_FILTERS); setMobileErrors({}) }}>Clear all</button>

@@ -95,21 +95,21 @@ function propertyTypeInEnglish(value: string, bedrooms: number, bathrooms: numbe
     const bathroomLabel = bathrooms > 0 ? `, ${bathrooms === 1 ? 'one-bathroom' : `${bathrooms}-bathroom`}` : ''
     return `${bedroomLabel}${bathroomLabel} apartment`
   }
-  return 'Apartment — English property type pending'
+  return 'Apartment'
 }
 
-function publicListInEnglish(items: string[], pendingLabel: string) {
-  let pending = 0
+function publicListInEnglish(items: string[]) {
+  let hasAdditionalDetails = false
   const translated = items.flatMap((item) => {
     const clean = String(item || '').trim()
     if (!clean) return []
     const mapped = PUBLIC_TEXT_ENGLISH[clean]
     if (mapped) return [mapped]
     if (!containsHan(clean)) return [clean]
-    pending += 1
+    hasAdditionalDetails = true
     return []
   })
-  if (pending) translated.push(`${pendingLabel} pending English publication; please confirm with the property team.`)
+  if (hasAdditionalDetails) translated.push('Contact our team to confirm any additional details.')
   return translated
 }
 
@@ -522,18 +522,18 @@ export default function PropertyDetailClient({
   const rawShortDescription = String(property?.short_description || '').trim()
   const rawFullDescription = String(property?.long_description || '').trim()
   const propertyTypeLabel = propertyTypeInEnglish(String(property?.type || ''), bedroomCount, bathroomCount)
-  const featureTags = publicListInEnglish(Array.isArray(property?.feature_tags) ? property.feature_tags.filter(Boolean) : [], 'Additional property information is')
-  const bookingHighlights = publicListInEnglish(Array.isArray(property?.booking_highlights) ? property.booking_highlights.filter(Boolean) : [], 'Additional booking information is')
+  const featureTags = publicListInEnglish(Array.isArray(property?.feature_tags) ? property.feature_tags.filter(Boolean) : [])
+  const bookingHighlights = publicListInEnglish(Array.isArray(property?.booking_highlights) ? property.booking_highlights.filter(Boolean) : [])
   const overviewTags = featureTags
   const overviewTitle = featureTags.includes('Entire apartment') ? 'Entire apartment' : propertyTypeLabel
   const localizedShortDescription = shortDescriptionInEnglish(rawShortDescription, propertyTypeLabel)
   const fullDescription = containsHan(rawFullDescription) ? '' : rawFullDescription
   const descriptionSource = containsHan(rawShortDescription) && fullDescription
     ? fullDescription
-    : localizedShortDescription || fullDescription || 'English property description pending; please contact the property team.'
+    : localizedShortDescription || fullDescription || 'Contact our team for more details about this Melbourne stay.'
   const descriptionSummary = compactDescriptionPreview(descriptionSource, 210)
   const hasMoreDescription = !!fullDescription && fullDescription !== descriptionSummary
-  const legacyAmenities = publicListInEnglish(Array.isArray(property?.amenities) ? property.amenities.filter(Boolean) : [], 'Additional amenity information is')
+  const legacyAmenities = publicListInEnglish(Array.isArray(property?.amenities) ? property.amenities.filter(Boolean) : [])
   const amenityItems = sortAmenitiesForDisplay(Array.isArray(property?.amenity_items) && property.amenity_items.length
     ? property.amenity_items.filter((item) => item && item.key && item.label).map((item) => ({ ...item }))
     : legacyAmenities.map((label, index) => ({ key: `legacy-${index}`, category: 'Amenities', label, icon: label })))
@@ -544,7 +544,7 @@ export default function PropertyDetailClient({
     const item = amenityItems.find((candidate) => candidate.key === key)
     return item ? [item] : []
   })
-  const houseRules = publicListInEnglish(Array.isArray(property?.house_rules) ? property.house_rules.filter(Boolean) : [], 'Additional house-rule information is')
+  const houseRules = publicListInEnglish(Array.isArray(property?.house_rules) ? property.house_rules.filter(Boolean) : [])
   const rawCancellationPolicy = String(property?.cancellation_policy || '').trim()
   const cancellationPolicy = containsHan(rawCancellationPolicy) ? '' : rawCancellationPolicy
   const cancellationSummary = cancellationPolicy
@@ -756,8 +756,7 @@ export default function PropertyDetailClient({
               <div className={styles.guestField}><span id="sidebar-guests-label">Guests</span><GuestStepper id="sidebar-guests-label" value={Number(form.guests)} maximum={guestsCapacity} onChange={setGuests} /></div>
               <button className={styles.primaryButton} data-date-dialog-trigger type="button" onClick={(event) => openDialog('dates', event.currentTarget)}>{form.checkin && form.checkout ? 'Review dates' : 'Select dates'} <Icon name="arrow" /></button>
               <p className={styles.bookingDisclaimer}>Selecting dates does not create a booking. Availability and all requests need confirmation from the property team.</p>
-              <div className={styles.priceRows}><div><span>Live PMS price</span><strong>Not connected</strong></div><div><span>Fees</span><strong>—</strong></div><div className={styles.priceTotal}><span>Total</span><strong>—</strong></div></div>
-              <p className={styles.priceStatus}>Pricing is confirmed by the property team; no static label is presented as a live rate.</p>
+              <p className={styles.priceStatus}>Send an enquiry and our team will confirm the price for your dates.</p>
               {bookingHighlights.length ? <div className={styles.bookingNotes}><h3>Booking notes</h3><ul>{bookingHighlights.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
               <a className={styles.helpLink} href="/#contact"><Icon name="support" /><span><small>Need help?</small>Contact our team</span><Icon name="arrow" /></a>
             </div>
@@ -805,7 +804,7 @@ export default function PropertyDetailClient({
         </section>
       </main>
 
-      <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}<EditorialLinks section="menu" /></div><div><h2>Contact</h2><a href={`mailto:${contactEmail}`}>{contactEmail}</a><a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}>{contactPhone}</a><address>{contactAddress}</address></div><div><h2>Legal</h2><EditorialLinks section="legal" /></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd <span>Property detail preview</span></div></footer>
+      <footer className={styles.footer}><div className={styles.footerGrid}><Link className={styles.footerBrand} href="/"><img src="/homepage/brand-source.png" alt="MZ Property" /></Link><div><h2>Menu</h2>{SITE_NAV_ITEMS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}<EditorialLinks section="menu" /></div><div><h2>Contact</h2><a href={`mailto:${contactEmail}`}>{contactEmail}</a><a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}>{contactPhone}</a><address>{contactAddress}</address></div><div><h2>Legal</h2><EditorialLinks section="legal" /></div></div><div className={styles.footerBottom}>© 2026 MZ Property Pty Ltd</div></footer>
       <div className={styles.mobileStayBar} data-mobile-stay-bar><button type="button" onClick={(event) => openDialog('dates', event.currentTarget)}><span>{form.checkin && form.checkout ? `${formatDateDisplay(form.checkin)} – ${formatDateDisplay(form.checkout)}` : 'Choose dates'}</span><small>Price confirmed by the team</small></button><button className={styles.primaryButton} data-date-dialog-trigger type="button" onClick={(event) => openDialog('dates', event.currentTarget)}>Select dates <Icon name="arrow" /></button></div>
 
       {dialog ? <div className={styles.dialogOverlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><div ref={dialogRef} className={`${styles.dialog} ${dialog === 'dates' ? styles.dateDialog : ''} ${dialog === 'photos' ? styles.photoDialog : ''}`} role="dialog" aria-modal="true" aria-labelledby="property-dialog-title"><button className={styles.dialogClose} type="button" onClick={closeDialog} disabled={enquiryPending}>Close <Icon name="close" /></button>

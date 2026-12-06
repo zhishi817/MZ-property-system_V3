@@ -23,11 +23,11 @@ test('formal listing reuses the existing public published-property boundary', ()
   assert.doesNotMatch(route, /POST|PUT|PATCH|DELETE/)
 })
 
-test('the listing is privacy-safe and does not query availability or expose prices', () => {
+test('the listing is privacy-safe and keeps availability confirmation enquiry-led', () => {
   assert.doesNotMatch(client, /property\.address|property\?\.address|location_note|price_label|Hostex.*fetch/)
   assert.doesNotMatch(client, /property-detail-data|\/availability/)
-  assert.match(client, /live Hostex availability and pricing are not connected/)
-  assert.match(client, /They do not filter this list by live availability/)
+  assert.match(client, /Our team will confirm availability and price with you/)
+  assert.match(client, /Your selected dates are passed to the property page and enquiry form/)
   assert.doesNotMatch(client, /Nightly rate|per night|A\$\d|\$\d/)
   assert.match(listing, /source\.archived === true/)
   assert.doesNotMatch(listing, /address:|notes:|location_note:/)
