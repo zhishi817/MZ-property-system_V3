@@ -126,7 +126,7 @@ export default function ContactForm() {
       <button className={`${s.button} ${s.formSubmit}`} type="submit" disabled={submitting} aria-describedby="contact-form-note contact-form-feedback">
         {submitting ? 'Saving…' : 'Send message'}
       </button>
-      <p className={s.formNote} id="contact-form-note">Your message is saved securely for the MZ Property team to review. This form does not send an email.</p>
+      <p className={s.formNote} id="contact-form-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your message is saved securely for the MZ Property team to review; this form does not send an email.</p>
       <p
         className={`${s.formFeedback} ${feedback?.kind === 'success' ? s.formSuccess : feedback ? s.formFailure : ''}`}
         id="contact-form-feedback"

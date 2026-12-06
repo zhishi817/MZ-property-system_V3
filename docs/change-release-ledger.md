@@ -43379,3 +43379,115 @@ Shared cross-thread record of repository changes and selectable release units. D
 - The sitemap keeps static URLs when public API reads fail and may temporarily omit dynamic URLs until the next successful generation.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261206-004 — Privacy policy, accommodation terms and enquiry notices
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-06 15:38 AEDT
+- **Request:** Replace unfinished legal pages with concise Australian privacy and accommodation terms, keep draft status in code comments only, link legal pages from the footer/forms, and link property cancellation information to the terms section.
+- **Outcome:** Guests can read structured privacy and accommodation policies, every current enquiry submit has a privacy notice, and property cancellation information links to the full cancellation section.
+
+### Implementation
+
+- Previous behavior: privacy and terms depended on optional CMS editorial content and could fall back to a generic contact message; enquiry forms had no nearby privacy-policy link; property cancellation guidance did not link to the legal terms.
+- New behavior: static semantic policies cover the requested privacy and stay topics, including cancellation timings and late-checkout fees; legal links remain permanent; enquiry notices link to privacy; property cancellation links to `/terms#cancellation`.
+- Key decisions: keep “pending Miranda confirmation” only in source comments; retain any property-specific cancellation text but always link the standard terms; use clear, non-absolute privacy language aligned with the Australian Privacy Act 1988 and APPs.
+
+### Files / Areas
+
+- `booking-frontend/src/app/privacy/page.tsx` — publish the structured privacy policy and confirmed contact details.
+- `booking-frontend/src/app/terms/page.tsx` — publish accommodation, house-rule, cancellation, late-checkout, liability and Victorian-law terms.
+- `booking-frontend/src/app/editorial/editorial.module.css` — style policy sections, anchors, lists and contact details.
+- `booking-frontend/src/app/home/ContactForm.tsx` — add the homepage enquiry privacy notice.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — add the main contact-form privacy notice.
+- `booking-frontend/src/app/contact/contact.module.css` — style the privacy link in the contact footer.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — add the detail-enquiry privacy notice and cancellation-policy links.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — style legal links in the detail content and enquiry dialog.
+- `booking-frontend/package.json` — register the focused legal contract test.
+- `booking-frontend/tests/legal-contracts.test.cjs` — cover required privacy/terms content and form/detail links.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — update the intentional cancellation fallback contract.
+- `docs/change-release-ledger.md` — record this item 4 release unit and exact local commit evidence.
+
+### Impact / Dependencies
+
+- API: privacy and terms pages no longer require the public editorial GET at render time; enquiry submission APIs are unchanged.
+- Database / migration: none; no database or CMS content was read or changed.
+- Config / environment: none.
+- Dependencies: `root/CRL-20261206-003@ce3fef55110406a258811799dd829c801f6a4a93`; canonical legal metadata and shared shell come from item 3.
+- Related units: `root/CRL-20261206-003`; its committed-state receipt is `2abd914494507a75beff9d405abf08a4bf0edb17`.
+
+### Validation
+
+- `npm run test:legal --prefix booking-frontend` — passed: 3/3 tests.
+- `npm run test:homepage --prefix booking-frontend` — passed: 19/19 tests.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 22/22 tests; existing Node module-type warnings only.
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings.
+- `git diff --check` — passed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** `booking-frontend/tests/legal-contracts.test.cjs` is the only new file and is intentional.
+- `booking-frontend/package.json` — SHA-256: `3fde436396bad571cc362cdf043e82e9fbfc15327e02633a449e10b481eb75b8`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `9d56dc7ded6786b1145d401d6b0df7e666c4217e29b5ded002568ebc0d1d0caf`
+- `booking-frontend/src/app/contact/contact.module.css` — SHA-256: `85f378f5780408bd1c612944eacadc4f7286f75de59c5aeb66b0a7c6e5106c4e`
+- `booking-frontend/src/app/editorial/editorial.module.css` — SHA-256: `a52e986b6741dd2de2b1fb51582046e81aa8298955124b31e025505fae9037af`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `ed23b66b0799410bdac27957e1e265922bcc496fc5a5363663e8a72c1b9fba3e`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `365bc3e415c5534d9aece38704013b9a1d55dfd3ae00a3af7a52c6c823102862`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `2cac0cd7cae77478ed6d92dcd4cb0268ceb27b60f993423af73ffae8da078ad9`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `4ef8d4bd4ea0e47425c6647ecd9ecdf6e4232d0e9aff0c0633c020f1dcaf4fcb`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `aa97c3fb45af812023af40e6d69c443402880f0dab613560287b83a318abe1c3`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `ac9dccd50ed828164a9f92da2d741a79b6528f4fefbdae32a60876b7f0369e5b`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `22cbcc232b94ef85cc89378746c9b6ec636e7ef5bc13364c988683c655312885`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `78ca77174cac37572cc234f791fbb478ff804b29a63eafd969cf777c8b0b4be9`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `1eb48659b33a84cbaa69c09501ef08f8e2f297925277c00944e482abe4c6de63`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `333699807d9cacddad77f978b7215ff63402e9e90656a92c5efc1dbc09e2aea9`
+
+### Release Attempts
+
+#### RA-20261206-007
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-004`
+- Selected CRL identities: `root/CRL-20261206-004`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `2abd914494507a75beff9d405abf08a4bf0edb17`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `3763dabdc2a88469e67e982af76db0652ffd0cdc458f0e927ad9680f1240045e`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-003@ce3fef55110406a258811799dd829c801f6a4a93`; committed-state receipt `2abd914494507a75beff9d405abf08a4bf0edb17`.
+- Required validation: `PASS`; evidence: legal 3/3, homepage 19/19, property detail 22/22, booking frontend typecheck, lint and diff check passed.
+- Shared-hunk review: `PASS`; evidence: only item 4 paths are modified after the item 3 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `NO-GO`; evidence: the independent reviewer found one P1 duplicated-contact configuration source and one P2 pair of policy exceptions that were not in the owner’s requested terms.
+- Action conclusion: `BLOCKED`; blockers: superseded candidate; both findings are corrected in RA-20261206-008.
+
+#### RA-20261206-008
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261206-004`
+- Selected CRL identities: `root/CRL-20261206-004`
+- Intended action: `commit`
+- Branch: `codex/mz-site-polish-dec06`
+- Base: `2abd914494507a75beff9d405abf08a4bf0edb17`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
+- Candidate patch SHA-256: `0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa`
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261206-003@ce3fef55110406a258811799dd829c801f6a4a93`; committed-state receipt `2abd914494507a75beff9d405abf08a4bf0edb17`.
+- Required validation: `PASS`; evidence: legal 3/3, homepage 19/19, property detail 22/22, booking frontend typecheck and diff check passed after the review fixes; lint remains passed from RA-20261206-007 because the fixes only replace values/imports.
+- Shared-hunk review: `PASS`; evidence: only item 4 paths are modified after the item 3 receipt commit.
+- Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
+- Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa`, confirmed 14/14 hunks, reran legal/typecheck/diff checks, verified both review fixes, and found no P0/P1/P2 findings.
+- Action conclusion: `GO`; blockers: none for this exact local commit only.
+
+### Risks / Release Notes
+
+- The policy wording is source-complete but still awaits Miranda’s business confirmation as recorded only in code comments; no draft status is visible to guests.
+- The cancellation boundary is expressed as more than 3 but fewer than 7 days for 50%, and within 3 days for no refund; owner confirmation of exact cut-off time remains advisable before release.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.

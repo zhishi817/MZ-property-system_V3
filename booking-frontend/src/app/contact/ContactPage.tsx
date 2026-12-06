@@ -413,7 +413,7 @@ export default function ContactPage() {
 
               <div className={s.formFooter}>
                 <button className={home.button} type="submit" disabled={submitting} aria-describedby="contact-enquiry-note contact-enquiry-feedback">{submitting ? 'Opening the conversation…' : 'Let’s talk'}</button>
-                <p id="contact-enquiry-note">Your enquiry goes to the MZ Property team’s enquiries inbox, not to email.</p>
+                <p id="contact-enquiry-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your enquiry goes to the MZ Property team’s enquiries inbox, not to email.</p>
               </div>
               <p className={`${s.formFeedback} ${feedback?.kind === 'success' ? s.formSuccess : feedback ? s.formFailure : ''}`} id="contact-enquiry-feedback" role={feedback?.kind === 'error' ? 'alert' : 'status'} aria-live="polite">{feedback?.message || ''}</p>
             </form>

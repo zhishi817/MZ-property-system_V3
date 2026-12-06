@@ -43,8 +43,8 @@ test('guest controls avoid native menus and public location uses only the fuzzy 
 test('unconfigured public data remains guest-friendly instead of being invented', () => {
   assert.match(client, /our team will confirm the price for your dates/)
   assert.match(client, /Property reviews will appear here/)
-  assert.match(client, /Cancellation terms vary by stay/)
-  assert.match(client, /Confirm before booking/)
+  assert.match(client, /Review our accommodation terms for the cancellation and refund policy/)
+  assert.match(client, /href="\/terms#cancellation"/)
   assert.doesNotMatch(client, /not configured in the public listing data|No policy inferred/)
   assert.doesNotMatch(client, /Live PMS price|Not connected/)
 })

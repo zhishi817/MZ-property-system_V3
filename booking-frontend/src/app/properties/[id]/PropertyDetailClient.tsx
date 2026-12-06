@@ -550,7 +550,7 @@ export default function PropertyDetailClient({
   const cancellationPolicy = containsHan(rawCancellationPolicy) ? '' : rawCancellationPolicy
   const cancellationSummary = cancellationPolicy
     ? compactText(cancellationPolicy, 180)
-    : 'Cancellation terms vary by stay. Ask the property team for the terms that would apply before making a decision.'
+    : 'Review our accommodation terms for the cancellation and refund policy.'
   const locationLabel = String(property?.public_region_label || 'Location not configured').trim()
   const mapRegion = String(property?.public_region_label || 'Melbourne, Victoria').trim()
   const checkinTime = formatListingTime(String(property?.checkin_time || '')) || '3PM'
@@ -795,7 +795,7 @@ export default function PropertyDetailClient({
             {bookingHighlights.length ? <div className={styles.mobileBookingNotes}><strong>Property booking notes</strong><ul>{bookingHighlights.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
             <div className={styles.arrivalDetails}>
               <article className={styles.arrivalRow} id="house-rules"><Icon name="home" /><div><h3>House rules</h3>{houseRules.length ? <ul>{houseRules.slice(0, 2).map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p>Please ask the property team if you need property-specific guidance before arrival.</p>}<button className={styles.textButton} type="button" onClick={(event) => openDialog('rules', event.currentTarget)}>Read all house rules <Icon name="arrow" /></button></div></article>
-              <article className={styles.arrivalRow}><Icon name="document" /><div><h3>Cancellation policy</h3><p>{cancellationSummary}</p><button className={styles.textButton} type="button" onClick={(event) => openDialog('cancellation', event.currentTarget)}>View cancellation information <Icon name="arrow" /></button></div></article>
+              <article className={styles.arrivalRow}><Icon name="document" /><div><h3>Cancellation policy</h3><p>{cancellationSummary} <a href="/terms#cancellation">Read the full cancellation policy.</a></p><button className={styles.textButton} type="button" onClick={(event) => openDialog('cancellation', event.currentTarget)}>View cancellation information <Icon name="arrow" /></button></div></article>
             </div>
             <div className={styles.contactStrip}><Icon name="support" /><div><strong>A little help with your stay?</strong><span>Our team can help with questions about this listing.</span></div><a href="/#contact">Contact us <Icon name="arrow" /></a></div>
           </div>
@@ -825,6 +825,7 @@ export default function PropertyDetailClient({
             <label>Phone <input name="guest_phone" type="tel" required minLength={3} maxLength={60} autoComplete="tel" value={enquiry.phone} disabled={enquiryPending} onChange={(e) => setEnquiry({ ...enquiry, phone: e.target.value })} /></label>
             <label>Message (optional) <textarea name="message" rows={3} maxLength={2000} value={enquiry.message} disabled={enquiryPending} onChange={(e) => setEnquiry({ ...enquiry, message: e.target.value })} /></label>
             {enquiryFeedback ? <p role="alert">{enquiryFeedback}</p> : null}
+            <p>We use your details to respond to this enquiry. Read our <a href="/privacy">Privacy Policy</a>.</p>
             <div className={styles.enquiryActions}>
               <button type="button" className={styles.textButton} disabled={enquiryPending} onClick={() => { setEnquiryFeedback(''); setDialog('dates') }}>Back to dates</button>
               <button type="submit" className={styles.primaryButton} disabled={!canEnquire || enquiryPending}>{enquiryPending ? 'Sending…' : 'Send enquiry'} <Icon name="arrow" /></button>
@@ -833,7 +834,7 @@ export default function PropertyDetailClient({
         </> : null}
         {dialog === 'photos' ? <><p className={styles.eyebrow}>Property gallery</p><h2 id="property-dialog-title">{property.hero_title}</h2><PropertyPhotoGallery photos={photoTour} title={property.hero_title} /></> : null}
         {dialog === 'rules' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">House rules</h2><p className={styles.dialogIntro}>{houseRules.length ? 'Review the house rules supplied for this property before your stay.' : 'No property-specific house rules are shown here. Please ask the property team if you need guidance before arrival.'}</p><div className={styles.readingBody}>{houseRules.length ? houseRules.map((rule, index) => <section key={rule}><span>{String(index + 1).padStart(2, '0')}</span><div><h3>Property guidance</h3><p>{rule}</p></div></section>) : <section><span>—</span><div><h3>Need guidance?</h3><p>Please contact the property team if you need guidance before your stay.</p></div></section>}</div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
-        {dialog === 'cancellation' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">Cancellation policy</h2><p className={styles.dialogIntro}>{cancellationPolicy ? 'Review the cancellation terms supplied for this property.' : 'Cancellation terms for this property are not shown here.'}</p><div className={styles.readingBody}><section><span>—</span><div><h3>{cancellationPolicy ? 'Cancellation terms' : 'Confirm before booking'}</h3><p>{cancellationPolicy || 'Please ask the property team for the cancellation and refund terms that would apply to your stay before making a decision.'}</p></div></section></div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
+        {dialog === 'cancellation' ? <><p className={styles.eyebrow}>Before you arrive</p><h2 id="property-dialog-title">Cancellation policy</h2><p className={styles.dialogIntro}>{cancellationPolicy ? 'Review the cancellation terms supplied for this property.' : 'Review the standard cancellation and refund policy before requesting a stay.'}</p><div className={styles.readingBody}><section><span>—</span><div><h3>{cancellationPolicy ? 'Cancellation terms' : 'Accommodation terms'}</h3><p>{cancellationPolicy || 'Our accommodation terms explain the standard cancellation and refund policy.'}</p><a href="/terms#cancellation">Read the full cancellation policy</a></div></section></div><div className={styles.readingFooter}><span>Before your stay</span><button className={styles.outlineButton} type="button" onClick={closeDialog}>Back to property</button></div></> : null}
       </div></div> : null}
     </div>
   )

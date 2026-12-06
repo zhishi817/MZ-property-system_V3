@@ -97,6 +97,6 @@
 .enquiryForm label{display:grid;gap:.3rem;color:var(--wine);font-weight:600}
 .enquiryForm input,.enquiryForm textarea{width:100%;min-width:0;font:inherit;font-size:1rem;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:.65rem .75rem}
 .enquiryForm input:focus-visible,.enquiryForm textarea:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
-.enquiryForm [role=alert]{color:var(--wine)}
+.enquiryForm [role=alert]{color:var(--wine)}.enquiryForm p a,.arrivalRow a,.readingBody a{font-weight:600;text-underline-offset:3px}
 .enquiryActions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem}
 .enquiryForm .primaryButton:disabled{opacity:.6;cursor:not-allowed}
