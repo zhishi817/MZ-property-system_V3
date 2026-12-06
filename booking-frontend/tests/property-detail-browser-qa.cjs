@@ -86,7 +86,8 @@ async function runViewport(browser, property, viewport) {
   assert.ok(overflow.page <= overflow.viewport + 1, `${viewport.name} horizontal overflow ${overflow.page} > ${overflow.viewport}`)
   const visibleText = await page.locator('body').innerText()
   assert.doesNotMatch(visibleText, /[\u3400-\u9fff]/, `${viewport.name} public detail contains untranslated Chinese text`)
-  assert.equal(await page.getByText('Property reviews will appear here', { exact: true }).count(), 1)
+  assert.equal(await page.getByText('Featured guest testimonials from MZ Property stays.', { exact: true }).count(), 1)
+  assert.equal(await page.locator('[data-guest-review]').count(), 3, `${viewport.name} featured guest testimonials are incomplete`)
   assert.equal(await page.locator('#stay-requests [data-faq-kind="stay-service"]').count(), 3, `${viewport.name} stay request categories are incomplete`)
   assert.equal(await page.locator('#before-arrival').getByRole('heading', { name: 'Before you arrive', exact: true }).count(), 1, `${viewport.name} merged arrival heading is duplicated`)
   assert.equal(await page.locator('#stay-requests').getByRole('heading', { name: 'Frequently asked questions', exact: true }).count(), 1, `${viewport.name} FAQ heading is missing`)
@@ -101,7 +102,7 @@ async function runViewport(browser, property, viewport) {
   assert.match(visibleText, /Check-in\s+3PM\s+Check-out\s+10AM/i, `${viewport.name} standard arrival times are missing`)
   assert.doesNotMatch(visibleText, /3:00 PM|10:00 AM|11:30 AM/, `${viewport.name} retained a non-canonical time display`)
   assert.doesNotMatch(visibleText, /Ask before you arrive|Optional stay requests|not configured in the public listing data/, `${viewport.name} retained duplicate or developer-facing arrival copy`)
-  const requestLinks = page.locator('#stay-requests a[href="/#contact"]')
+  const requestLinks = page.locator('#stay-requests a[href^="/contact?"]')
   assert.equal(await requestLinks.count(), 1, `${viewport.name} FAQ should have a single shared contact action`)
   assert.match(await requestLinks.innerText(), /Ask the property team/)
   assert.equal(await page.locator('#stay-requests [class*="arrivalRequestHeading"] a').count(), 1)
@@ -116,10 +117,8 @@ async function runViewport(browser, property, viewport) {
   const firstRow = questionBoxes.filter(row => Math.abs(row.top - questionBoxes[0].top) < 1)
   assert.equal(firstRow.length, Math.min(viewport.width <= 760 ? 1 : 3, questionBoxes.length), `${viewport.name} FAQ column count`)
   assert.ok(new Set(firstRow.map(row => row.left)).size === firstRow.length, `${viewport.name} FAQ cards overlap`)
-  if (property.price_label) assert.doesNotMatch(visibleText, new RegExp(String(property.price_label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${viewport.name} exposed the stored static price as public pricing`)
-  if (viewport.width > 760) {
-    assert.match(visibleText, /Live PMS price\s+Not connected/, `${viewport.name} PMS pricing state is unclear`)
-  }
+  assert.match(visibleText, /Request to book/, `${viewport.name} booking request action is missing`)
+  assert.doesNotMatch(visibleText, /Live PMS price|Not connected/, `${viewport.name} exposed internal pricing status`)
   assert.equal(mutations.length, 0, `${viewport.name} performed a public mutation: ${mutations.join(', ')}`)
 
   const map = page.locator('[data-interactive-map]')

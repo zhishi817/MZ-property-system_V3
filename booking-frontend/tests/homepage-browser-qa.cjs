@@ -93,7 +93,7 @@ async function checkViewport(browser, config) {
     assert.match(await freshTab.locator('link[rel="icon"]').getAttribute('href') || '', /\/homepage\/mz-mark-v2\.svg\?v=20261017-1$/, 'fresh tab did not receive the versioned square favicon')
     await freshTab.close()
   }
-  assert.equal(await page.locator('h1').textContent(), 'Hosting Made Simple,Stay Made Memorable')
+  assert.equal(await page.locator('h1').textContent(), 'Hosting Made Simple, Stay Made Memorable')
   for (const id of ['home', 'properties', 'records', 'story', 'qualities', 'testimonials', 'contact']) {
     await page.locator(`#${id}`).waitFor({ state: 'visible' })
   }
@@ -105,7 +105,7 @@ async function checkViewport(browser, config) {
     'For property owners, our goal is to make owning a home more rewarding, easier, and less stressful.',
     'For guests, we aim to offer a welcoming home base that makes every Melbourne stay feel personal and memorable.',
   ], `${config.name} Story / Mission copy changed`)
-  assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), '130 Gladstone St, South Melbourne, VIC 3205', `${config.name} footer address is stale`)
+  assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), '130 Gladstone St, South Melbourne VIC 3205', `${config.name} footer address is stale`)
   const footerLogo = page.locator('footer img[alt="MZ Property"]')
   const footerLogoMetrics = await footerLogo.evaluate((image) => ({
     naturalRatio: image.naturalWidth / image.naturalHeight,
@@ -129,6 +129,7 @@ async function checkViewport(browser, config) {
     { label: 'Home', href: '/#home' },
     { label: 'All Properties', href: '/properties' },
     { label: 'Our Story', href: '/our-story' },
+    { label: 'List your property', href: '/owners' },
     { label: 'Reviews', href: '/#testimonials' },
     { label: 'Contact us', href: '/contact' },
   ]
@@ -373,12 +374,6 @@ async function checkViewport(browser, config) {
     assert.equal(await page.locator('#contact-message').inputValue(), 'Please keep this local QA message in the form when the backend is unavailable.')
     expectContactFailure = false
 
-    const chatButton = page.getByRole('button', { name: "Let's Chat!" })
-    await chatButton.click()
-    await page.getByRole('dialog').waitFor({ state: 'visible' })
-    await page.getByRole('button', { name: 'Close chat demo' }).click()
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
-
     await page.reload({ waitUntil: 'networkidle' })
     await page.evaluate(() => document.fonts.ready)
   }
@@ -387,9 +382,8 @@ async function checkViewport(browser, config) {
   await page.waitForTimeout(1550)
   const counterTexts = await page.locator('[data-counter]').allTextContents()
   assert.equal(counterTexts[0], '8', `${config.name} dynamic business years did not reach 8`)
-  assert.equal(counterTexts[1], process.env.HOMEPAGE_QA_EXPECTED_PROPERTY_COUNT || '121', `${config.name} property count did not use the approved preview value`)
-  assert.equal(counterTexts[2], '15,800+', `${config.name} review count did not reach 15,800+`)
-  assert.equal(counterTexts[3], '4.8/5', `${config.name} rating did not reach 4.8/5`)
+  assert.equal(counterTexts[1], '120+', `${config.name} managed-home wording did not reach 120+`)
+  assert.equal(counterTexts.length, 2, `${config.name} exposed an unverified review or rating counter`)
   await page.locator('#contact').scrollIntoViewIfNeeded()
   await page.waitForTimeout(760)
   const contactVisible = await page.locator('#contact').evaluate((section) => (

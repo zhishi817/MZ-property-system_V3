@@ -768,7 +768,11 @@ function normalizeAuPhone(v: unknown) {
   return null
 }
 
+const contactNicknameSchema = z.string().trim().max(40).nullable()
+  .transform(value => value || null).optional()
+
 const userCreateSchema = z.object({
+  contact_nickname: contactNicknameSchema,
   username: z.string().min(1),
   email: z.preprocess((v) => {
     if (v === null || v === undefined) return v
@@ -794,6 +798,7 @@ const userCreateSchema = z.object({
   return out
 })
 const userUpdateSchema = z.object({
+  contact_nickname: contactNicknameSchema,
   username: z.string().optional(),
   email: z.preprocess((v) => {
     if (v === null || v === undefined) return v
@@ -892,7 +897,7 @@ router.post('/users', requirePerm('rbac.manage'), requireR5TaskRuntimeSchema, as
   const norm = normalizeRolesInput({ role: parsed.data.role, roles: (parsed.data as any).roles })
   const rolePrimary = norm.role || norm.roles[0] || parsed.data.role
   const rolesAll = Array.from(new Set([rolePrimary, ...norm.roles].map((x) => String(x || '').trim()).filter(Boolean)))
-  const row = { id: uuid(), username: parsed.data.username, email: parsed.data.email, phone_au: parsed.data.phone_au, role: rolePrimary, password_hash: hash, color_hex: parsed.data.color_hex || '#3B82F6' }
+  const row = { ...(parsed.data.contact_nickname ? { contact_nickname: parsed.data.contact_nickname } : {}), id: uuid(), username: parsed.data.username, email: parsed.data.email, phone_au: parsed.data.phone_au, role: rolePrimary, password_hash: hash, color_hex: parsed.data.color_hex || '#3B82F6' }
   try {
     if (hasPg) {
       try {

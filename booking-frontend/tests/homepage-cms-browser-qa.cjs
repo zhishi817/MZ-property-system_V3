@@ -152,7 +152,7 @@ async function inspectScenario(browser, scenario, viewport) {
       assert.equal(feedStatus, 'ready')
       assert.equal(heading, configuredContent.banner_title)
       assert.equal(await page.locator('#story p').nth(1).textContent(), configuredContent.brand_story)
-      assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), configuredContent.contact_address)
+      assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), '130 Gladstone St, South Melbourne VIC 3205')
       assert.equal(await page.locator('.heroDots, [aria-label="Choose hero image"]').locator('button').count(), 2)
       assert.deepEqual(await page.locator('#properties article h3').allTextContents(), ['Configured Stay One', 'Configured Stay Two', 'Configured Stay Three'])
       assert.equal(await page.getByText('Draft Must Stay Hidden').count(), 0)

@@ -19,7 +19,7 @@ export default function EditorialLinks({ section }: { section: 'legal' | 'menu' 
   },[])
   if (section === 'menu') return status?.blog ? <a href="/blog">Blog</a> : null
   return <>
-    {status?.terms ? <a href="/terms">Terms &amp; Conditions</a> : <span>Terms &amp; Conditions — coming soon</span>}
-    {status?.privacy ? <a href="/privacy">Privacy Policy</a> : <span>Privacy Policy — coming soon</span>}
+    <a href="/terms">Terms &amp; Conditions</a>
+    <a href="/privacy">Privacy Policy</a>
   </>
 }

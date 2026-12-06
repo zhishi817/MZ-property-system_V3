@@ -8,9 +8,9 @@ import s from './home.module.css'
 
 const EMPTY_FORM: HomepageContactInput = { firstName: '', lastName: '', email: '', message: '' }
 
-export default function ContactForm() {
+export default function ContactForm({ initialTopic = '' }: { initialTopic?: EnquiryTopic | '' }) {
   const [values, setValues] = useState(EMPTY_FORM)
-  const [topic, setTopic] = useState<EnquiryTopic | ''>('')
+  const [topic, setTopic] = useState<EnquiryTopic | ''>(initialTopic)
   const [topicError, setTopicError] = useState('')
   const [errors, setErrors] = useState<HomepageContactErrors>({})
   const [submitting, setSubmitting] = useState(false)
@@ -64,7 +64,7 @@ export default function ContactForm() {
       })
       if (!response?.ok || !response.id) throw new Error('contact_message_not_saved')
       setValues(EMPTY_FORM)
-      setTopic('')
+      setTopic(initialTopic)
       setTopicError('')
       setErrors({})
       submissionIdRef.current = null
@@ -126,7 +126,7 @@ export default function ContactForm() {
       <button className={`${s.button} ${s.formSubmit}`} type="submit" disabled={submitting} aria-describedby="contact-form-note contact-form-feedback">
         {submitting ? 'Saving…' : 'Send message'}
       </button>
-      <p className={s.formNote} id="contact-form-note">Your message is saved securely for the MZ Property team to review. This form does not send an email.</p>
+      <p className={s.formNote} id="contact-form-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your message is saved securely for the MZ Property team to review; this form does not send an email.</p>
       <p
         className={`${s.formFeedback} ${feedback?.kind === 'success' ? s.formSuccess : feedback ? s.formFailure : ''}`}
         id="contact-form-feedback"

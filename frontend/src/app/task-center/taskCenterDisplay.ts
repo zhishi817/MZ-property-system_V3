@@ -357,3 +357,46 @@ export function resolveTaskCenterColumns(containerWidth: number) {
   const columns = Math.floor((width + TASK_CENTER_GRID_GAP) / TASK_CENTER_MIN_CARD_WIDTH)
   return Math.max(1, Math.min(TASK_CENTER_MAX_COLUMNS, columns))
 }
+
+/** Stable display-only clustering. Unassigned/priority cards split compatible runs. */
+export function groupInspectorRowByCleaner<T>(
+  tasks: readonly T[],
+  cleanerKey: (task: T) => string,
+  priorityKey: (task: T) => string,
+): T[] {
+  const result: T[] = []
+  let currentPriority: string | undefined
+  const byCleaner = new Map<string, T[]>()
+  const flush = () => {
+    for (const group of byCleaner.values()) result.push(...group)
+    byCleaner.clear()
+  }
+  for (const task of tasks) {
+    const cleaner = cleanerKey(task)
+    const priority = priorityKey(task)
+    if (!cleaner || priority !== currentPriority) flush()
+    currentPriority = priority
+    if (!cleaner) {
+      result.push(task)
+      continue
+    }
+    const group = byCleaner.get(cleaner)
+    if (group) group.push(task)
+    else byCleaner.set(cleaner, [task])
+  }
+  flush()
+  return result
+}
+
+/** A projected drop line need not be contiguous in the saved layout. */
+export function taskCenterProjectedDropIndex(
+  storedKeys: readonly string[],
+  lineKeys: readonly string[],
+  isFullLine: boolean,
+): number | undefined {
+  for (let index = lineKeys.length - 1; index >= 0; index -= 1) {
+    const anchor = storedKeys.indexOf(lineKeys[index])
+    if (anchor >= 0) return anchor + (isFullLine && index === lineKeys.length - 1 ? 0 : 1)
+  }
+  return undefined
+}

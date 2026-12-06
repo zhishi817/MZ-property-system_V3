@@ -22,7 +22,7 @@ export const DEFAULT_PROPERTY_LISTING_FILTERS: PropertyListingFilters = {
   area: 'all-melbourne',
   checkin: '',
   checkout: '',
-  guests: '',
+  guests: '2',
   bedrooms: 'any',
   type: 'all',
 }
@@ -169,7 +169,9 @@ export function propertyListingFiltersFromSearchParams(searchParams: URLSearchPa
     area: rawArea || DEFAULT_PROPERTY_LISTING_FILTERS.area,
     checkin: validIsoDate(checkin) ? checkin : '',
     checkout: validIsoDate(checkout) ? checkout : '',
-    guests: Number.isInteger(rawGuests) && rawGuests >= 1 && rawGuests <= 8 ? String(rawGuests) : '',
+    guests: Number.isInteger(rawGuests) && rawGuests >= 1 && rawGuests <= 8
+      ? String(rawGuests)
+      : DEFAULT_PROPERTY_LISTING_FILTERS.guests,
     bedrooms: BEDROOM_FILTERS.has(rawBedrooms) ? rawBedrooms : 'any',
     type: PROPERTY_TYPE_FILTERS.has(rawType) ? rawType : 'all',
   }

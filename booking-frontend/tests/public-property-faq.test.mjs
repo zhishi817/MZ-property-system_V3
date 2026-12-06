@@ -15,6 +15,7 @@ test('property stay policies always own early check-in, late check-out and lugga
 
 test('streaming answer cannot guarantee equipment on every property', () => {
   const [item] = publicPropertyFaq([row('Can I watch the Netflix?', 'Yes, every apartment has Netflix.')])
+  assert.equal(item.question, 'Can I watch Netflix?')
   assert.match(item.answer, /If the TV supports Netflix/)
   assert.doesNotMatch(item.answer, /every apartment/i)
   assert.match(item.answer, /your own account/)

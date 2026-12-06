@@ -56,6 +56,16 @@ const nextConfig = {
     NEXT_PUBLIC_COMMIT_SHA:
       process.env.VERCEL_GIT_COMMIT_SHA || process.env.COMMIT_REF || process.env.RENDER_GIT_COMMIT || '',
   },
+  async redirects() {
+    return [
+      { source: '/copy-of-properties/:slug*', destination: '/properties', statusCode: 301 },
+      { source: '/ourstory', destination: '/our-story', statusCode: 301 },
+      { source: '/contact-us', destination: '/contact', statusCode: 301 },
+      { source: '/listing-with-us', destination: '/owners', statusCode: 301 },
+      { source: '/terms-and-conditions', destination: '/terms', statusCode: 301 },
+      { source: '/privacy-policy', destination: '/privacy', statusCode: 301 },
+    ]
+  },
   async rewrites() {
     const assetRewrites = [
       { source: '/homepage/brand-source.png', destination: '/mz-logo.png' },

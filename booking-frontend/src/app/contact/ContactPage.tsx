@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { postJSON } from '../../lib/api'
+import type { ContactPrefill, PublishedBookingSelection } from '../../lib/bookingEnquiry'
+import { StayEnquiryForm } from './StayEnquiryForm'
 import { DEFAULT_HOMEPAGE_CONTENT } from '../../lib/homepage'
+import { SITE_CONTACT, SITE_MAP_URL } from '../../lib/siteConfig'
 import HomeHeader from '../home/HomeHeader'
 import SiteFooter from '../home/SiteFooter'
 import home from '../home/home.module.css'
@@ -22,8 +25,6 @@ const EMPTY_VALUES: FormValues = {
   currentUse: '',
   message: '',
 }
-
-const MAP_URL = 'https://www.google.com/maps/search/?api=1&query=130%20Gladstone%20St%2C%20South%20Melbourne%2C%20VIC%203205'
 
 type ContactSelectProps = {
   name: 'propertyType' | 'currentUse'
@@ -233,8 +234,14 @@ function validate(values: FormValues) {
   return errors
 }
 
-export default function ContactPage() {
-  const [values, setValues] = useState<FormValues>(EMPTY_VALUES)
+export default function ContactPage({ initialPrefill, booking, invalidBooking = false }: {
+  initialPrefill?: ContactPrefill; booking?: PublishedBookingSelection; invalidBooking?: boolean
+}) {
+  const [values, setValues] = useState<FormValues>(() => ({
+    ...EMPTY_VALUES,
+    topic: initialPrefill?.topic || '',
+    message: initialPrefill?.message || '',
+  }))
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
@@ -356,8 +363,9 @@ export default function ContactPage() {
           <div className={s.heroIntro}>
             <p>Planning a stay, looking for someone to manage your short-term rental, or getting your property ready for guests or sale? Tell us what you need.</p>
             <p className={s.previewNotice}>Use the form below to reach the MZ Property team.</p>
-            <a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a>
-            <a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a>
+            <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
+            <a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a>
+            <a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">WhatsApp</a>
           </div>
         </section>
 
@@ -374,12 +382,16 @@ export default function ContactPage() {
               <h3>Talk to our team.</h3>
               <p>For booking questions, property management or staging, start with the form or contact us directly.</p>
               <dl>
-                <div><dt>Email</dt><dd><a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a></dd></div>
-                <div><dt>Phone</dt><dd><a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a></dd></div>
+                <div><dt>Email</dt><dd><a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a></dd></div>
+                <div><dt>Phone</dt><dd><a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a></dd></div>
+                <div><dt>WhatsApp</dt><dd><a href={SITE_CONTACT.whatsappHref} target="_blank" rel="noreferrer">Message us</a></dd></div>
               </dl>
             </aside>
 
-            <form className={s.previewForm} noValidate onSubmit={submitEnquiry} data-contact-form aria-busy={submitting}>
+            {invalidBooking ? <div className={s.previewForm} role="status">
+              <h3>This property is not available for enquiries.</h3>
+              <p><a href="/properties">Browse current properties</a> or <a href="/contact">send a general enquiry</a>.</p>
+            </div> : booking ? <StayEnquiryForm booking={booking} /> : <form className={s.previewForm} noValidate onSubmit={submitEnquiry} data-contact-form aria-busy={submitting}>
               {Object.keys(errors).length ? (
                 <div className={s.errorSummary} role="alert" tabIndex={-1} ref={summaryRef}>
                   <strong>Please review the highlighted fields.</strong>
@@ -412,10 +424,10 @@ export default function ContactPage() {
 
               <div className={s.formFooter}>
                 <button className={home.button} type="submit" disabled={submitting} aria-describedby="contact-enquiry-note contact-enquiry-feedback">{submitting ? 'Opening the conversation…' : 'Let’s talk'}</button>
-                <p id="contact-enquiry-note">Your enquiry goes to the MZ Property team’s enquiries inbox, not to email.</p>
+                <p id="contact-enquiry-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your enquiry goes to the MZ Property team’s enquiries inbox, not to email.</p>
               </div>
               <p className={`${s.formFeedback} ${feedback?.kind === 'success' ? s.formSuccess : feedback ? s.formFailure : ''}`} id="contact-enquiry-feedback" role={feedback?.kind === 'error' ? 'alert' : 'status'} aria-live="polite">{feedback?.message || ''}</p>
-            </form>
+            </form>}
           </div>
 
           <section className={s.guestPaths} data-guest-paths aria-labelledby="guest-paths-title">
@@ -431,8 +443,8 @@ export default function ContactPage() {
             <article>
               <span>Existing bookings</span>
               <p>For help with an existing stay, contact the MZ team through the verified channels below.</p>
-              <a href={`mailto:${content.contactEmail}`}>{content.contactEmail}</a>
-              <a href={`tel:${content.contactPhone.replace(/[^+\d]/g, '')}`}>{content.contactPhone}</a>
+              <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
+              <a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phoneDisplay}</a>
             </article>
           </section>
         </section>
@@ -441,16 +453,16 @@ export default function ContactPage() {
           <div className={s.locationCopy}>
             <p className={s.eyebrow}>Visit our office</p>
             <h2 id="location-title">South Melbourne,<br /> close to the city.</h2>
-            <address>{content.contactAddress}</address>
+            <address>{SITE_CONTACT.address}</address>
             <p>Please contact the team before planning a visit; walk-in availability and office hours are not listed here.</p>
-            <a className={s.directionsLink} href={MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
+            <a className={s.directionsLink} href={SITE_MAP_URL} target="_blank" rel="noreferrer">Open this address in Google Maps <span aria-hidden="true">↗</span></a>
           </div>
-          <div className={s.mapPlaceholder} role="img" aria-label={`Static location placeholder for ${content.contactAddress}`}>
-            <span>Location preview</span>
+          <div className={s.mapPlaceholder} role="img" aria-label={`Office location for ${SITE_CONTACT.address}`}>
+            <span>Office location</span>
             <strong>130</strong>
             <b>Gladstone St</b>
             <small>South Melbourne · VIC 3205</small>
-            <p>Office address preview—not a live map.</p>
+            <p>Please contact our team before visiting.</p>
           </div>
         </section>
       </main>
