@@ -37501,15 +37501,15 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Branch: `codex/mz-site-polish-dec06`
 - Base: `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at `2026-12-06 14:02:09 AEDT`.
 - Candidate patch SHA-256: `38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25`
-- Commit SHA: not committed
+- Commit SHA: `64481de0050276e8545a284d66cb8660be5fab5e`
 - Dependencies: `root/CRL-20261206-004@15f7533e1dc71b9640f8d770ba89c9deb74abeea`; committed-state receipt `01571213ff3c3c0b1a5afeb5c1c8329d74d991c1`.
 - Required validation: `PASS`; evidence: booking frontend typecheck, homepage 20/20, properties 11/11 including positive Apartment removal plus preservation cases, and diff check passed; unchanged lint/property-detail results remain passed from the immediately preceding candidate.
 - Shared-hunk review: `PASS`; evidence: only item 5 paths are modified after the item 4 receipt commit.
 - Generated-file review: `PASS`; evidence: no generated output, environment files, caches or dependency artifacts are in scope.
-- Technical state: `candidate`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested one local commit per item where practical and prohibited push/merge/deploy.
 - Independent review: `GO`; evidence: the independent reviewer reproduced candidate fingerprint `38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25`, confirmed the 38/38 gate, reran homepage 20/20 and properties 11/11, verified all removal/preservation cases, and found no P0/P1/P2 findings.
-- Action conclusion: `GO`; blockers: none for this exact local commit. Push, PR, merge and deployment remain unauthorised.
+- Action conclusion: `GO`; blockers: none for this exact local commit. The content commit completed locally; it is not pushed, in a PR, merged or deployed.
 
 ### Risks / Release Notes
 
