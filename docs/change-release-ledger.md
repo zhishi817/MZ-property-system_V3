@@ -11677,7 +11677,7 @@
 - Required validation: `PASS`; evidence: Root backend Phase 1/3/5 contracts、TypeScript/build、frontend 9 targeted tests、TypeScript、target/full lint、96/96 page Next build、Feature Registry 与 ledger coverage 均通过
 - Shared-hunk review: `PASS`; evidence: both selected Root CRLs own the shared FR-029 and Phase 5 test updates; latest Dev media-storage rules were retained during hunk-level reconciliation
 - Generated-file review: `PASS`; evidence: backend build 产生的 10 个 tracked `dist` 差异已精确反向清理；候选无未跟踪文件、依赖目录、缓存或构建产物
-- Technical state: `verified`
+- Technical state: `candidate`
 - User authorization: `selected-for-commit`; evidence: user explicitly requested “OK 把这三个提交推送” for the three listed CRLs; push authorization must be renewed after exact commit SHA exists
 - Independent review: `NO-GO`; evidence: reviewer found the zero-value settlement document failure, empty partner-submission object mismatch, and unrelated FR-031/FR-032 date drift
 - Action conclusion: `BLOCKED`; blockers: reviewer findings required source and regression-test changes
