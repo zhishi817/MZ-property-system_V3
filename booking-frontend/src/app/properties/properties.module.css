@@ -1,5 +1,5 @@
 .page{min-height:100vh;overflow-x:clip;background:var(--color-cream);color:var(--color-ink);font-family:var(--font-body);font-size:var(--text-body);line-height:var(--leading-body);-webkit-font-smoothing:antialiased}
-.page *{box-sizing:border-box}.page :where(h1,h2,h3,p,figure){margin-top:0}.page :where(h1,h2,h3){font-family:var(--font-heading);font-weight:500;line-height:var(--leading-heading)}.page :where(button,input,select){font:inherit}.page img{display:block;max-width:100%}.page :where(button,a):focus-visible,.results:focus-visible{outline:3px solid var(--color-primary);outline-offset:3px}
+.page *{box-sizing:border-box}.page :where(h1,h2,h3,p,figure){margin-top:0}.page :where(h1,h2,h3){font-family:var(--font-heading);font-weight:500;line-height:var(--leading-heading)}.page img{display:block;max-width:100%}.page :where(button,a):focus-visible,.results:focus-visible{outline:3px solid var(--color-primary);outline-offset:3px}
 .skipLink{position:fixed;z-index:1000;top:.625rem;left:.625rem;padding:.75rem 1rem;background:var(--color-card);color:var(--color-primary);text-decoration:none;transform:translateY(-150%)}.skipLink:focus{transform:none}
 .eyebrow{margin:0 0 .75rem;color:var(--color-primary);font-size:var(--text-eyebrow);font-weight:600;letter-spacing:.2em;text-transform:uppercase}
 

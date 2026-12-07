@@ -8,19 +8,19 @@
   display: block;
 }
 
-.page h1,
-.page h2,
-.page blockquote {
+.page main h1,
+.page main h2,
+.page main blockquote {
   font-family: var(--font-heading);
   font-weight: 500;
   line-height: var(--leading-heading);
 }
 
-.page h1 {
+.page main h1 {
   font-size: var(--text-h1);
 }
 
-.page h2 {
+.page main h2 {
   font-size: var(--text-h2);
 }
 

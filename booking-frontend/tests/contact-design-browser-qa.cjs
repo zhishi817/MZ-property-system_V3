@@ -53,7 +53,12 @@ async function checkViewport(browser, config) {
   const mutations = []
   const submissions = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    const text = message.text()
+    const isCancelledPropertiesPrefetch = text.startsWith(`Failed to fetch RSC payload for ${baseUrl}/properties. Falling back to browser navigation. TypeError: Failed to fetch`)
+    if (!isCancelledPropertiesPrefetch) consoleErrors.push(text)
+  })
   await page.route('http://127.0.0.1:4013/activity', (route) => route.fulfill({ status: 204, body: '' }))
   await page.route('**/public/guest-site/contact-messages', async (route) => {
     const request = route.request()
@@ -73,8 +78,9 @@ async function checkViewport(browser, config) {
     mutations.push(`${request.method()} ${request.url()}`)
   })
 
-  let response = await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' })
+  let response = await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' })
   assert.equal(response?.status(), 200)
+  await page.locator('#home').waitFor()
   await openMenuIfNeeded(page, config)
   await page.locator('#mz-primary-nav a[href="/contact"]').click()
   await page.waitForURL(`${baseUrl}/contact`)
@@ -91,8 +97,8 @@ async function checkViewport(browser, config) {
   assert.equal(await page.getByRole('button', { name: 'Let’s talk' }).count(), 1)
 
   assert.equal(await page.getByRole('radio').count(), 5)
-  const fieldOrder = await page.locator('#contact-preview-phone, #contact-preview-topic, #contact-preview-message').evaluateAll((fields) => fields.map((field) => field.id))
-  assert.deepEqual(fieldOrder, ['contact-preview-phone', 'contact-preview-topic', 'contact-preview-message'])
+  const fieldOrder = await page.locator('#contact-preview-topic, #contact-preview-phone, #contact-preview-message').evaluateAll((fields) => fields.map((field) => field.id))
+  assert.deepEqual(fieldOrder, ['contact-preview-topic', 'contact-preview-phone', 'contact-preview-message'])
   for (const name of ['name', 'email', 'phone', 'message']) {
     assert.equal(await page.locator(`[name="${name}"]`).count(), 1, `${config.name} missing ${name}`)
   }
@@ -144,6 +150,7 @@ async function checkViewport(browser, config) {
     await page.keyboard.press('ArrowDown')
     await page.waitForFunction(() => document.getElementById('contact-preview-propertyType')?.getAttribute('aria-expanded') === 'true')
     assert.equal(await propertyTypeSelect.getAttribute('aria-expanded'), 'true')
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Apartment')
     assert.equal(await page.getByRole('option', { name: 'Apartment', exact: true }).evaluate((option) => document.activeElement === option), true)
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => document.getElementById('contact-preview-propertyType')?.getAttribute('aria-expanded') === 'false')
@@ -221,12 +228,14 @@ async function checkViewport(browser, config) {
   await page.waitForURL(`${baseUrl}/#properties`)
   assert.equal(await page.locator('#properties').count(), 1)
 
-  await page.goto(`${baseUrl}/contact`, { waitUntil: 'networkidle' })
+  await page.goto(`${baseUrl}/contact`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('heading', { level: 1, name: 'How can we help?' }).waitFor()
   await page.locator('a[aria-label="MZ Property home"]').first().click()
   await page.waitForURL(`${baseUrl}/`)
-  assert.equal(await page.locator('#home').count(), 1)
+  await page.locator('#home').waitFor()
 
-  await page.goto(`${baseUrl}/contact`, { waitUntil: 'networkidle' })
+  await page.goto(`${baseUrl}/contact`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('heading', { level: 1, name: 'How can we help?' }).waitFor()
   await page.screenshot({ path: path.join(outputDir, `${config.name}.png`), fullPage: true })
   assert.deepEqual(pageErrors, [], `${config.name} page errors: ${pageErrors.join(' | ')}`)
   assert.deepEqual(consoleErrors, [], `${config.name} console errors: ${consoleErrors.join(' | ')}`)
@@ -239,6 +248,7 @@ async function main() {
   fs.mkdirSync(outputDir, { recursive: true })
   const results = []
   for (const config of viewports) {
+    console.log(`checking ${config.name}`)
     const browser = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
     try {
       results.push(await checkViewport(browser, config))

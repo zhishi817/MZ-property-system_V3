@@ -159,7 +159,7 @@ function ContactSelect({ name, label, options, value, error, open, triggerRef, o
       className={`${s.field} ${s.selectField}`}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          onOpenChange(false)
+          if (open) onOpenChange(false)
           onBlur()
         }
       }}
@@ -179,6 +179,9 @@ function ContactSelect({ name, label, options, value, error, open, triggerRef, o
         aria-required="true"
         aria-invalid={error ? 'true' : 'false'}
         aria-describedby={error ? errorId : undefined}
+        onMouseDown={(event) => {
+          if (event.button === 0) event.preventDefault()
+        }}
         onClick={() => open ? close() : openAt(selectedIndex >= 0 ? selectedIndex : 0)}
         onKeyDown={handleTriggerKeyDown}
       >
@@ -397,13 +400,13 @@ export default function ContactPage({ initialPrefill }: { initialPrefill?: Conta
                 {field('name', 'Name', { autoComplete: 'name', maxLength: 161 })}
                 {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 180 })}
               </div>
-              <div className={s.twoColumn}>
-                {field('phone', 'Phone', { type: 'tel', optional: true, autoComplete: 'tel', maxLength: 60 })}
-              </div>
               <EnquiryTopics id="contact-preview-topic" value={values.topic} error={errors.topic} onChange={(value) => {
                 setOpenSelect(null)
                 update('topic', value)
               }} />
+              <div className={s.twoColumn}>
+                {field('phone', 'Phone', { type: 'tel', optional: true, autoComplete: 'tel', maxLength: 60 })}
+              </div>
               {needsOwnerDetails(values.topic) ? <div className={s.twoColumn}>
                 {field('suburb', 'Property area / suburb', { placeholder: 'South Melbourne', maxLength: 120 })}
                 <ContactSelect name="propertyType" label="Property type" options={['Apartment', 'Townhouse', 'House', 'Other']} value={values.propertyType} error={errors.propertyType} open={openSelect === 'propertyType'} triggerRef={propertyTypeRef} onOpenChange={(open) => setOpenSelect(open ? 'propertyType' : null)} onChange={(value) => update('propertyType', value)} onBlur={() => validateField('propertyType')} />

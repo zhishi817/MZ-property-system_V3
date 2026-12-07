@@ -92,6 +92,7 @@ async function checkViewport(browser, config) {
     await freshTab.goto(baseUrl, { waitUntil: 'networkidle' })
     assert.match(await freshTab.locator('link[rel="icon"]').getAttribute('href') || '', /\/homepage\/mz-mark-v2\.svg\?v=20261017-1$/, 'fresh tab did not receive the versioned square favicon')
     await freshTab.close()
+    await page.bringToFront()
   }
   assert.equal(await page.locator('h1').textContent(), 'Hosting Made Simple, Stay Made Memorable')
   for (const id of ['home', 'properties', 'records', 'story', 'qualities', 'testimonials', 'contact']) {
@@ -180,8 +181,8 @@ async function checkViewport(browser, config) {
   const guestsTrigger = page.locator('#stay-guests')
   assert.equal(await areaTrigger.getAttribute('data-value'), 'all-melbourne')
   assert.equal(await guestsTrigger.getAttribute('data-value'), '2')
-  await areaTrigger.focus()
-  await page.keyboard.press('ArrowDown')
+  await areaTrigger.press('ArrowDown')
+  await page.waitForFunction(() => document.getElementById('stay-area')?.getAttribute('aria-expanded') === 'true')
   const areaListbox = page.locator('#stay-area-listbox')
   await areaListbox.waitFor({ state: 'visible' })
   await page.waitForFunction(() => {

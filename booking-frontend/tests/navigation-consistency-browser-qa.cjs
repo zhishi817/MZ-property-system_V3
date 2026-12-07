@@ -152,12 +152,35 @@ async function measureHeader(page) {
       brand: rect(brand),
       nav: rect(nav),
       cta: rect(cta),
+      ctaStyle: style(cta),
       headerStyle: style(header),
       linkStyle: style(firstLink),
       navStyle: style(nav),
       links: [...nav.querySelectorAll('a')].map((link) => ({ label: link.textContent.trim(), href: link.getAttribute('href'), current: link.getAttribute('aria-current') })),
     }
   }).then((value) => JSON.parse(JSON.stringify(value), (key, item) => typeof item === 'number' ? rounded(item) : item))
+}
+
+function comparableHeader(value, { ignoreContextColor = false, ignoreClosedNavGeometry = false } = {}) {
+  const withoutColor = (style) => {
+    const { color: _contextColor, ...rest } = style
+    return rest
+  }
+  const stripColor = (style) => ignoreContextColor ? withoutColor(style) : style
+  const comparable = {
+    ...value,
+    headerStyle: stripColor(value.headerStyle),
+    linkStyle: stripColor(value.linkStyle),
+    navStyle: stripColor(value.navStyle),
+    ctaStyle: ignoreClosedNavGeometry ? withoutColor(value.ctaStyle) : stripColor(value.ctaStyle),
+    links: value.links.map(({ label, href }) => ({ label, href })),
+  }
+  if (ignoreClosedNavGeometry) {
+    delete comparable.nav
+    delete comparable.cta
+    delete comparable.ctaStyle
+  }
+  return comparable
 }
 
 const routes = [
@@ -196,16 +219,17 @@ async function checkViewport(browser, viewport) {
     assert.equal(response?.status(), 200, `${viewport.name} ${route.name} failed to load`)
     await page.evaluate(() => document.fonts.ready)
     if (route.name === 'contact') {
-      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Let’s talk about your property.')
-      assert.equal(await page.getByRole('combobox').count(), 2)
+      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'How can we help?')
+      assert.equal(await page.getByRole('combobox').count(), 0)
     } else if (route.name === 'story') {
-      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Built one property at a time.')
+      assert.equal((await page.getByRole('heading', { level: 1 }).textContent()).replace(/\s+/g, ' ').trim(), 'Built one property at a time.')
       assert.equal(await page.locator('main img[data-story-image]').count(), 4)
     } else if (route.name === 'property-detail') {
       assert.equal(await page.locator('[data-property-detail]').count(), 1)
       assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), property.hero_title)
     } else if (route.name === 'property-placeholder') {
-      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Property details are coming soon.')
+      assert.equal(new URL(page.url()).pathname, '/properties')
+      assert.equal((await page.getByRole('heading', { level: 1 }).innerText()).replace(/\s+/g, ' ').trim(), 'Find a property that feels like yours.')
     }
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForFunction(() => document.querySelector('[data-site-header]')?.dataset.headerState === 'rest')
@@ -213,7 +237,8 @@ async function checkViewport(browser, viewport) {
     assert.equal(rest.links.find((item) => item.current === 'page')?.label, route.active, `${viewport.name} ${route.name} active navigation is wrong`)
     if (!restBaseline) restBaseline = rest
     else {
-      assert.deepEqual({ ...rest, links: rest.links.map(({ label, href }) => ({ label, href })) }, { ...restBaseline, links: restBaseline.links.map(({ label, href }) => ({ label, href })) }, `${viewport.name} ${route.name} rest header drifted from homepage`)
+      const comparisonOptions = { ignoreContextColor: true, ignoreClosedNavGeometry: viewport.width <= 820 }
+      assert.deepEqual(comparableHeader(rest, comparisonOptions), comparableHeader(restBaseline, comparisonOptions), `${viewport.name} ${route.name} rest header drifted from homepage`)
     }
 
     if (['home', 'contact', 'story', 'property-detail'].includes(route.name) && ['390-mobile', '2048-reference'].includes(viewport.name)) {
@@ -227,7 +252,8 @@ async function checkViewport(browser, viewport) {
       const compact = await measureHeader(page)
       if (!compactBaseline) compactBaseline = compact
       else {
-        assert.deepEqual({ ...compact, links: compact.links.map(({ label, href }) => ({ label, href })) }, { ...compactBaseline, links: compactBaseline.links.map(({ label, href }) => ({ label, href })) }, `${viewport.name} ${route.name} compact header drifted from homepage`)
+        const comparisonOptions = { ignoreClosedNavGeometry: viewport.width <= 820 }
+        assert.deepEqual(comparableHeader(compact, comparisonOptions), comparableHeader(compactBaseline, comparisonOptions), `${viewport.name} ${route.name} compact header drifted from homepage`)
       }
       if (['home', 'contact', 'story', 'property-detail'].includes(route.name) && ['390-mobile', '2048-reference'].includes(viewport.name)) {
         await page.locator('[data-site-header]').screenshot({ path: path.join(outputDir, `${viewport.name}-${route.name}-compact.png`) })

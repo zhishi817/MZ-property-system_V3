@@ -15,7 +15,7 @@ let mode = 'success'
 const approvedFallback = {
   title: 'Hosting Made Simple, Stay Made Memorable',
   story: 'Founded in Melbourne in October 2018, MZ Property connects property owners with travellers looking for a place to feel at home. Our work brings together two perspectives: the owner’s long-term investment and the guest’s experience of Melbourne.',
-  address: '130 Gladstone St, South Melbourne, VIC 3205',
+  address: '130 Gladstone St, South Melbourne VIC 3205',
 }
 
 const configuredContent = {
@@ -153,14 +153,15 @@ async function inspectScenario(browser, scenario, viewport) {
       assert.equal(heading, configuredContent.banner_title)
       assert.equal(await page.locator('#story p').nth(1).textContent(), configuredContent.brand_story)
       assert.equal((await page.locator('footer address').textContent()).replace(/\s+/g, ' ').trim(), '130 Gladstone St, South Melbourne VIC 3205')
-      assert.equal(await page.locator('.heroDots, [aria-label="Choose hero image"]').locator('button').count(), 2)
+      assert.equal(await page.locator('#home > img').getAttribute('src'), '/homepage/classic-burgundy-hero.svg')
+      assert.equal(await page.locator('.heroDots, [aria-label="Choose hero image"]').count(), 0)
       assert.deepEqual(await page.locator('#properties article h3').allTextContents(), ['Configured Stay One', 'Configured Stay Two', 'Configured Stay Three'])
       assert.equal(await page.getByText('Draft Must Stay Hidden').count(), 0)
     } else if (scenario === 'empty') {
       assert.equal(contentStatus, 'ready')
       assert.equal(feedStatus, 'empty')
-      await page.getByText('Our published listings are being prepared. Property details will appear here once they are ready.').waitFor()
-      assert.equal(await page.locator('#properties article h3').count(), 3)
+      await page.getByText('Tell us what you need and our team will help you find a suitable Melbourne stay.').waitFor()
+      assert.equal(await page.locator('#properties article h3').count(), 0)
     } else if (scenario === 'failure') {
       assert.equal(contentStatus, 'error')
       assert.equal(feedStatus, 'error')

@@ -1,7 +1,5 @@
 .page{min-height:100vh;padding-top:80px;background:var(--color-cream);color:var(--color-ink);font-family:var(--font-body);font-size:var(--text-body);line-height:var(--leading-body);overflow:clip}
 .page :where(h1,h2,h3,p,figure,dl,dd){margin-top:0}.page :where(h1,h2,h3){font-family:var(--font-heading);font-weight:500;line-height:var(--leading-heading)}
-.page :where(button,a,select){font:inherit}
-.page button{color:inherit}
 .icon{width:1.35em;height:1.35em;flex:0 0 auto}
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skipLink{position:fixed;z-index:150;left:1rem;top:1rem;transform:translateY(-180%);background:var(--color-on-dark);color:var(--color-primary);padding:.7rem 1rem;border:1px solid var(--color-primary);text-decoration:none}
