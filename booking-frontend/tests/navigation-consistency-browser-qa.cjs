@@ -7,6 +7,7 @@ const { chromium } = require(path.resolve(__dirname, '../../backend/node_modules
 
 const bookingRoot = path.resolve(__dirname, '..')
 const outputDir = path.resolve(bookingRoot, 'test-results/navigation-consistency')
+const requestedShotsDir = process.env.MZ_DESIGN_A_SHOTS_DIR ? path.resolve(process.env.MZ_DESIGN_A_SHOTS_DIR) : null
 const webPort = 3005
 const apiPort = 4014
 const baseUrl = `http://127.0.0.1:${webPort}`
@@ -196,7 +197,7 @@ const routes = [
 const viewports = [
   { name: '390-mobile', width: 390, height: 844, routes },
   { name: '768-tablet', width: 768, height: 1024, routes: routes.filter((item) => ['home', 'contact', 'story', 'property-detail'].includes(item.name)) },
-  { name: '1440-desktop', width: 1440, height: 1000, routes },
+  { name: '1440-desktop', width: 1440, height: 900, routes },
   { name: '2048-reference', width: 2048, height: 1000, routes: routes.filter((item) => ['home', 'contact', 'story', 'property-detail'].includes(item.name)) },
 ]
 
@@ -233,6 +234,11 @@ async function checkViewport(browser, viewport) {
     }
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForFunction(() => document.querySelector('[data-site-header]')?.dataset.headerState === 'rest')
+    const logoState = await page.locator('[data-site-header]').evaluate((header) => ({
+      overHero: header.dataset.overHero,
+      src: header.querySelector('a[aria-label="MZ Property home"] img')?.getAttribute('src'),
+    }))
+    assert.equal(logoState.src, logoState.overHero === 'true' ? '/mz-logo-reverse.png' : '/mz-logo.png', `${viewport.name} ${route.name} header logo does not match its background state`)
     const rest = await measureHeader(page)
     assert.equal(rest.links.find((item) => item.current === 'page')?.label, route.active, `${viewport.name} ${route.name} active navigation is wrong`)
     if (!restBaseline) restBaseline = rest
@@ -243,6 +249,40 @@ async function checkViewport(browser, viewport) {
 
     if (['home', 'contact', 'story', 'property-detail'].includes(route.name) && ['390-mobile', '2048-reference'].includes(viewport.name)) {
       await page.locator('[data-site-header]').screenshot({ path: path.join(outputDir, `${viewport.name}-${route.name}-rest.png`) })
+    }
+
+    let bookingBar = null
+    if (requestedShotsDir && viewport.name === '390-mobile' && route.name === 'home') {
+      await page.screenshot({ path: path.join(requestedShotsDir, 'home-mobile-fold.png') })
+    }
+    if (requestedShotsDir && viewport.name === '1440-desktop' && route.name === 'home') {
+      await page.screenshot({ path: path.join(requestedShotsDir, 'home-desktop-fold.png') })
+    }
+    if (requestedShotsDir && viewport.name === '1440-desktop' && route.name === 'contact') {
+      await page.screenshot({ path: path.join(requestedShotsDir, 'header-cream-desktop.png') })
+    }
+    if (viewport.name === '390-mobile' && route.name === 'property-detail') {
+      const fold = await page.evaluate(() => {
+        const title = document.querySelector('[data-property-detail] h1').getBoundingClientRect()
+        const bar = document.querySelector('[data-mobile-stay-bar]').getBoundingClientRect()
+        return { titleBottom: title.bottom, barTop: bar.top, barBottom: bar.bottom, viewportHeight: window.innerHeight }
+      })
+      assert.ok(fold.titleBottom <= fold.barTop + 1, `390-mobile booking bar covers the property title at rest: ${JSON.stringify(fold)}`)
+      assert.ok(fold.barBottom <= fold.viewportHeight + 1, `390-mobile booking bar escapes the viewport: ${JSON.stringify(fold)}`)
+      if (requestedShotsDir) await page.screenshot({ path: path.join(requestedShotsDir, 'property-detail-mobile-fold.png') })
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await page.waitForFunction(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2)
+      const bottom = await page.evaluate(() => {
+        const footerBottom = document.querySelector('footer > div:last-child').getBoundingClientRect().bottom
+        const bar = document.querySelector('[data-mobile-stay-bar]').getBoundingClientRect()
+        return { footerBottom, barTop: bar.top, barBottom: bar.bottom, viewportHeight: window.innerHeight }
+      })
+      assert.ok(bottom.footerBottom <= bottom.barTop + 1, `390-mobile booking bar covers bottom footer content: ${JSON.stringify(bottom)}`)
+      if (requestedShotsDir) await page.screenshot({ path: path.join(requestedShotsDir, 'property-detail-mobile-bottom.png') })
+      bookingBar = { fold, bottom }
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForFunction(() => document.querySelector('[data-site-header]')?.dataset.headerState === 'rest')
     }
 
     await page.evaluate(() => window.scrollTo(0, Math.min(240, document.documentElement.scrollHeight - window.innerHeight)))
@@ -262,7 +302,7 @@ async function checkViewport(browser, viewport) {
 
     const overflow = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) }))
     assert.ok(overflow.page <= overflow.viewport + 1, `${viewport.name} ${route.name} overflows: ${JSON.stringify(overflow)}`)
-    results.push({ route: route.name, rest, overflow })
+    results.push({ route: route.name, rest, overflow, logoState, bookingBar })
   }
 
   if (viewport.width <= 820) {
@@ -311,6 +351,7 @@ async function checkViewport(browser, viewport) {
 
 ;(async () => {
   fs.mkdirSync(outputDir, { recursive: true })
+  if (requestedShotsDir) fs.mkdirSync(requestedShotsDir, { recursive: true })
   const apiServer = http.createServer(apiResponse)
   await new Promise((resolve, reject) => {
     apiServer.once('error', reject)

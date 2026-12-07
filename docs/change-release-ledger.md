@@ -39059,6 +39059,82 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, private keys, logs or caches were added or printed.
 - Git state: candidate not committed; not pushed; no PR; not merged beyond local branch history; not deployed; device/production verification not run.
 
+## CRL-20261207-021 — Isolated header screenshots and mobile booking-bar guard
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 18:08 AEDT
+- **Request:** Use the existing local read-only fixture approach to verify the Design A headers and determine whether the 390x844 fixed booking bar covers the property title or bottom content; fix runtime CSS only if a real overlap exists and produce the requested screenshots.
+- **Outcome:** The isolated four-width navigation fixture now checks that each header uses the logo matching its background state, asserts title and footer clearance from the 390x844 fixed booking bar, and optionally writes the five requested page screenshots. Both clearance assertions passed, so no speculative runtime CSS change was made.
+
+### Implementation
+
+- Previous coverage: shared-header geometry/navigation was checked across routes, but reverse/original logo selection was not asserted and the earlier `root/CRL-20261207-018` attempt had no completed current-run evidence for mobile booking-bar clearance.
+- New coverage: each route asserts `/mz-logo-reverse.png` exactly when `data-over-hero=true` and `/mz-logo.png` otherwise; the 390x844 property fixture checks the title bottom is above the bar at rest and the last footer content is above the bar at maximum normal scroll; an optional external evidence directory receives exact named viewport screenshots.
+- Key decisions: reuse the existing in-process synthetic API/Next fixture and its mutation/error observers; keep the 2048 and tablet coverage; change the designated desktop evidence viewport to the requested 1440x900; do not run a third browser attempt or the previously flaky Our Story full-page capture.
+- Commit receipts: current local branch contains `9de9882` (preserved guest fixes), `e9e5706` (reviewed local Dev merge) and `ae9009e` (reverse logo); none is pushed, in a PR or deployed.
+
+### Files / Areas
+
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — add header asset-state assertions, 390x844 booking-bar title/footer geometry guards and optional exact screenshot output.
+- `docs/change-release-ledger.md` — record the superseding current-run evidence and local commit receipts.
+
+### Impact / Dependencies
+
+- Test/evidence only. No guest runtime, copy, API, payload, database, migration, dependency, environment default or production data changed.
+- Dependencies: `root/CRL-20261207-018` (superseded not-verified investigation) and `root/CRL-20261207-020@ae9009e` (reverse-logo runtime behavior under test).
+- External screenshots are local QA artifacts in `/Users/zhishi/Documents/Codex/mz8-shots/`; they are not staged or release content.
+
+### Validation
+
+- Browser attempt 1 — did not reach a page because the managed sandbox denied Chromium Mach-port registration; recorded as environment failure, not a product result.
+- Browser attempt 2/final — `MZ_DESIGN_A_SHOTS_DIR=/Users/zhishi/Documents/Codex/mz8-shots npm run test:browser:navigation --prefix booking-frontend` passed all 4 widths and 22 route combinations with the isolated in-process fixture; 0 mutations, 0 page errors and 0 console errors.
+- 390x844 property detail — title-to-bar and final-footer-to-bar geometry assertions passed; visual inspection of fold and bottom screenshots confirmed no covered title or bottom content.
+- Screenshots verified: `home-desktop-fold.png` 1440x900, `home-mobile-fold.png` 390x844, `header-cream-desktop.png` 1440x900, `property-detail-mobile-fold.png` 390x844 and `property-detail-mobile-bottom.png` 390x844. `logo-reverse-preview.png` 1600x600 was also visually inspected side by side.
+- `node --check booking-frontend/tests/navigation-consistency-browser-qa.cjs` — passed.
+- `git diff --check` — passed.
+- Local fixture ports 3005 and 4014 — confirmed stopped after the passing run.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none; ignored browser output and external screenshot artifacts are validation-only and not selected.
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `42b7cdda750cc576ce7f487ec217da20bcf3a478f7e149fbd4dfa000b5724db2`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `4426b4d29af48d812672dbf5e332f22dabe69da20a874fdf290c0938d3fb07a0`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `7e85f99171fcd265e69a6c863c6bfd76d76259bace12e1a2af4c78a6de1e1a69`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `af33bace25dc95e5657da9638ea609d5c82e1b64c31a16e71bb524c192c52828`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `eac1e686dd42400faab232a2e0d0ba4af1cc8d63abe1ad7681555f84464a7caf`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `ed14cffbcaf6dc12f3898c1599c2882a9053abebc91685c62e7f5a95d223a2d2`
+
+### Release Attempts
+
+#### RA-20261207-021-01
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-021`
+- Selected CRL identities: `root/CRL-20261207-021`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `ae9009eb7403973465e81396306f164735fbacf5`; exact local parent after the reverse-logo commit.
+- Candidate patch SHA-256: `cfd9e7f6f24034f078db21c585a25f338898f26febfe89627eccdb47b8dd8167` (staged content excluding ledger metadata).
+- Commit SHA: not committed.
+- Dependencies: `root/CRL-20261207-020@ae9009eb7403973465e81396306f164735fbacf5`.
+- Required validation: `PASS`; evidence: final isolated browser QA, both booking-bar geometry guards, exact screenshots, node syntax, diff check and stopped local services.
+- Shared-hunk review: `PASS`; the one test file is shared historical QA infrastructure, but all 6 current hunks are limited to logo selection, requested viewport capture and booking-bar assertions.
+- Generated-file review: `PASS`; no screenshot, test-result, build/cache, dependency, environment or binary artifact is staged.
+- Technical state: `verified`.
+- User authorization: `selected-for-commit`; evidence: Miranda requested current 390x844 verification, a fix only if real, local commits and exact screenshots while explicitly prohibiting push, PR and deploy.
+- Independent review: `GO for this exact local commit`; evidence: independent read-only review matched base `ae9009e`, candidate `cfd9e7f6...8167`, both paths and all 6 hunks; verified logo/background-state selection, 390x844 title/footer geometry boundaries, exact screenshot names/dimensions, localhost-only fixture/mutation observer and stopped ports; found no P0/P1/P2, secret, generated/cache or production-write issue. It retained the local synthetic-only evidence boundary.
+- Action conclusion: `GO for this exact local commit`; blockers: none. Push, PR, deploy, production API and database actions remain unauthorized.
+
+### Risks / Release Notes
+
+- The first browser attempt was an OS sandbox launch failure; the second and final permitted attempt passed. No third retry or Our Story full-page screenshot was run.
+- The passing fixture proves local synthetic layout behavior, not production/device delivery.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, private keys, customer data, logs or caches were added or printed.
+- Git state: candidate not committed; not pushed; no PR; not merged beyond local branch history; not deployed; device/production verification not run.
+
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 
 - **Status:** ready
