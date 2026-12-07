@@ -38978,6 +38978,87 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Rollback: revert the local merge commit; no data rollback is performed by this integration task.
 - Git state: merge in progress; not committed; not pushed; no PR; not deployed; production/device verification not run.
 
+## CRL-20261207-020 — Pixel-derived reverse logo for dark guest headers
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 17:54 AEDT
+- **Request:** Create a reverse guest-site logo from the approved original pixels without redrawing or adding shapes, use it on dark hero/photo header states, retain the original on cream headers, and document the rule.
+- **Outcome:** Dark hero/photo headers use a dedicated transparent reverse PNG whose cream circle, burgundy internal mark and white wordmark remain visible; cream, compact and open-menu headers use the original asset.
+
+### Implementation
+
+- Previous behavior: one original logo was recoloured with a single-colour CSS filter, which turned both the dark circle and the white internal mark white and made the mark disappear on dark backgrounds.
+- New behavior: `/mz-logo-reverse.png` retains the original 1844x703 canvas and byte-identical alpha channel. Existing circle pixels map dark-to-cream and light-to-burgundy with intermediate source pixels preserving antialiasing; existing wordmark pixels map to white. `HomeHeader` selects the reverse asset only while resting over the home/properties hero and selects the original for cream, compact and open-menu states.
+- Key decisions: derive every non-transparent output pixel from the corresponding source pixel; add no geometry, vector trace or replacement artwork; remove only the header logo filters while retaining icon filters.
+
+### Files / Areas
+
+- `booking-frontend/public/mz-logo-reverse.png` — same-size transparent reverse colourway derived from `/mz-logo.png`.
+- `booking-frontend/src/app/home/HomeHeader.tsx` — select the reverse asset only for dark hero/photo states.
+- `booking-frontend/src/app/home/HomeHeader.module.css` — remove destructive single-colour header-logo filters.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — enforce the two-asset selection contract and reverse-asset presence.
+- `docs/design-system.md` — document light/dark logo usage and prohibit single-colour filtering/redrawing.
+- `docs/change-release-ledger.md` — record scope and exact local evidence.
+
+### Impact / Dependencies
+
+- UI/asset only. No API, payload, database, migration, dependency, environment or copy change.
+- Dependency: local Design A/Dev merge commit `e9e5706`; uses existing `--color-cream` (`#FAF5EE`) and `--color-primary` (`#6A1B2B`) values.
+- Rollback: restore the prior header source/styles and remove the reverse PNG as one unit.
+
+### Validation
+
+- Pixel invariant — passed: original and reverse are both RGBA PNG 1844x703; the complete alpha-channel byte sequence is identical.
+- Visual asset inspection — passed on `#4B121E`: cream circle, burgundy mark and white wordmark are all visible with crisp source-derived edges.
+- `npm run test:homepage --prefix booking-frontend` — passed: 22/22.
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings only.
+- `git diff --cached --check` — passed.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `booking-frontend/public/mz-logo-reverse.png` is the only intentional new file; no generated cache/build/dependency output is selected.
+- `booking-frontend/public/mz-logo-reverse.png` — SHA-256: `1211b556e4107c174d178ac6debc86e3c5444a3f0b1b60e96f7bdcd2c50273ec`
+- `booking-frontend/src/app/home/HomeHeader.tsx` — SHA-256: `16890d9183612b3b0ff255eaacb2435a467632b534f526092b818645bc04c5de`
+- `booking-frontend/src/app/home/HomeHeader.tsx` — SHA-256: `3a0de159fd6419d250c978bd3684fc17a2e7b8ab47b2fe069eb36b5e6c3dfe95`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `5da2f93992196dc657933cb53a9b9d595867071e67fe7c77bba0c077e3fa72ea`
+- `booking-frontend/src/app/home/HomeHeader.module.css` — SHA-256: `fb7960ab62617e7e05e1002889d6733d3e1a89d0643adf26ddca73453256078d`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `005c3973d919ad88f42dc33d984ed29c7abe99d19e55a25ba2376f9a48a99ab5`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `577fa5362d20ca1afff0d0a11febfc1bb870759e923c69828cd86f78218559b7`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `fe592845628ad5845a854a270bebfcd1456f09ad9bdc185d9d0e0d7b1b7d58d5`
+- `docs/design-system.md` — SHA-256: `5958c9afc2844b7a450b1b97e12ec5ec1b97fb94b67c84ac8844c9303d2e5af4`
+
+### Release Attempts
+
+#### RA-20261207-020-01
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-020`
+- Selected CRL identities: `root/CRL-20261207-020`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: `e9e5706`; exact local parent after the reviewed Dev merge.
+- Candidate patch SHA-256: `ed1b2d3c44a3d494f5981fa7672eaecc96139d138641423b26b34c3be296edd4` (staged content excluding ledger metadata).
+- Commit SHA: not committed.
+- Dependencies: `root/CRL-20261207-019@e9e5706`.
+- Required validation: `PASS`; evidence: pixel invariants, visual asset inspection, homepage 22/22, booking typecheck, lint and staged diff check passed.
+- Shared-hunk review: `PASS`; only header logo selection/filtering, its focused contract, the new asset and the design-system logo rule are selected.
+- Generated-file review: `PASS`; the requested deterministic PNG is intentional product source; no cache, build output, lockfile, dependency, environment file or local QA screenshot is selected.
+- Technical state: `verified`.
+- User authorization: `selected-for-commit`; evidence: Miranda explicitly requested and approved creation and local commit of the reverse logo; push, PR and deploy are prohibited.
+- Independent review: `GO for this exact local commit under a controlled binary structural exception`; evidence: independent read-only review matched base `e9e5706`, candidate `ed1b2d3c...edd4`, PNG `1211b556...73ec`, all 6 selected paths and 8 textual hunks; proved 1844x703 RGBA and byte-identical alpha with zero pixel-mapping mismatches, verified PNG chunks contain no metadata, confirmed header state selection and found no P0/P1/P2, secret, generated/cache or production-write issue. The reviewer explicitly retained the dedicated gate's structural `BLOCKED` status and limited GO to this exact local commit.
+- Action conclusion: `GO for this exact local commit under the documented binary structural exception`; blockers: none for local commit after independent approval. The dedicated textual-hunk gate remains structurally `BLOCKED` and is not reported as passing; push, PR, deploy and database actions remain unauthorized.
+
+### Risks / Release Notes
+
+- Browser screenshots and cross-route visual confirmation are a later task stage; this commit's visual evidence is direct inspection of the exact PNG plus source/contract validation.
+- Gate limitation: the repository auditor intentionally requires textual hunk fingerprints and has no binary-blob fingerprint mode; it reports only `booking-frontend/public/mz-logo-reverse.png` as structurally blocked. The complete PNG SHA-256, pixel invariants and binary candidate patch remain independently reviewable; the gate is not reported as passing.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, private keys, logs or caches were added or printed.
+- Git state: candidate not committed; not pushed; no PR; not merged beyond local branch history; not deployed; device/production verification not run.
+
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 
 - **Status:** ready

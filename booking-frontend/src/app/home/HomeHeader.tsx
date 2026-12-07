@@ -57,11 +57,12 @@ export default function HomeHeader() {
 
   const close = () => setOpen(false)
   const overHero = !compact && (pathname === '/' || pathname === '/properties')
+  const logoSrc = overHero && !open ? '/mz-logo-reverse.png' : '/mz-logo.png'
 
   return (
     <header className={`${s.siteHeader} ${compact ? s.compact : ''}`} data-header data-site-header data-header-state={compact ? 'compact' : 'rest'} data-over-hero={overHero ? 'true' : 'false'} data-menu-open={open ? 'true' : 'false'}>
       <a className={s.brand} href="/" aria-label="MZ Property home" onClick={close}>
-        <img src="/mz-logo.png" alt="MZ Property" />
+        <img src={logoSrc} alt="MZ Property" />
       </a>
       <button
         ref={triggerRef}

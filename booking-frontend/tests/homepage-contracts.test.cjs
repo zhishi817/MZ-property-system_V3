@@ -230,7 +230,7 @@ test('contact form keeps a stable submission id and only clears after durable su
   assert.doesNotMatch(catchBlock[1], /setValues\(EMPTY_FORM\)/)
 })
 
-test('homepage branding uses the original logo, a square favicon and the current footer address', () => {
+test('homepage branding uses the original and reverse logos, a square favicon and the current footer address', () => {
   const layoutSource = fs.readFileSync(path.resolve(__dirname, '../src/app/layout.tsx'), 'utf8')
   const homeSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomePage.tsx'), 'utf8')
   const headerSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomeHeader.tsx'), 'utf8')
@@ -239,11 +239,12 @@ test('homepage branding uses the original logo, a square favicon and the current
   const stylesSource = fs.readFileSync(path.resolve(__dirname, '../src/app/home/home.module.css'), 'utf8')
   assert.match(layoutSource, /\/homepage\/mz-mark-v2\.svg\?v=20261017-1/)
   assert.doesNotMatch(layoutSource, /icons:\s*\{\s*icon:\s*['"]\/homepage\/brand-source\.png/)
-  assert.match(headerSource, /src="\/mz-logo\.png"/)
+  assert.match(headerSource, /const logoSrc = overHero && !open \? '\/mz-logo-reverse\.png' : '\/mz-logo\.png'/)
+  assert.match(headerSource, /<img src=\{logoSrc\} alt="MZ Property" \/>/)
+  assert.ok(fs.existsSync(path.resolve(__dirname, '../public/mz-logo-reverse.png')))
   const headerStyles = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomeHeader.module.css'), 'utf8')
-  assert.match(headerStyles, /\.brand img\s*\{[^}]*filter:\s*var\(--filter-primary\)/s)
-  assert.match(headerStyles, /data-over-hero="true"[^}]*\.brand img\s*\{[^}]*filter:\s*var\(--filter-on-dark\)/s)
-  assert.match(headerStyles, /data-menu-open="true"[^}]*\.brand img,[^}]*filter:\s*var\(--filter-primary\)/s)
+  assert.doesNotMatch(headerStyles, /\.brand img\s*\{[^}]*filter:/s)
+  assert.doesNotMatch(headerStyles, /data-over-hero="true"[^}]*\.brand img/)
   assert.match(footerSource, /src="\/mz-logo\.png"/)
   assert.match(homeSource, /<SiteFooter content=\{content\}/)
   const siteConfigSource = fs.readFileSync(path.resolve(__dirname, '../src/lib/siteConfig.ts'), 'utf8')

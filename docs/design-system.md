@@ -83,7 +83,8 @@ Primary and secondary actions always use the shared height, radius and padding. 
 
 ### Header, menu and footer
 
-- Use the original `/mz-logo.png` asset. The logo may be filtered to a single white or burgundy presentation; do not replace or redraw it.
+- Use the original `/mz-logo.png` on cream or other light header states. Use `/mz-logo-reverse.png` over dark hero or photo states; it is a same-size, transparent, pixel-derived colourway of the original, with the cream circle, burgundy mark and white wordmark preserving the source alpha and edges.
+- Do not apply a single-colour CSS filter to either header logo: it removes the reverse mark's required contrast. Do not redraw, reshape or replace the approved logo artwork.
 - The mobile menu is fully opaque. Every mobile navigation and footer link is at least 44px high.
 - Footer subsection headings use the eyebrow scale, not H2.
 

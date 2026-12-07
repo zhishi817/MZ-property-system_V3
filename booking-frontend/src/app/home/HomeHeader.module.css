@@ -41,11 +41,6 @@
   display: block;
   width: 100%;
   height: auto;
-  filter: var(--filter-primary);
-}
-
-.siteHeader[data-over-hero="true"] .brand img {
-  filter: var(--filter-on-dark);
 }
 
 .primaryNav {
@@ -166,7 +161,6 @@
     color: var(--color-primary);
   }
 
-  .siteHeader[data-menu-open="true"] .brand img,
   .siteHeader[data-menu-open="true"] .iconButton img {
     filter: var(--filter-primary);
   }
