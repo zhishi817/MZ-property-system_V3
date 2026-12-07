@@ -7,6 +7,7 @@ import { requirePerm, requireAnyPerm, userHasAnyPerm } from '../auth'
 import { hasPg, pgPool, pgSelect, pgInsert, pgUpdate, pgDelete, pgRunInTransaction } from '../dbAdapter'
 import { v4 as uuid } from 'uuid'
 import { isPdfRenderServiceUser } from '../services/pdfRenderServiceAuth'
+import { prepareCleaningTasksForOrderDeletion } from '../services/cleaningSync'
 
 export const router = Router()
 
@@ -1023,6 +1024,7 @@ router.delete('/:id', requirePerm('order.write'), async (req, res) => {
       const code = String(e?.code || '')
       const msg = String(e?.message || 'error')
       if (!id) return { status: 400, message: '参数错误' }
+      if (Number(e?.status) === 409 && code.startsWith('ORDER_DELETE_')) return { status: 409, message: msg }
       if (code === '23503') return { status: 409, message: '有关联数据阻止删除' }
       if (code === '22P02') return { status: 400, message: '参数错误' }
       if (code === '57014') return { status: 503, message: '数据库暂时不可用' }
@@ -1039,15 +1041,19 @@ router.delete('/:id', requirePerm('order.write'), async (req, res) => {
       const deleted = await pgRunInTransaction(async (client: any) => {
         await client.query("SET LOCAL lock_timeout = '5s'")
         await client.query("SET LOCAL statement_timeout = '15s'")
+        // Lock the source before counting: an FK-backed insert cannot acquire a
+        // competing key-share lock until this deletion transaction completes.
+        const receipt = await prepareCleaningTasksForOrderDeletion(String(id), client)
+        if (!receipt) return null
         const r0 = await pgDelete('orders', id, client)
-        if (!r0) return null
+        if (!r0) throw Object.assign(new Error('订单已变化，请刷新后重试'), { status: 409, code: 'ORDER_DELETE_TASKS_CHANGED' })
         log('delete order row ok')
         try {
           const { enqueueCleaningSyncJobTx } = require('../services/cleaningSyncJobs')
           await enqueueCleaningSyncJobTx(client, {
             order_id: String(id),
             action: 'deleted',
-            payload_snapshot: r0,
+            payload_snapshot: { ...r0, delete_linked_task_count: receipt.matchedTasks, delete_cleanup_receipt: receipt },
           })
           log('enqueue cleaning job ok', { action: 'deleted' })
         } catch (e: any) {
@@ -1983,7 +1989,16 @@ router.post('/actions/dedupeByConfirmationCode', requirePerm('order.manage'), as
             if (merged[k] !== undefined) payload[k] = merged[k]
           }
           await pgUpdate('orders', master.id, payload, client)
-          for (const r of others) { await pgDelete('orders', r.id, client) }
+          for (const r of [...others].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+            const receipt = await prepareCleaningTasksForOrderDeletion(String(r.id), client)
+            if (!receipt) throw Object.assign(new Error('订单已变化，请刷新后重试'), { status: 409 })
+            if (!await pgDelete('orders', r.id, client)) throw Object.assign(new Error('订单已变化，请刷新后重试'), { status: 409 })
+            const { enqueueCleaningSyncJobTx } = require('../services/cleaningSyncJobs')
+            await enqueueCleaningSyncJobTx(client, {
+              order_id: String(r.id), action: 'deleted',
+              payload_snapshot: { id: r.id, delete_linked_task_count: receipt.matchedTasks, delete_cleanup_receipt: receipt },
+            })
+          }
         }
         results.push({ confirmation_code: cc, kept_id: master.id, deleted_ids: others.map(o => o.id) })
       }
@@ -1993,22 +2008,12 @@ router.post('/actions/dedupeByConfirmationCode', requirePerm('order.manage'), as
       for (const it of results) {
         const kept = it?.kept_id ? String(it.kept_id) : ''
         if (kept) { try { syncCleaningTasksForOrderId(kept).catch(() => {}) } catch {} }
-        const dels = Array.isArray(it?.deleted_ids) ? it.deleted_ids : []
-        for (const did of dels) {
-          const dd = did ? String(did) : ''
-          if (!dd) continue
-          try {
-            await pgRunInTransaction(async (client: any) => {
-              const { enqueueCleaningSyncJobTx } = require('../services/cleaningSyncJobs')
-              await enqueueCleaningSyncJobTx(client, { order_id: dd, action: 'deleted', payload_snapshot: { id: dd } })
-            })
-          } catch {}
-        }
+
       }
     }
     return res.json({ ok: true, deduped: results.length, items: results })
   } catch (e: any) {
-    return res.status(500).json({ message: e?.message || 'dedupe_failed' })
+    return res.status(Number(e?.status) === 409 ? 409 : 500).json({ message: e?.message || 'dedupe_failed' })
   }
 })
 

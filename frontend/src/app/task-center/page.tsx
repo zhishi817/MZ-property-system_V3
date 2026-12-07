@@ -34,6 +34,8 @@ import {
   deferredInspectionConflictPresentation,
   deferredInspectionMergePresentation,
   guestReadyOperationId,
+  groupInspectorRowByCleaner,
+  taskCenterProjectedDropIndex,
   guestReadyNotificationPresentation,
   hasTaskCenterRequiredExecutor,
   isDeferredInspectionDisplayTask,
@@ -274,6 +276,7 @@ type TaskCenterLine = {
   assignments: Record<string, any>
   tasks: TaskCenterTask[]
   start_index: number
+  projected_cleaner_order?: boolean
   line_index: number
   inspectionIds: string[]
   workIds: string[]
@@ -839,6 +842,31 @@ function canAutoReassignInspectorOnDrop(task: Pick<TaskCenterTask, 'task_source'
   if (isPasswordOnlyCheckinTask(task)) return false
   if (isCompletedBoardStatus(task.status)) return false
   return !!task.can_configure_inspection || !!task.deferred_inspection_view || isCheckinOnlyCleaningTask(task)
+}
+
+function inspectorRowCleanerKey(task: TaskCenterTask) {
+  // These cards retain their original positions and prevent others crossing them.
+  if (task.task_source !== 'cleaning'
+    || isCheckinOnlyCleaningTask(task)
+    || task.deferred_inspection_view
+    || task.deferred_inspection_merged
+    || task.deferred_checkin_conflict
+    || task.temporarily_skipped
+    || task.urgency === 'urgent'
+    || task.urgency === 'high'
+    || task.scheduled_at
+    || taskDisplayConflictCount(task) > 0
+    || positiveSortIndex(task.sort_index)
+    || positiveSortIndex(task.sort_index_inspector)
+    || positiveSortIndex(task.sort_index_cleaner)
+    || specialTimingTags(task).some((tag) => tag.label !== '退房' && tag.label !== '入住')
+  ) return ''
+  return String(task.cleaner_id || task.assignee_id || '').trim()
+}
+
+function inspectorRowCleanerPriority(task: TaskCenterTask) {
+  // Keep existing ordering across dates, regions, statuses and inspection modes.
+  return JSON.stringify([task.task_date, task.property_region, task.status, task.inspection_mode])
 }
 
 function preferredStaffIdForTask(task: Pick<TaskCenterTask, 'task_source' | 'task_kind' | 'task_ids' | 'title' | 'detail' | 'deferred_inspection_view' | 'inspection_scope' | 'cleaner_id' | 'assignee_id' | 'inspector_id'>) {
@@ -1953,6 +1981,14 @@ export default function TaskCenterPage() {
       ? subrow.tasks.length
       : (() => {
           const currentLength = targetLine.tasks.length
+          if (targetLine.projected_cleaner_order) {
+            const anchoredIndex = taskCenterProjectedDropIndex(
+              subrow.tasks.map((item) => item.item_key),
+              targetLine.tasks.map((item) => item.item_key),
+              currentLength >= taskBoardColumns,
+            )
+            if (anchoredIndex != null) return anchoredIndex
+          }
           const currentStart = targetLine.start_index
           return currentLength >= taskBoardColumns
             ? Math.max(currentStart, Math.min(currentStart + taskBoardColumns - 1, subrow.tasks.length))
@@ -2445,6 +2481,18 @@ export default function TaskCenterPage() {
     for (const row of filteredRows) {
       const fullRow = allRows.find((item) => item.row_key === row.row_key) || row
       const tasks = row.subrows.flatMap((subrow) => subrow.tasks)
+      const fullTasks = fullRow.subrows.flatMap((subrow) => subrow.tasks)
+      const hasInspectorGroup = fullRow.row_type === 'final_group'
+        && fullRow.row_key !== COMPLETED_ROW_KEY
+        && !!String(fullRow.assignments?.inspector_id || '').trim()
+      const groupedTasks = hasInspectorGroup
+        ? fullRow.subrows.flatMap((subrow) => groupInspectorRowByCleaner(
+          subrow.tasks, inspectorRowCleanerKey, inspectorRowCleanerPriority,
+        ))
+        : fullTasks
+      const projected = groupedTasks.some((task, index) => task !== fullTasks[index])
+      const visibleKeys = new Set(tasks.map((task) => task.item_key))
+      const displayTasks = projected ? groupedTasks.filter((task) => visibleKeys.has(task.item_key)) : tasks
       const collections = rowTaskCollections(fullRow)
       const rowLines: TaskCenterLine[] = []
       const pushBucket = (bucketTasks: TaskCenterTask[], target: TaskCenterLine[], kind: 'mixed' | 'deferred') => {
@@ -2460,6 +2508,7 @@ export default function TaskCenterPage() {
             assignments: row.assignments || {},
             tasks: lineTasks,
             start_index: Math.max(0, tasks.findIndex((task) => task.item_key === lineTasks[0]?.item_key)),
+            projected_cleaner_order: projected,
             line_index: globalLineIndex,
             inspectionIds: kind === 'mixed' ? collections.inspectionIds : [],
             workIds: kind === 'mixed' ? collections.workIds : [],
@@ -2469,7 +2518,7 @@ export default function TaskCenterPage() {
       if (row.row_type === 'deferred') {
         pushBucket(tasks, rowLines, 'deferred')
       } else {
-        pushBucket(tasks, rowLines, 'mixed')
+        pushBucket(displayTasks, rowLines, 'mixed')
       }
       if (!rowLines.length && isCustomBoardRow(row.row_key, row.row_type)) {
         globalLineIndex += 1

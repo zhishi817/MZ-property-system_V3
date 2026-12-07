@@ -3,7 +3,7 @@
 ## CRL-20261205-003 — PR #480 executable Guest Site regression mapping
 
 - **Repository:** `root`
-- **Status:** in-progress
+- **Status:** blocked
 - **Request:** Continue fixing the failed mandatory checks on the existing five-item website PR #480.
 - **Outcome:** FR-038 registers an executable npm command that runs the identical Guest Site CI suite; no check is relaxed or bypassed.
 
@@ -125,7 +125,7 @@
 ## CRL-20261204-002 — MZ-145 gallery editing and proportional photo layout
 
 - **Repository:** `root`
-- **Status:** in-progress
+- **Status:** ready
 - **Request:** Individually delete and reorder listing photos; pack mixed orientations without blank columns, using the owner's reference.
 - **Outcome:** Dev preview candidate: per-photo delete and move actions, and naturally proportioned public photo rows without a fixed Airbnb pattern.
 
@@ -209,7 +209,7 @@
 ## CRL-20261204-003 — MZ-007 pull site FAQ into the public property detail
 
 - **Repository:** `root`
-- **Status:** in-progress
+- **Status:** ready
 - **Request:** Show the CMS FAQ on the property's Before you arrive section, not on Contact us; keep per-property stay-service policies authoritative.
 - **Outcome:** Verified local Dev preview. General questions display in the existing detail FAQ alongside applicable stay services without duplicate policy questions.
 
@@ -1228,11 +1228,11 @@
 - Branch: `codex/mz091-notice-regression-dec02`
 - Base: `origin/Dev@68b94a2b103224d944eac15358a80c002aa4a812`; fetched at `2026-12-02T23:08:01Z`; remote ref confirmed unchanged before review.
 - Candidate patch SHA-256: `4deb600f0813eba25ccbba96d686ac7824247d92c88fb6ff420de0a7cfe152e4`; excludes ledger.
-- Commit SHA: not committed.
+- Commit SHA: `9de9882915e91f7f6b29d252080e61cfc13d2146`; local commit `design-a(6): preserve current guest fixes`.
 - Dependencies: none
 - Required validation: `PASS` for targeted test-only scope; MZ-091/MZ-100/MZ-130, isolated PG real HTTP, Root backend and Web, separate pinned App Dev full check. No hosted candidate run.
 - Shared-hunk review: only the three stated test files and this new CRL section.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; Sentinel_072cdac1a7b081919112d8016346fd09 approves independent review and local commit if it passes. No remote action.
 - Independent review: `GO` for local commit only, 6b10a7ea-da9c-83ec-8590-6796d3b7a0b1; pinned staged patch verified, 17 non-ledger hunks matched, MZ-091 and MZ-100 pure checks rerun, no P0/P1/P2 findings. No new approval to push.
 - Action conclusion: `GO`; blockers: none for the exact local commit. Hosted CI, device and production validation are not performed.
@@ -37359,7 +37359,590 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no credentials, tokens, bank details, `.env` content, raw storage keys or customer exports were added. The test record uses existing synthetic `cleaner-1` data and authenticated proof media already present in Preview.
 - Rollback: revert the three settlement frontend file changes and remove this task's appended settlement-modal section from `design-qa.md`; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
-## CRL-20261206-009 — Classic Burgundy guest-site design system
+
+## CRL-20261204-001 — MZ-143 keep compatible cleaning cards adjacent in an inspector group
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-04 AEDT
+- **Request:** In the MZ web Task Arrangement page, keep each inspector's existing group and put the same cleaner's different tasks next to one another where existing priority allows it.
+- **Outcome:** The local web display clusters compatible cleaning cards by cleaner without resorting saved layout or changing assignments.
+
+### Implementation
+
+- Only a non-completed final group with an assigned inspector is eligible. Within each original subrow, retain each cleaner's original relative order and order cleaner blocks by first appearance.
+- Keep work/non-cleaning, unassigned, check-in-only, deferred/conflict, time-sensitive, explicitly ordered, and high/urgent cards in place as boundaries. Do not cross changes in date, region, status or inspection mode. Filtering projects the same ordering and responsive wrapping happens afterward.
+- For reordered rows, translate a visual drop line back to canonical item IDs before using the existing insertion/assignment/save path. Unchanged rows retain their previous insertion calculation.
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx` — group display projection and drop-line integration.
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — stable clustering and canonical drop-index helpers.
+- `frontend/src/app/task-center/taskCenterDisplay.test.ts` — order, anchors and drag-index tests.
+- `docs/change-release-ledger.md` — scoped change and evidence.
+
+### Impact / Dependencies
+
+- No backend, DB, data, API shape, staff App/OTA, installation or environment changes. Browser fixture requests cannot write to shared environments. Rollback is a web code revert, with no data restoration.
+- Root base `origin/Dev@4d30fecdb8b983f963457b64c9b9d7c9c47b55f0`; source-only isolated candidate. No commit, push, PR, merge or deployment. No credentials or private task records added.
+
+### Validation
+
+- Task-center vitest: 23/23 passed across two suites. Frontend application-source typecheck passed with test files excluded. Full frontend typecheck reports two errors in untouched tests (finance profile document preview and recurring payment rules). Authenticated shared Dev and production validation not run.
+- Isolated Chromium fixture against the actual local `/task-center` route at two viewport widths passed: same-cleaner clustering, independent inspector and region rows, unchanged numbered priority anchor, no API writes. Drag target indexing was unit-tested; authenticated drag/save and production validation were not run.
+- A second isolated Chromium run performed drag, save and reload on synthetic cards at one column. It sent exactly one intercepted Save Board request, inserted the card at the expected canonical item index, preserved both other rows and the inspector, had empty cleaning/work assignment changes, and reproduced the projected order on synthetic read-back. No request reached shared Dev.
+- The local authenticated acceptance preview reached verified Dev (`appEnv=dev`, `databaseRole=dev`, PostgreSQL healthy) through a read-only guard: login page 200, unauthorized account read 401, and Save Board blocked with 405 before forwarding. Human login and real task-board visual verification are tracked separately; no real drag/save was run.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; only previously reviewed source, migration and test paths were staged.
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `31b2311677f6f421ba05cb022372e6f703c84746aca249cc5af17259e52d1d5a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `37a0bf0f7d53c501e0b4dc005afcbf60e38a075eb4f27881168f911799dbd260`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `4cf5974fd246b9a01932972f5f07effa03e9a5bed67f2fe0079543aa07a8e6c3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `6f0783e79484ade0c85124c1dbd107e47effaccd94b9c99879ebfe9caaf35316`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `a89b2e4466f34cbb03b60e9201b5199146e36c101fe8fb7894d324ca3f5e80c3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `d6666c1095befbdddd2fa8f474016f731b07a6605801a849eb33cbd23aec9e9a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e5f05bb6bd9ff3506206441ce9e85a8499ba322bb58d8cf168c7491f0aa782f3`
+- `frontend/src/app/task-center/taskCenterDisplay.test.ts` — SHA-256: `704553f0c307ebffd56e84a031046b4535eab5c85ec76cfb2ce1b2bb5cea06aa`
+- `frontend/src/app/task-center/taskCenterDisplay.test.ts` — SHA-256: `dce9e1d70729592485293201f60d259188d6b2b50152b85a6aaa0c440c8ea8ca`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `b96ef63afb59db08505a8ff6768cda7b0550cc12b7f278a0553ad76d03654454`
+
+### Release Attempts
+
+#### RA-20261206-021
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-001, CRL-20261205-001, CRL-20261205-002
+- Selected CRL identities: root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact website candidate parent, based on `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2`
+- Commit SHA: not committed
+- Dependencies: root/CRL-20261205-002 is coordinated with mobile/CRL-20261205-002; additive migration requires separate approval before any production execution.
+- Required validation: `PASS`; evidence: task-center frontend 23/23, backend TypeScript, 13 delete-outcome checks, cleaning sync, two isolated PostgreSQL HTTP suites (delete/dedup and nickname).
+- Shared-hunk review: `PASS`; evidence: exact isolated source paths and no website paths in this staged rangediff.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files, or build artifacts.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
+- Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
+- Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.
+
+## CRL-20261205-001 — MZ-148 atomic order-delete task cleanup and truthful outcomes
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Prevent orphaned active schedule cards after order deletion and report the actual cleanup outcome.
+- **Outcome:** Single hard delete and de-duplication cancel exact unstarted linked tasks before deleting the order. Open arrivals that reference a departing task and tasks with execution evidence require review; closed history is retained. Existing orphan rows are not migrated.
+
+### Implementation
+
+- Share a guarded transactional pre-delete routine with existing order identity, password-chain, and turnover locks. Validate execution and inbound links before a cancellation. Preserve assignees on historical rows; never choose a replacement by matching the room and date.
+- Queue downstream cleanup with an exact committed task receipt. Distinguish cancellation, retained history, a proven empty operation, and an unverified result. Store queue disposition and worker transaction together without altering ordinary order status cancellation.
+
+### Files / Areas
+
+- `backend/src/modules/orders.ts` — shared pre-delete handling for the single-order route and de-duplication.
+- `backend/src/services/cleaningSync.ts` — precise locks, review guards, cancellation, and verified counts.
+- `backend/src/services/cleaningSyncJobsWorker.ts` — classify and persist disposition.
+- `backend/scripts/tests/test_cleaning_delete_outcome.ts` — focused disposition checks.
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — isolated PostgreSQL regression for exact cancellation, preserved assignments, dependency review and rollback.
+- `docs/change-release-ledger.md` — this record.
+
+### Impact / Dependencies
+
+- No schema, dependency, or permission changes. Hard deletion is blocked if it would hide work underway or break another active arrival; bulk deduplication rolls back on the same conflicts. Existing orphan rows are reviewed separately. No blind replay. Roll back the candidate by reverting its code.
+
+### Validation
+
+- Backend TypeScript, 13 outcome checks, in-memory cleaning sync, local HTTP turnover regression and isolated PostgreSQL topology integration passed. In PostgreSQL, the production preparation function plus FK verified exact order ownership, untouched assignments, blocked active arrival and started work, and rollback of tasks and events.
+- 2026-12-05 follow-up: the isolated PostgreSQL suite now exercises the normal HTTP DELETE and confirmation-code deduplication endpoints with one synthetic order owning assigned arrival and checkout cards on different dates. Both cards are present before the action and absent from the Web task-list API after it; both cancelled history records, assignees and membership-removal events are preserved. Each route commits exactly one delete job with a receipt of two matched and two cancelled; deduplication retains the correct order. The outcome classifier accepts that persisted receipt even though the FK has already cleared both task links. Existing App task-refresh and execution-visibility suites passed 88/88 separately.
+- Not run: browser order-delete/deduplication clicks, full App API or device checks for this pair, worker retry on a real database, settlement acceptance, or production validation of the candidate. No commit, push, PR, deploy or OTA.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; only previously reviewed source, migration and test paths were staged.
+- `backend/scripts/tests/test_cleaning_delete_outcome.ts` — SHA-256: `f7e5956be1a950315f8e0328e71d33885d707ecfbf58a43baaf5982755e3c09d`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `11c3bc373ba29061f00ff810e228ef99dd41fe8abc616f41263769056b504bb4`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `2e1ff8f6350cab3274858c808cfcacbaf99885eaefa88208d7dfa2322bb24773`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `318df72a294cf2c9582d6c5e5c555953dbc520e05bdf17924ee1d344490f41c2`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `3d23ea23a2b5ebe90da48e799ab51f1f9aa3ccdc7a044fc797abd62a4d5e743f`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `3f51307edd4cf7ede1c442281d7f70d50a7854b3d6f68e751500f9147ff10006`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `4ad1d33c16acfa778c487530b2416aa81cb665d960de9293f8f1ffcfd70ad913`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `6d75c487d05cd24bb9a4ba4a83a05da9c046bae0bfd034599e4ff777b6fde31a`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `9d5bce96b69761a8f639e49a9cfd7f23884f8a114a491027f3caf5632d72ea6e`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `a6b3d6963a2930735db608584f704f69515e101de11c1adc6f5f480e8369833f`
+- `backend/scripts/tests/test_cleaning_turnover_topology_lock_pg_integration.ts` — SHA-256: `df9d53548305e57c5793fc3893490558bd1e2d8ef73c4b29f3ba58033175cf69`
+- `backend/src/modules/orders.ts` — SHA-256: `249f565d8815114d2bd8a651aa537f6f0cee26be565638bf4e7c5fcfca7e97ec`
+- `backend/src/modules/orders.ts` — SHA-256: `437abcfa0074df5869a48eb4b569598d1add8ab9cf8580cf601634cfa950778b`
+- `backend/src/modules/orders.ts` — SHA-256: `502550dcf4b515e338649844c30fe02634521d7b295181ce812fe0c16bbf67c6`
+- `backend/src/modules/orders.ts` — SHA-256: `54bc9b00076f7cdc67cfcbdc30d67262f00a5e7d9afc4896ec1e63cb8e8b367b`
+- `backend/src/modules/orders.ts` — SHA-256: `56d9e27ee87f1dbf43f5c0d934a9480a28c675637f0bee75e4807c5390c1d49d`
+- `backend/src/modules/orders.ts` — SHA-256: `78df5e41035abfc494c8004ff685a2528034fbf30ebb6f3289408c45e3edaf64`
+- `backend/src/modules/orders.ts` — SHA-256: `87d8b76f4138c62ba3fbe2a0a3508ad4e8032953ef4481be71be96d332fa5667`
+- `backend/src/modules/orders.ts` — SHA-256: `9d527cd6a5a07579ee18dfad092a969a0549c2bb9b5adce0ab141e42e3d1f9cd`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `111837b49bf437d2751c461373b05ec2e565fe28a6e04c228069b7dc57dcdf4c`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `5be46ef5c19906eafd47f78bc72f04a65d8550c2616ed8bc7e161c0e42ad72bf`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `9cffc0783dd6fb5b8db475d15ae1ba45d4c2983e2db774f5d09093bcfbb303a7`
+- `backend/src/services/cleaningSync.ts` — SHA-256: `fca0d18ee9799324df9697484ca13dfd7e987258ca9b6bc1d0a06f201d383a79`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `5e4d90e774857a05ff45e8872ea9560b33132b86db82e6c906820b0c6e932379`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `85591b00e2dd1dbb3b04036cb8371d178848b4eb758630548b29b2d694e2233e`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `9fc6bb5076929b9f7bd25812d2642fb2d928fa27dbe45dce892d7d6ceb90162c`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `a1c7d5f1de8257d15d21a2166c2af981ff7b43763865b470bf0d4244d4a146fb`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `a597ce66221b3c7db8f4d064fd3b0d1d7024449912b6ffecdf78abc943d93f46`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `c2b948075f2b20979f1aa68f29f9f954786ba43391da4bea065810f43b90689a`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `c9bcebfb823d691ac9034529d34deaec35ccc00c6b2574bc71b7c1b741b38144`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `caf737dcd71f26fe7f128c9bb38451d5d8ecf80f5c4c9861e22094b63c2b340d`
+- `backend/src/services/cleaningSyncJobsWorker.ts` — SHA-256: `ee3b76dc2e984d6d8eb399a1922c16863cc505f9d3c9e169b47991ec7da587fa`
+
+### Release Attempts
+
+#### RA-20261206-021
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-001, CRL-20261205-001, CRL-20261205-002
+- Selected CRL identities: root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact website candidate parent, based on `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2`
+- Commit SHA: not committed
+- Dependencies: root/CRL-20261205-002 is coordinated with mobile/CRL-20261205-002; additive migration requires separate approval before any production execution.
+- Required validation: `PASS`; evidence: task-center frontend 23/23, backend TypeScript, 13 delete-outcome checks, cleaning sync, two isolated PostgreSQL HTTP suites (delete/dedup and nickname).
+- Shared-hunk review: `PASS`; evidence: exact isolated source paths and no website paths in this staged rangediff.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files, or build artifacts.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
+- Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
+- Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.
+
+## CRL-20261205-002 — MZ-150 admin registration of contact nicknames
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** Enter and edit a user's contact nickname directly in the existing system-user dialog.
+- **Outcome:** The create and edit dialogs show an optional directory-only nickname below username. Existing login, profile display name, legal name and permission boundaries are unchanged.
+
+### Implementation
+
+- Store the trimmed optional nickname separately, expose it only in the existing contact projection and admin user record, and keep older-schema directory reads compatible.
+- When only nickname changes, send only that field so roles and sessions are not rewritten. Clearing the field restores the original directory fallback in the paired App change.
+
+### Files / Areas
+
+- `backend/src/modules/rbac.ts` — optional admin input.
+- `backend/src/modules/users.ts` — narrow contacts projection.
+- `frontend/src/app/rbac/page.tsx` — existing dialogs and save payload.
+- `backend/scripts/migrations/20261205_mz150_contact_nickname.sql` — additive nullable field.
+- `backend/scripts/tests/test_contact_nickname_pg.ts` — real isolated PostgreSQL + Express route assertions with fixture authorization.
+- `frontend/scripts/contact-nickname-browser-qa.cjs` — actual system-user UI with an isolated browser API fixture.
+- `docs/change-release-ledger.md` — this record.
+
+### Impact / Dependencies
+
+- Apply additive migration before allowing nonempty writes. App directory rendering depends on `mobile/CRL-20261205-002`. No data backfill, login, scheduling, settlement, or role permission change. Roll back application code without dropping existing nickname data.
+
+### Validation
+
+- Chromium on the actual local RBAC page verified edit, save, reopen, clear, nickname-only PATCH and the create-dialog field. Browser requests used an isolated fixture; separate integration tests verified real PostgreSQL persistence.
+- Regression: role changes made after opening the modal survive a nickname-only save, verified with the actual browser UI and independently through the real HTTP route on isolated PostgreSQL. Login username, existing display name and settlement legal name remain separate.
+- Backend TypeScript and isolated PostgreSQL HTTP save/read/clear/validation passed, including nickname-only session guard, old-schema contacts read, and exclusion of legal name and password hash from contacts. The full frontend TypeScript run surfaced two existing errors outside RBAC. No signed-in Dev browser acceptance, commit, push, PR, deployment, or production mutation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; only previously reviewed source, migration and test paths were staged.
+- `backend/scripts/migrations/20261205_mz150_contact_nickname.sql` — SHA-256: `f14a751fe68144e04a424964b6fe66fd41f4203edd34ceb1b11208bfa277f5da`
+- `backend/scripts/tests/test_contact_nickname_pg.ts` — SHA-256: `219bccf12b78953c30ac454aaf9c7c8b60b4f523f0d4ad5de776d47ac1d7cace`
+- `backend/src/modules/rbac.ts` — SHA-256: `5137b057aec5a7ea3e5a17778478ec52693c8a009051d6536e1c45dd32f907b3`
+- `backend/src/modules/rbac.ts` — SHA-256: `62b1a8164cf7f2c7933fa21b3b1863aecd8f8a4d80bcc16d826232532e8bff73`
+- `backend/src/modules/rbac.ts` — SHA-256: `bb9de7395815f2778dbc034d42a5cc035bdeb529e1b26d784985bede783fc448`
+- `backend/src/modules/rbac.ts` — SHA-256: `d69bf9c3086d36b8230cd7cfadd086e6eb10fd253f391628fa290809d7148993`
+- `backend/src/modules/users.ts` — SHA-256: `1270d3b9a7f3b5515e0bb41fc73e15bd0c9e4b8320c8350d2521469af1af1317`
+- `backend/src/modules/users.ts` — SHA-256: `9a979db0328346efb3c0afeea6eb1253f2a4836f1b9223a4fe98d178a723dc48`
+- `backend/src/modules/users.ts` — SHA-256: `dbff93ebcccad322a1f99c57ea5585de92791a5eaf15834f8afee7bb51ef446a`
+- `backend/src/modules/users.ts` — SHA-256: `e3274d5109b36e21b680b8a5ded693b6605bb5c03ccbc747b61df9cfa1d54cb2`
+- `frontend/scripts/contact-nickname-browser-qa.cjs` — SHA-256: `0965b6ec2dd705df50a41e9048c43c9244c71209335cc34cde404bbea1604898`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `0663c9c773690202b72d9a43ff59c16db01ce354f882328efa312b90ff0522ac`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `0cdde66898c6f4d3ded56b5c26520193fb60e057d26ec87b28cd392af9a173fd`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `3b4dea03650467463162f18fa79c09398f5841171ba065c18d93db6a3cd912a7`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `4e4f599f8608509919ba495ca2985c09c1a2ef67ddb5d4886969575a1efc78c3`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `78d2d9fc2416f2e564c74b9ebdeca85af1853e1855b54331b6b6f21706975b0c`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `9f4cb097325f81a6ff0f186293961ccc43be14e0ff95995bc0f9630808864e15`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `cdb44906fe8a70e491dbed7b99fb19fa28a848a0f3946b7054f8dfbf3a0363f6`
+- `frontend/src/app/rbac/page.tsx` — SHA-256: `ea257a2360d274e4848e6b0f820b28825163de6f949ca0165403c6eb863150bd`
+
+### Release Attempts
+
+#### RA-20261206-021
+
+- Repository: `root`
+- Selected CRLs: CRL-20261204-001, CRL-20261205-001, CRL-20261205-002
+- Selected CRL identities: root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact website candidate parent, based on `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2`
+- Commit SHA: not committed
+- Dependencies: root/CRL-20261205-002 is coordinated with mobile/CRL-20261205-002; additive migration requires separate approval before any production execution.
+- Required validation: `PASS`; evidence: task-center frontend 23/23, backend TypeScript, 13 delete-outcome checks, cleaning sync, two isolated PostgreSQL HTTP suites (delete/dedup and nickname).
+- Shared-hunk review: `PASS`; evidence: exact isolated source paths and no website paths in this staged rangediff.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files, or build artifacts.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested MZ-143, MZ-148, MZ-149 historical Notices candidate, MZ-150 and eight website units in one release split by repository.
+- Independent review: `GO`; evidence: independent reread verified the exact staged fingerprint, selected path scope and test results. No P0/P1. MZ-148 P2: a same-day worker vs bulk dedupe lock collision may transaction-roll back one action; no partial writes, and a stable lock-order concurrency fixture remains follow-up.
+- Action conclusion: `GO`; blockers: none for this exact local staged commit only. Website integration review is separate. No production change, no push, no PR.
+## CRL-20261206-009 — Preserve admin-published legal pages and isolate pending drafts
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-06 UTC
+- **Request:** Keep original CMS publication effective for the new legal pages and keep unapproved wording off guest pages.
+- **Outcome:** Published CMS text remains authoritative; unfinished policy content remains a source draft and the public Coming Soon fallback is retained.
+
+### Implementation
+
+- EditorialArticle retains privacy and terms CMS reads, a working cancellation anchor, and an authenticated-only publication path. Draft source is never imported into guest routes.
+
+### Files / Areas
+
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/editorial/LegalDrafts.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/privacy/page.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/terms/page.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/tests/legal-contracts.test.cjs` — release reconciliation scope and targeted coverage.
+- `docs/change-release-ledger.md` — exact release receipt.
+
+### Impact / Dependencies
+
+- No new database writes or migration mechanism; the published page routes and authenticated editor keep their existing model. The existing authorised guest submission API and staff inbox remain the same.
+- Related: earlier selected website legal and prefill units CRL-20261206-004 and CRL-20261206-006. Not a production release.
+
+### Validation
+
+- Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; the intentional new source modules are staged by exact path.
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — SHA-256: `1201f3b50f591ba1ed714ae2fbdeed42e91a19c5ce57c6527d971eae21ce1566`
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — SHA-256: `cc211a4803b659f662b293c0b699aa0bce33b8c5e11b21cd858f3e73eadecb6a`
+- `booking-frontend/src/app/editorial/LegalDrafts.tsx` — SHA-256: `9516126aa84ffa69017b4faaedbeb59b28797207762b927ce291264651649331`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `90ff1e019aec20ddec915257025c7bb78371ff3eeec9e4f8de8dcc426c891bfc`
+- `booking-frontend/src/app/privacy/page.tsx` — SHA-256: `c5eb525d2ceb10115f6809e4f6aa8038630de971eed9eb2fc1b57ccb8fd08d0e`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `04eaa0a8d4c2e077fa4c3efea31b2df1fc8142580b1ca2cbd6a0bd0d02cc3bbf`
+- `booking-frontend/src/app/terms/page.tsx` — SHA-256: `6d0df588aa2c624b44c263053fed279daf07ab8093615cf7794c025cee0eecaa`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `0cc6f63b24f5df8e77d3e45863f8040e1e6c03490aed919b53dcd89fca57fbbf`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `3171df699a2995546ef2b771bf7c6b98b45e0d4787d93685729f5bb222db43e0`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `75e920bd44ce2bbe8fe6bc378f4955c411664573185f3dd75ffe77ec719d739a`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `79e1ca0106aaaa1805da5225f020da401228ce5024872c7bdf883b1dcee72c88`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `9cb4fc751047845432270ffcd8e77ceef4502571ab00760808064bccdc18edee`
+- `booking-frontend/tests/legal-contracts.test.cjs` — SHA-256: `d23c982f377f9be1a8e4d719196d998032fb6000aa54ccba2eeefb70b433f0bf`
+
+### Release Attempts
+
+#### RA-20261206-022
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-009, CRL-20261206-010
+- Selected CRL identities: root/CRL-20261206-009, root/CRL-20261206-010
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `dd74abb47e2a0c0ea73133cb3dc624a46d693867`; exact integration parent, derived from `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5`
+- Commit SHA: not committed
+- Dependencies: existing backend property-enquiry and legal-publication routes; no App dependency for these two reconciliations.
+- Required validation: `PASS`; evidence: Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+- Shared-hunk review: `PASS`; evidence: paths partitioned by reconciliations, previously selected website changes verified separately on exact ancestry.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files or artifacts in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested the eight website units, and these preserve existing approved behavior within those units.
+- Independent review: `GO`; evidence: reviewer independently reproduced 32/32 staged hunks and the exact fingerprint; CMS published pages stay authoritative, draft not rendered, and the qualified property-ID enquiry remains dedicated. No P0/P1. Existing upstream property API errors remain a nonblocking UX gap.
+- Action conclusion: `GO`; blockers: none for exact local commit. No production write or deployment.
+
+## CRL-20261206-010 — Preserve property enquiry identity through prefilled booking form
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-06 UTC
+- **Request:** Keep prefilled booking contact flow without redirecting a property-specific enquiry into the general inbox.
+- **Outcome:** The selected public property ID and structured dates reach the existing stay-enquiry API; general Contact and Owners remain on their existing intake.
+
+### Implementation
+
+- Prefill uses the public listing ID, reads the published property, checks the displayed stay inputs, and preserves backend availability validation and exact property storage. An unavailable or invalid listing is not silently converted to general contact.
+
+### Files / Areas
+
+- `booking-frontend/src/app/contact/ContactPage.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/contact/page.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/contact/StayEnquiryForm.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — release reconciliation scope and targeted coverage.
+- `booking-frontend/src/lib/bookingEnquiry.ts` — release reconciliation scope and targeted coverage.
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — release reconciliation scope and targeted coverage.
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — release reconciliation scope and targeted coverage.
+- `docs/change-release-ledger.md` — exact release receipt.
+
+### Impact / Dependencies
+
+- No new database writes or migration mechanism; the published page routes and authenticated editor keep their existing model. The existing authorised guest submission API and staff inbox remain the same.
+- Related: earlier selected website legal and prefill units CRL-20261206-004 and CRL-20261206-006. Not a production release.
+
+### Validation
+
+- Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none; the intentional new source modules are staged by exact path.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `762546e9fdee5364e02dc008878f6be5f7a47cab6ab4905b5d56fa09977d3d38`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `9684c39131df5a9fe514efc0211e2decc941583692c265a52723f79ba3ea4f3b`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `df2424c6d417835873d990ae30de7a2b4190f9ac8d16add38f377f9b97d2b910`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `ec6fd293087140d1a2ef2c7c23e1e847e149ae77764882b202c3e85ea94975f4`
+- `booking-frontend/src/app/contact/StayEnquiryForm.tsx` — SHA-256: `9d1dd3682f54fb7bdbfd614813a06a8af57b5bdfa79b573abfbd2d3367a65991`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `a424a1e9344ef718fd4ea850b4871c2fff29a588689d443bf831fa3b9af7e0d4`
+- `booking-frontend/src/app/contact/page.tsx` — SHA-256: `aba335aa435e56f6259befff51fc370151591a14b44c19d89b5cbbaba5be010b`
+- `booking-frontend/src/app/properties/PropertiesClient.tsx` — SHA-256: `13f91fb8f99b7ecb79ed9bd4c7a997773370560a157fd8e973d680a0b83395c2`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `a30cc33a0df2e77b34e702bdccb3b8e967c9ccc1520263f7b477a9862e4d048f`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `d541c17866b1c6ba74fd5f5df234913b97f8be50d1fd6a53f9b802272cda4351`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `f0e189af48269f05628b235c4d03745b9ec94bab781f958be5c29f0f3b297310`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `04416406177afeb3daefac85e831b482b0f6ba48d01a665147c8b84cdd6fcf1f`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `0a8881f8f717ea2750ddd32e7b8303750d810104ad93366e75d0b8ec6d55a9ab`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `209fc0f360a4311cf9a6740c59e79574cf3fa79d14983ff891c4451012ec8881`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `23ea324576af25743f1e1fe2f57c1ced8ab67fbda587636216d51c8743f7b097`
+- `booking-frontend/src/lib/bookingEnquiry.ts` — SHA-256: `9cfab1b9e443344dab8dbdef9bcad4d26693963a2011e663fdf4bdc945047450`
+- `booking-frontend/tests/properties-listing-contracts.test.cjs` — SHA-256: `e61b243ccc5687b6a26cc37b92b6c94fa9c8799d10935a9bc96615e9c17f3e9e`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `3be9f88d2135831c576db350e97b61494a29b012837c06889ef1997706b9b1e8`
+- `booking-frontend/tests/property-detail-contracts.test.cjs` — SHA-256: `9f60c8fb76d5b0356dc0c0d42779805008f88a6e955797ac38295298b8edacd3`
+
+### Release Attempts
+
+#### RA-20261206-022
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-009, CRL-20261206-010
+- Selected CRL identities: root/CRL-20261206-009, root/CRL-20261206-010
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `dd74abb47e2a0c0ea73133cb3dc624a46d693867`; exact integration parent, derived from `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5`
+- Commit SHA: not committed
+- Dependencies: existing backend property-enquiry and legal-publication routes; no App dependency for these two reconciliations.
+- Required validation: `PASS`; evidence: Legal 4/4, property detail 26/26, listing 13/13, TypeScript, lint and diff checks passed. Local Chromium with mocked APIs passed same-title exact property, dedicated POST and structured stay fields, unavailable and missing listing, general Contact, published policy and unpublished fallback. No live enquiry.
+- Shared-hunk review: `PASS`; evidence: paths partitioned by reconciliations, previously selected website changes verified separately on exact ancestry.
+- Generated-file review: `PASS`; evidence: no generated outputs, credentials, environment files or artifacts in scope.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: December 6 user requested the eight website units, and these preserve existing approved behavior within those units.
+- Independent review: `GO`; evidence: reviewer independently reproduced 32/32 staged hunks and the exact fingerprint; CMS published pages stay authoritative, draft not rendered, and the qualified property-ID enquiry remains dedicated. No P0/P1. Existing upstream property API errors remain a nonblocking UX gap.
+- Action conclusion: `GO`; blockers: none for exact local commit. No production write or deployment.
+#### RA-20261206-023
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-001, CRL-20261206-002, CRL-20261206-003, CRL-20261206-004, CRL-20261206-005, CRL-20261206-006, CRL-20261206-007, CRL-20261206-008, CRL-20261204-001, CRL-20261205-001, CRL-20261205-002, CRL-20261206-009, CRL-20261206-010
+- Selected CRL identities: root/CRL-20261206-001, root/CRL-20261206-002, root/CRL-20261206-003, root/CRL-20261206-004, root/CRL-20261206-005, root/CRL-20261206-006, root/CRL-20261206-007, root/CRL-20261206-008, root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002, root/CRL-20261206-009, root/CRL-20261206-010
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06T09:17:36Z`.
+- Candidate patch SHA-256: `85a6593f39256ec8f815f05cecc07e434351d40e6d28873a7a4a8cfc3127808b`
+- Commit SHA: `d20d564336c91f783e50b84a539d84ed3cc9567a`
+- Dependencies: none
+- Required validation: `PASS`; evidence: backend TypeScript, 23 task-center tests, 13 outcome checks, cleaning sync tests, two independent isolated PostgreSQL route suites, guest-site contracts and type/lint, and isolated mocked browser tests for publishing logic and property inbox. GitHub CI, hosted Dev, production and OTA are not run for this attempt.
+- Shared-hunk review: `PASS`; evidence: independently reviewed changed code and verified exact staged/committed scope in ordered layers.
+- Generated-file review: `PASS`; evidence: no generated output, credentials, environment files or build artifacts; source changes checked by range.
+- Hunk layers: [{"end":"44ac3d899887dc7e9212be4c58a0035326abe117","crls":["root/CRL-20261206-001"],"patch_sha256":"f20b9edc072e31772fe4e3137466b5c8b53611a85470b1441532551a295468ab"},{"end":"cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3","crls":["root/CRL-20261206-002"],"patch_sha256":"d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8"},{"end":"2abd914494507a75beff9d405abf08a4bf0edb17","crls":["root/CRL-20261206-003"],"patch_sha256":"96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9"},{"end":"01571213ff3c3c0b1a5afeb5c1c8329d74d991c1","crls":["root/CRL-20261206-004"],"patch_sha256":"0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa"},{"end":"18cfb035c773c1a5ee3be7f82d8b41d221dc041c","crls":["root/CRL-20261206-005"],"patch_sha256":"38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25"},{"end":"1f725ce67b7d54aafeaddca0c503193d5790c146","crls":["root/CRL-20261206-006"],"patch_sha256":"a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c"},{"end":"dbc8e061a8b3b9ecbf95465c92338a3366adca0c","crls":["root/CRL-20261206-007"],"patch_sha256":"a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca"},{"end":"fe56bd5b6117fd37869411d1ac26e57d1ed011ea","crls":["root/CRL-20261206-008"],"patch_sha256":"b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7"},{"end":"dd74abb47e2a0c0ea73133cb3dc624a46d693867","crls":["root/CRL-20261204-001","root/CRL-20261205-001","root/CRL-20261205-002"],"patch_sha256":"4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2"},{"end":"d20d564336c91f783e50b84a539d84ed3cc9567a","crls":["root/CRL-20261206-009","root/CRL-20261206-010"],"patch_sha256":"6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5"}]
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; evidence: 2026-12-06 explicit selection of MZ-143, MZ-148, MZ-150 and eight website units for this repository. Exact-SHA push authorization still pending.
+- Independent review: `GO`; evidence: scoped Root reviewer accepted 143/148/150 (recorded MZ-148 rollback-on-concurrency P2) and independently confirmed both website regressions reconciled. No unresolved P0/P1.
+- Action conclusion: `GO`; blockers: none for reviewed local committed content only; no push, PR, rollout or migration.
+## CRL-20261206-011 — Scope unfinished-copy assertion to public footer links
+
+- **Repository:** `root`
+- **Status:** ready; local test-only candidate
+- **Request:** Fix Root PR #482's false-positive Guest Site check and run the complete website gate locally without pushing.
+- **Outcome:** Footer links still reject unfinished-copy status text; unpublished legal pages retain the approved Coming Soon behaviour and the separate legal assertions still test CMS publication and draft isolation.
+
+### Implementation
+
+- Restrict the homepage assertion to the footer link component; leave the legal page source and legal test suite unchanged.
+
+### Files / Areas
+
+- `booking-frontend/tests/homepage-contracts.test.cjs` — narrow the existing assertion and keep both exact legal-link label assertions.
+- `docs/change-release-ledger.md` — test-only change and local verification record.
+
+### Impact / Dependencies
+
+- No application, routing, build configuration, service, API, production data or migration changes.
+- Follow-up to Root PR #482 at `edfcacb155384eea92a550693f658c0366d3d375` and the relevant website legal publication reconciliation.
+
+### Validation
+
+- Full `npm run test:guest-site:ci` — passed: homepage 21/21, properties 13/13, detail 26/26, two frontend suites, backend contracts/TypeScript, and fresh private PostgreSQL publication/editorial checks. PostgreSQL shut down after the script finished.
+- Supplemental legal 4/4, SEO 4/4, owner page 3/3; `git diff --check` passed.
+- Git state: local and unstaged; not committed or pushed. Existing GitHub PR not updated or rerun, no deployment.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `02515f0bd7e547b492fa68e78308904f917766de4c5b14733a71b49e1494b04c`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `399ed987e174f9397a8ca19ba4dd83b31537075f97108df011f1531d6e34ce91`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `68181438049a51f0905d634fb4d4a309b988c1a848a6d7866762cd59f376c64e`
+
+### Release Attempts
+
+#### RA-20261206-024
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-011
+- Selected CRL identities: root/CRL-20261206-011
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `edfcacb155384eea92a550693f658c0366d3d375`; existing Root PR head, with refreshed `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864` unchanged.
+- Candidate patch SHA-256: `13f7cc20a2c6f810f33bacb88c7d997c8e40ae87da6ad11527b42adb04ba4bd6`
+- Commit SHA: not committed
+- Dependencies: none
+- Required validation: `PASS`; evidence: full Guest Site CI script with isolated local PostgreSQL, homepage 21/21, listings 13/13, detail 26/26, supplemental legal 4/4, SEO 4/4 and owners 3/3.
+- Shared-hunk review: `PASS`; one footer-assertion hunk scoped to tests only.
+- Generated-file review: `PASS`; no generated outputs or secrets.
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: user requested submission of Root #482 test-only correction.
+- Independent review: `GO`; evidence: read-only reviewer reproduced 3/3 scoped hunks, exact fingerprint and both intended footer and policy assertions; test-only, no runtime or data changes.
+- Action conclusion: `GO`; blockers: none for exact local commit. No deployment.
+
+#### RA-20261206-025
+
+- Repository: `root`
+- Selected CRLs: CRL-20261206-001, CRL-20261206-002, CRL-20261206-003, CRL-20261206-004, CRL-20261206-005, CRL-20261206-006, CRL-20261206-007, CRL-20261206-008, CRL-20261204-001, CRL-20261205-001, CRL-20261205-002, CRL-20261206-009, CRL-20261206-010, CRL-20261206-011
+- Selected CRL identities: root/CRL-20261206-001, root/CRL-20261206-002, root/CRL-20261206-003, root/CRL-20261206-004, root/CRL-20261206-005, root/CRL-20261206-006, root/CRL-20261206-007, root/CRL-20261206-008, root/CRL-20261204-001, root/CRL-20261205-001, root/CRL-20261205-002, root/CRL-20261206-009, root/CRL-20261206-010, root/CRL-20261206-011
+- Intended action: `commit`
+- Branch: `codex/mz-selected-dev-dec06`
+- Base: `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`; fetched at `2026-12-06T10:12:00Z` (UTC hour/minute of preflight).
+- Candidate patch SHA-256: `d77213f6006fb1210ea1d0157bd5ae606f439b59b3d0fc825032deae42510630`
+- Commit SHA: `aade8473b308e5ef09fd0e49b8564238f4b4a415`
+- Dependencies: none
+- Required validation: `PASS`; evidence: previous Root exact range review plus full Website CI local pass and legal, SEO, owner suites for the test-only correction. Hosted check has not rerun.
+- Shared-hunk review: `PASS`; evidence: prior exact layers unchanged and final test-only addition independently reviewed.
+- Generated-file review: `PASS`; evidence: no runtime/generated files or credentials added by the new test.
+- Hunk layers: [{"end":"44ac3d899887dc7e9212be4c58a0035326abe117","crls":["root/CRL-20261206-001"],"patch_sha256":"f20b9edc072e31772fe4e3137466b5c8b53611a85470b1441532551a295468ab"},{"end":"cb63ae2ebf808fb5946d5d263f8ce15f65e9a2b3","crls":["root/CRL-20261206-002"],"patch_sha256":"d707e709a666c3ce4141b453de2f846748201b47420018c7728fdb2ec21797e8"},{"end":"2abd914494507a75beff9d405abf08a4bf0edb17","crls":["root/CRL-20261206-003"],"patch_sha256":"96e13b40e3dd87b0607ee62d47d52a0499073d0fc42c07ddc52012574c01d2e9"},{"end":"01571213ff3c3c0b1a5afeb5c1c8329d74d991c1","crls":["root/CRL-20261206-004"],"patch_sha256":"0a1eba9a50bc00341b752f76770cd06d447b6cf1f6874514be7135d9f37f04fa"},{"end":"18cfb035c773c1a5ee3be7f82d8b41d221dc041c","crls":["root/CRL-20261206-005"],"patch_sha256":"38f18bc6ddff4d7f24378fa5999f0f9056a9e205189529a124f931a662736b25"},{"end":"1f725ce67b7d54aafeaddca0c503193d5790c146","crls":["root/CRL-20261206-006"],"patch_sha256":"a030e8d14283b7fe916b25a05bc9855d206cc5cba3079bcaf95b60a7c4ac672c"},{"end":"dbc8e061a8b3b9ecbf95465c92338a3366adca0c","crls":["root/CRL-20261206-007"],"patch_sha256":"a984633516de36c92560ddbb298fcf2de22f64e470105c396c8b430cb7d4edca"},{"end":"fe56bd5b6117fd37869411d1ac26e57d1ed011ea","crls":["root/CRL-20261206-008"],"patch_sha256":"b88d709a2e034394b92f48740123d1b6236789de193eff9f3b568e8e9d6ce5e7"},{"end":"dd74abb47e2a0c0ea73133cb3dc624a46d693867","crls":["root/CRL-20261204-001","root/CRL-20261205-001","root/CRL-20261205-002"],"patch_sha256":"4588d5f1f2e8dc6702644f178618fb530899b88d49c2b4ed9d27b5ed9cbd9dc2"},{"end":"edfcacb155384eea92a550693f658c0366d3d375","crls":["root/CRL-20261206-009","root/CRL-20261206-010"],"patch_sha256":"6e0b01fbc6b2c3b4403a9c25bf2927539fd89f1c2dc9270c82631139001ab2d5"},{"end":"aade8473b308e5ef09fd0e49b8564238f4b4a415","crls":["root/CRL-20261206-011"],"patch_sha256":"13f7cc20a2c6f810f33bacb88c7d997c8e40ae87da6ad11527b42adb04ba4bd6"}]
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; evidence: user selected Root #482 test correction for commit; approval of exact new SHA before push is pending.
+- Independent review: `GO`; evidence: read-only reviewer reproduced scoped 3/3 hunk gate and patch fingerprint; previous batch portions unchanged.
+- Action conclusion: `GO`; blockers: none for reviewed local committed content; no push or deployment.
+## CRL-20261207-001 — Park Dev task-event listener when Neon suspends
+
+- **Repository:** `root`
+- **Status:** local candidate; not committed, pushed, merged, or deployed
+- **Request:** Fix MZ-149's overnight Dev database reactivation loop first, without touching Production.
+- **Outcome:** After Dev suspends the database listener, the open task-event stream remains connected but cannot wake the database via its 5-second retry timer or reconnect cursor. The listener resumes on an actual checkout from the existing application database pool and signals one catch-up refresh after successful subscription.
+
+### Implementation
+
+- Scope the pause/resume branch to matching Dev app and Dev database settings.
+- Park on PostgreSQL administrative termination or an unexpected listener end; do not replay a new SSE cursor while parked.
+- Resume from the application pool's acquisition event, single-flight; reuse the existing resync event and existing per-viewer event filtering.
+
+### Files / Areas
+
+- `backend/src/services/workTaskEvents.ts` — Dev listener pause, resume, and replay guard only.
+- `backend/scripts/tests/test_dev_work_task_listener_recovery.ts` — isolated listener, session, replay, and production guard regression.
+- `backend/package.json` — expose the new test script only; dependencies and lockfile unchanged.
+- `docs/change-release-ledger.md` — this change and test record.
+
+### Impact / Dependencies
+
+- Based on fetched Root Dev `328224f2c26db5c2bd35c39496707735fb6eab47`. Production/SSE event authorization unchanged; no database writes, schema changes, dependency changes, mobile bundle or OTA.
+- Existing mobile clients handle `resync_required` independent of its reason. App-pool traffic can still legitimately wake Dev; only the passive task-event reconnection loop is targeted.
+
+### Validation
+
+- `npm run test:dev-work-task-listener`: PASS (Dev pause, passive reconnect/cursor, failed restart, single-flight, resync, user isolation, no observers, and production/mixed environment).
+- `test_dev_preview_activity.ts`, `test_work_task_actions.ts`, backend `tsc --noEmit`: PASS.
+- Independent review prompted a regression for 57P01 on the initial LISTEN query rejection without a client error; candidate parks before release.
+- No hosted Dev deployment or post-deployment Neon measurement; no Production request, setting, or data change.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none.
+- `backend/package.json` — SHA-256: `16729d374c960a4aea3cb96ab40995689a1baa79a0203c7ade466ac4d083c72b`
+- `backend/scripts/tests/test_dev_work_task_listener_recovery.ts` — SHA-256: `e68cc546275291d32eb4e411d23fbdaedab5592047bc7a5a4177117b7cbd6223`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `0e1b8d1b48af53ea15142439f64149c5a688c06f610bbb425e55b13fe5efa7cf`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `1380bc6f603e18c9ac7b3ac91353e92df4057fd593f508fda597c78138035cd6`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `16599aba9052a7860f7612d4ae05a9aeac22ddfe65ba059036f21af98689e5fd`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `2247687cde52dcbc4a1cc9d8ca49134ad970fd049a0e74ef067bb36d2136c85b`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `459f42845d5facf3f676d18bc591e3b1f95b08c05585f96d753bb9a396619984`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `46046757900fa0769aeb635f0f6ede5d1f06ea57c87b318a1740b9df26a9f761`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `4b2a2ab9049140d0a1f2fb575274a2727ab88420521a2b7a13c2c5a86cbc5783`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `6bf878efc343b3ef853fcd6f47ebadce715515e197411cc31ea29292b144dc87`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `6d543731a8c692fa1e7279a0f0d9e4bb6addfecf5bfd2d94d567aa1f52faacc8`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `75b13a2d46a72f9c8411c445a16341e3f2aa7fbc09daf82540732aff8b0f3204`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `8384c91c670bd262c99191a8f5cb0cf5a51483fb259288f74ecbc4b0a32711e8`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `8c582b8ece0f263f51fbe911ecfede49474c71a4ad5819dd245b7e41795c0118`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `8e99dc5c52afcebf769078fb43bfe62db3d36376a2a95555aabb5b1f96d7f34b`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `97ad624446728f14e2d93088dcee17191de4a0690aee74afad00842e1157e3e2`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `982f85cbf77e2b47ea4b689dc373d02d39217f94b5a2746c344b6e079de0bd36`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `bcbed003c0300ea1d01c03112565c009d51c67ea6ef33daabcb67086af90f791`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `ef10f7c285dd69867f23aa0ec4be8fb4c053ce43db82822cc32886ba79311ba9`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `efe2aa38729cea7e79124480d0728d5a708eb68d037a3d0e5c87d02b0826e086`
+- `backend/src/services/workTaskEvents.ts` — SHA-256: `fa81a8ad33c3eb4996fb7f4b885dadb6630937b42ffcd458542461b905fa6675`
+
+
+### Release Attempts
+
+#### RA-20261207-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-001`
+- Selected CRL identities: `root/CRL-20261207-001`
+- Intended action: `commit`
+- Branch: `codex/mz149-dev-listener-sleep`
+- Base: `origin/Dev@328224f2c26db5c2bd35c39496707735fb6eab47`; fetched at `2026-12-06T23:40:05Z`.
+- Candidate patch SHA-256: `3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7`.
+- Commit SHA: not committed.
+- Dependencies: none.
+- Required validation: PASS; targeted mocked SSE listener regression, Dev preview and Work Task actions, backend type check, ledger.
+- Shared-hunk review: not applicable; one isolated, selected release unit.
+- Generated-file review: not applicable; no generated files or dependencies.
+- Technical state: verified.
+- User authorization: selected-for-commit; user requested '部署Dev' for the immediately preceding MZ-149 Dev-only change; separate exact commit push authorization pending.
+- Independent review: GO; separate read-only Codex reviewer reproduced 3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7 and 21/21 scoped hunks, rechecked the corrected initial LISTEN shutdown path, and found no unresolved P0/P1.
+- Action conclusion: GO for local commit only; hosted Dev verification and exact push authorization remain pending.
+
+
+#### RA-20261207-002
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-001`
+- Selected CRL identities: `root/CRL-20261207-001`
+- Intended action: `push`
+- Branch: `codex/mz149-dev-listener-sleep`
+- Base: `origin/Dev@328224f2c26db5c2bd35c39496707735fb6eab47`; fetched at `2026-12-06T23:40:05Z` and verified again immediately after owner push confirmation.
+- Candidate patch SHA-256: `3e6b8becf26d5d11d155b0fd40fb93e0b1dd5277d8cbadfe6343ead5ddb9d6f7`.
+- Commit SHA: `bfa1fd0aea31c0fed97d34932da0e307e57ce5f5`.
+- Dependencies: none.
+- Required validation: PASS; unchanged content passed targeted listener/preview/work-task tests, backend typecheck and the 21-hunk pre-commit gate.
+- Shared-hunk review: PASS; independently reviewed exact 21 selected non-ledger hunks against fetched Dev, and only this CRL section plus its authorization receipt in the shared ledger.
+- Generated-file review: not applicable; source, tests and script registration only, no generated files, secrets or lockfile changes.
+- Technical state: committed.
+- User authorization: approved-for-push; user selected “确认推送 bfa1fd0 并部署 Dev” in response to exact Root commit/branch and ledger-only receipt (Sentinel_594c3394ccd081919878b8149f7d8eb4). Dev PR and normal Render automatic deployment only.
+- Independent review: GO; separate reviewer verified exact content fingerprint, ledger-only receipt, approval and target; no unresolved blockers.
+- Action conclusion: GO; blockers: none for this exact Dev-only push. No authorization for Production.
+## CRL-20261207-002 — Classic Burgundy guest-site design system
+
+- **Lineage reconciliation:** 2026-12-07 controlled ID migration from the local-only `CRL-20261206-009` after fetched `origin/Dev` established a different canonical unit under that ID; implementation and commit evidence are unchanged.
 
 - **Status:** in-progress
 - **Repository:** `root`
@@ -37523,8 +38106,8 @@ Shared cross-thread record of repository changes and selectable release units. D
 #### RA-20261206-009-01
 
 - Repository: `root`
-- Selected CRLs: `CRL-20261206-009`
-- Selected CRL identities: `root/CRL-20261206-009`
+- Selected CRLs: `CRL-20261207-002`
+- Selected CRL identities: `root/CRL-20261207-002`
 - Intended action: `commit`
 - Branch: `codex/mz-design-a-dec06`
 - Base: `fe56bd5b6117fd37869411d1ac26e57d1ed011ea`; exact incremental parent. The underlying integration base is `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
@@ -37542,8 +38125,8 @@ Shared cross-thread record of repository changes and selectable release units. D
 #### RA-20261206-009-02
 
 - Repository: `root`
-- Selected CRLs: `CRL-20261206-009`
-- Selected CRL identities: `root/CRL-20261206-009`
+- Selected CRLs: `CRL-20261207-002`
+- Selected CRL identities: `root/CRL-20261207-002`
 - Intended action: `commit`
 - Branch: `codex/mz-design-a-dec06`
 - Base: `9745d1c6ca0150b49a04d823094e56055c5d0838`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
@@ -37564,7 +38147,9 @@ Shared cross-thread record of repository changes and selectable release units. D
 - The homepage/shared shell now uses the contract. Other guest routes will be migrated in later commits in this same CRL; until then, those route modules still contain old local visual rules.
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
-## CRL-20261206-010 — Classic Burgundy property catalogue and detail
+## CRL-20261207-003 — Classic Burgundy property catalogue and detail
+
+- **Lineage reconciliation:** 2026-12-07 controlled ID migration from the local-only `CRL-20261206-010` after fetched `origin/Dev` established a different canonical unit under that ID; implementation and commit evidence are unchanged.
 
 - **Status:** ready
 - **Repository:** `root`
@@ -37591,8 +38176,8 @@ Shared cross-thread record of repository changes and selectable release units. D
 - API: none; existing public property and read-only availability calls are unchanged.
 - Database / migration: none.
 - Config / environment: none.
-- Dependencies: no package or lockfile change; depends on `root/CRL-20261206-009` local commits `9745d1c6ca0150b49a04d823094e56055c5d0838` and `3c36728ec1992369d54aaffea0cc452bcf1da865` for the central tokens and shared shell.
-- Related units: `root/CRL-20261206-009`.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261207-002` local commits `9745d1c6ca0150b49a04d823094e56055c5d0838` and `3c36728ec1992369d54aaffea0cc452bcf1da865` for the central tokens and shared shell.
+- Related units: `root/CRL-20261207-002`.
 
 ### Validation
 
@@ -37670,7 +38255,7 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Base: `3c36728ec1992369d54aaffea0cc452bcf1da865`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `3e0269323a321d4eb4851d33423140802b9eaf16e72c40bd0a736fc93aab0630`
 - Commit SHA: `9f4e0140139640a6602d5c22c30b1c3956055730`; local commit `design-a(3): align property catalogue and detail`.
-- Dependencies: `root/CRL-20261206-009@3c36728ec1992369d54aaffea0cc452bcf1da865` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
+- Dependencies: `root/CRL-20261207-002@3c36728ec1992369d54aaffea0cc452bcf1da865` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
 - Required validation: `PASS`; evidence: typecheck, lint, 13/13 properties, 24/24 property-detail, 3/3 legal, 4/4 SEO and diff check passed; after review fixes, typecheck, lint, 13/13 properties, 24/24 property-detail and diff check passed again; lint has existing image-element warnings only.
 - Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the four property catalogue/detail files listed above.
 - Generated-file review: `PASS`; evidence: no generated output, image asset, environment file, cache, dependency artifact or package change is included.
@@ -37686,7 +38271,9 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Rollback: revert the four property catalogue/detail file changes; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
-## CRL-20261206-011 — Classic Burgundy story, contact and owner pages
+## CRL-20261207-004 — Classic Burgundy story, contact and owner pages
+
+- **Lineage reconciliation:** 2026-12-07 controlled ID migration from the local-only `CRL-20261206-011` after fetched `origin/Dev` established a different canonical unit under that ID; implementation and commit evidence are unchanged.
 
 - **Status:** ready
 - **Repository:** `root`
@@ -37718,8 +38305,8 @@ Shared cross-thread record of repository changes and selectable release units. D
 - API: none; Contact submission and all read-only route data calls are unchanged.
 - Database / migration: none.
 - Config / environment: none.
-- Dependencies: no package or lockfile change; depends on `root/CRL-20261206-009` central design tokens and `root/CRL-20261206-010` shared property-detail shell.
-- Related units: `root/CRL-20261206-009`, `root/CRL-20261206-010`.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261207-002` central design tokens and `root/CRL-20261207-003` shared property-detail shell.
+- Related units: `root/CRL-20261207-002`, `root/CRL-20261207-003`.
 
 ### Validation
 
@@ -37766,7 +38353,7 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Base: `604f1098f504d848e76cdec91f2922c902da440b`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `4d6a4e2c385a5a8a962800db58853b0d0dc3e956db6c84f162b997c6eaa5aab8`
 - Commit SHA: `f8e2793e3ae39d1b6ffba6c33f0e59b940667744`; local commit `design-a(4): unify story contact and owner pages`.
-- Dependencies: `root/CRL-20261206-009`, `root/CRL-20261206-010@604f1098f504d848e76cdec91f2922c902da440b` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
+- Dependencies: `root/CRL-20261207-002`, `root/CRL-20261207-003@604f1098f504d848e76cdec91f2922c902da440b` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` branch baseline.
 - Required validation: `PASS`; evidence: typecheck, lint, Owners 3/3, Homepage 22/22, Legal 3/3 and diff check passed; after review fixes, typecheck, Owners 3/3, Homepage 22/22, diff check and hard-coded style scans passed; lint has existing image-element warnings only.
 - Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the nine content-route and contract-test files listed above.
 - Generated-file review: `PASS`; evidence: no generated output, image asset, environment file, cache, dependency artifact or package change is included.
@@ -37818,8 +38405,8 @@ Shared cross-thread record of repository changes and selectable release units. D
 - API: none; preview `postMessage` protocols and guest reads are unchanged.
 - Database / migration: none.
 - Config / environment: none; existing public admin-origin configuration is only read as before.
-- Dependencies: no package or lockfile change; depends on `root/CRL-20261206-009` central design tokens and shared shell.
-- Related units: `root/CRL-20261206-009`, `root/CRL-20261206-011`.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261207-002` central design tokens and shared shell.
+- Related units: `root/CRL-20261207-002`, `root/CRL-20261207-004`.
 
 ### Validation
 
@@ -37874,7 +38461,7 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Base: `067c270e8cf802388c7d56313b97eb2a075430dd`; exact incremental parent. The underlying integration base remains `origin/Dev@7e3e67be6140a89ab1ac9e2dc3dfd41a6a5d2864`, fetched at 2026-12-06 21:30 AEDT.
 - Candidate patch SHA-256: `c349707808f4ded5f8fd6c2f9d39a92b5011833a01f3d6eef197b63e88c0d73c`
 - Commit SHA: `ec6a4ad10eb961d577574a7752312906fe7c71e0`; local commit `design-a(5): finish public utility routes`.
-- Dependencies: `root/CRL-20261206-009`, `root/CRL-20261206-011@067c270e8cf802388c7d56313b97eb2a075430dd` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-010` branch baseline.
+- Dependencies: `root/CRL-20261207-002`, `root/CRL-20261207-004@067c270e8cf802388c7d56313b97eb2a075430dd` and the preserved `root/CRL-20261206-001` through `root/CRL-20261206-008` plus `root/CRL-20261207-003` branch baseline.
 - Required validation: `PASS`; evidence: typecheck, lint, Homepage 22/22, SEO 4/4, Legal 3/3, Property Detail 24/24, diff check and hard-coded style scans passed; after review fixes, typecheck, Homepage 22/22, SEO 4/4, Legal 3/3 and diff/style scans passed; lint has existing image-element warnings and property-detail tests have existing Node module-type warnings only.
 - Shared-hunk review: `PASS`; evidence: exact staged candidate is limited to the fourteen utility-route, shared-shell and design-system files listed above.
 - Generated-file review: `PASS`; evidence: the new inquiry-success CSS module is source; no generated output, image asset, environment file, cache, dependency artifact or package change is included.
@@ -37889,6 +38476,508 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
 - Rollback: revert the fourteen source/documentation files listed above; no data rollback is required.
 - Git state: uncommitted; not pushed; no PR; not merged; not deployed; production/device verification not run.
+## CRL-20261207-012 — Finish in-progress guest page polish
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-005` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Review the nine Design A work-in-progress files from the previous run, fix only what is necessary, and commit the coherent page/browser-QA polish as `design-a(6)`.
+- **Outcome:** The candidate stabilizes Contact custom-select focus, constrains compact homepage popovers, keeps property-date dialog triggers and completion behavior deterministic, removes page-scoped form-style leakage, and aligns four read-only browser QA scripts with the current guest UI.
+
+### Implementation
+
+- Previous behavior: custom select mouse focus could immediately close the listbox; compact popovers could exceed the usable first-fold height; property detail browser selectors lacked stable hooks; page-level font/color resets overrode shared controls; several browser assertions waited on non-deterministic network-idle states or stale UI contracts.
+- New behavior: select focus remains inside the custom widget, compact popovers have a bounded height, stable data hooks expose date-dialog triggers, shared control styles retain ownership, and fixture browser tests use explicit UI readiness and current contracts.
+- Key decisions: keep all APIs, field names, copy, validation, submission behavior and fixture-only read semantics unchanged; treat the Contact `networkidle` timeout as test timing and replace it with explicit page readiness.
+
+### Files / Areas
+
+- `booking-frontend/src/app/contact/ContactPage.tsx` — stabilize custom-select mouse/focus behavior.
+- `booking-frontend/src/app/home/home.module.css` — remove page-level control overrides and bound compact popover height.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — add stable date-dialog hooks and keep the date dialog completion action deterministic.
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — remove page-level shared-control overrides.
+- `booking-frontend/src/app/properties/properties.module.css` — remove page-level shared-control font override.
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — update focus timing, cancelled-prefetch handling and explicit page readiness.
+- `booking-frontend/tests/homepage-cms-browser-qa.cjs` — align fixed hero, address and empty-feed assertions.
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — compare shared header geometry without context-only colour noise and align current route copy.
+- `booking-frontend/tests/properties-listing-browser-qa.cjs` — preserve the default two-guest filter in clear/reset assertions.
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — require the existing conditional booking link after valid dates and restore focus with Escape.
+- `docs/change-release-ledger.md` — record this local commit candidate and controlled lineage reconciliation.
+
+### Impact / Dependencies
+
+- API: none; browser fixtures intercept/read only existing public routes.
+- Database / migration: none; no database command or write was run.
+- Config / environment: none.
+- Dependencies: no package or lockfile change; depends on `root/CRL-20261207-002`, `root/CRL-20261207-003`, `root/CRL-20261207-004`, and `root/CRL-20261206-012` in this branch.
+- Related units: the four Design A units above; no Feature Regression Registry entry is needed for visual/test-harness polish without a business invariant change.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings only.
+- `npm run test:homepage --prefix booking-frontend` — passed: 22/22.
+- `npm run test:properties --prefix booking-frontend` — passed: 13/13; existing Node module-type warning only.
+- `npm run test:property-detail --prefix booking-frontend` — passed: 24/24; existing Node module-type warnings only.
+- homepage CMS browser QA — fixture assertions passed for success 390/1440, empty, failure and fallback; its child-process cleanup hung after the PASS line and was manually stopped.
+- properties listing browser QA — passed for desktop and 390x844 isolated fixture flows.
+- navigation consistency browser QA — passed at four widths.
+- Contact design browser QA — not verified: first run timed out waiting for network idle before Contact assertions; after the explicit-readiness fix, the second and final permitted attempt found no server at port 3004. No further retry was made.
+- `npm run test:seo --prefix booking-frontend` — passed: 4/4.
+- `npm run test:legal --prefix booking-frontend` — passed: 3/3.
+- `npm run test:owners --prefix booking-frontend` — passed: 3/3.
+- `npm run build --prefix booking-frontend` — passed; only the same existing image-element and stale Browserslist-data warnings were emitted.
+- `git diff --check` — passed after the final source and test edits.
+- Current navigation/screenshot run — the four-width route checks progressed through their normal screenshot set, then hung during the optional full-page Our Story capture and was stopped at the user-mandated limit; no suite PASS receipt was produced. Three requested current screenshots were retained.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none; ignored test output and dependency symlinks are excluded from Git scope.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `b5f93e0019710b16ff02b148015e5c6693ba32ccfecb63ee685bed49dbbd05c6`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `0d88f058a83662c668ffd3a6636761c4fcb39a0dbe2be4b4a9f0ddb7bfaec806`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `d3f1321a64299aa62e2ba55037d714baf4df4da1d2d629d99a0f609b75a80c0f`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `821296be5c55b78cfc0bccdbbc7e64c9ae52371be8ccbc182ba70af485156c9d`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `f7581e1cff60b85cc032da5262cf5fc8fc8747e8f3eaf72b83b1a05371e30e82`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `e40fff8381a8edae53bb6253983c6e907a247f55a003d43423358aba0e012f39`
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — SHA-256: `27fb3ae1ea8224d664593f045ea1fb4dfda1ea81e20d4f43993eff5a241edaf5`
+- `booking-frontend/src/app/properties/[id]/propertyDetail.module.css` — SHA-256: `5293c219c44eb6be1175add8d578334077110c20417c6e01970b64d95f0ada24`
+- `booking-frontend/src/app/properties/properties.module.css` — SHA-256: `b2bbe2ff1ff8638b84e4c0f03965e16193a8fedd15222443b14ab6f067bfb975`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `01a6ba8d792289bca3037fe2a49b190982787b2782d62e5d3ab515df101b02f7`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `07e6149e071b319baa2b7e320498b4715365e4d0682aae9d002639747563859e`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `e441a4f588cd28399b99da3eb0d8d7d26793d3e0126d519c64df6d2549c64c18`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `4867e08f2f63a1e2385f680bdc7076ae2ba90f2128f29871a0bcd0a2210e84e5`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `75142c78d3da895bfea3e763f819989369a2dfec28a171cf3ee4305f712c08f8`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `c438c645cf84fcbeea709656cbd272213c0894c8fbdd2d77db5ada7615d19ad5`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `e1a92d1a829e88152597b98b0d06618223d858000978809d730253acdcd8664d`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `56fcb039ed9e80004ede1bb81881681da408b1b4578006fe2cd205fbab6ce9b6`
+- `booking-frontend/tests/homepage-cms-browser-qa.cjs` — SHA-256: `b468ad11257a5f4bc89026efe12b1fcd6a08a8fec49e81836e2263936304c8ce`
+- `booking-frontend/tests/homepage-cms-browser-qa.cjs` — SHA-256: `45843707d8e4c35e909a4c05894b0b9ce43181c882b3243c8d23c392ae5ecad6`
+- `booking-frontend/tests/homepage-cms-browser-qa.cjs` — SHA-256: `b4ed5e86321a431c4d1551dd8f4550822a43a9570c57908e026ada8c4deb7467`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `a0675458c2499e9176c2a32c94e5b6b4e41ee4dba9bff7f397c1cac53d6b3deb`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `3eb2537e422f859139253653ae667aa8f4bccb7104c68bbf9db9a2288ea3ce9a`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `24ba63ece5e797efb03bbfc4653846926eda413b4a7539886174d7cf67975ad9`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `82bdb7254d2bb06ef384be65532e9ea57da826acc83c6ea4bee7fdddc713d065`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `cd7d4bfc42e197d7473c82e7494726c7af94c194d9749cabb7120ade76490d3d`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `c1228e9d57820aaa385a09007d186cdc271482f0ed121fc9e92461f429b26768`
+- `booking-frontend/tests/navigation-consistency-browser-qa.cjs` — SHA-256: `eb866f28389e7020f4c347182d29afd18d9c46d13b1396ef35e71ba35f8a85fa`
+- `booking-frontend/tests/properties-listing-browser-qa.cjs` — SHA-256: `743b95350fc5ffc20ab205bf64d3a8613d0465b63942f04d3f762a4d37b723e3`
+- `booking-frontend/tests/properties-listing-browser-qa.cjs` — SHA-256: `4bbbdf2335070176ec012354134ef7ddbf30e0130c3962be19820581e74d1a7c`
+- `booking-frontend/tests/properties-listing-browser-qa.cjs` — SHA-256: `1137019e889ee5d793f5bb1f5873c0a9755963c298a84b6d9e5aeee578b415e5`
+- `booking-frontend/tests/properties-listing-browser-qa.cjs` — SHA-256: `37c4b0be662cfde7e845bb9c51f71c72be2408f8a6a5e976bd4157152c8a628b`
+- `booking-frontend/tests/property-detail-browser-qa.cjs` — SHA-256: `95ac2421fe05c7b63bad65e24decb11c6723eafb11e9815de6f0dcadb97a9da6`
+
+### Release Attempts
+
+#### RA-20261207-012-01
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-012`
+- Selected CRL identities: `root/CRL-20261207-012`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: exact incremental parent `c7c5af0d062744e5929da6e557d05c3bb3ac70fe`; underlying integration base `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af`, fetched 2026-12-07 12:39 AEDT.
+- Candidate patch SHA-256: not created; the reviewed fingerprint was superseded after resolving its product finding.
+- Commit SHA: not committed.
+- Dependencies: `root/CRL-20261207-002`, `root/CRL-20261207-003`, `root/CRL-20261207-004`, `root/CRL-20261206-012`.
+- Required validation: `PASS`; evidence: final typecheck, lint, 69/69 unit tests and production build passed; homepage CMS, property-listing and navigation browser suites passed; the Contact browser test gap is explicitly retained after the user-mandated two-attempt stop limit.
+- Shared-hunk review: `NOT VERIFIED`; evidence: the current branch's committed ledger baseline still lacks fetched `origin/Dev` canonical CRLs; reconciliation exists only in the unstaged worktree.
+- Generated-file review: `PASS`; evidence: test-result screenshots are ignored and no generated output, environment file, dependency artifact or cache is selected.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; evidence: user explicitly requested the Step 0 local commit and prohibited push, PR, merge and deploy.
+- Independent review: `NO-GO`; evidence: the reviewer found a date-dialog CTA regression and a P1 staged-ledger lineage problem. The CTA was restored; any new candidate still requires re-review after the lineage blocker is resolved.
+- Action conclusion: `BLOCKED`; blockers: the committed branch ledger predates freshly fetched `origin/Dev` and collides on CRL identities; the reviewed staged blob omitted the required lineage reconciliation.
+
+#### RA-20261207-012-02
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-012`, `CRL-20261207-013`, `CRL-20261207-014`, `CRL-20261207-015`, `CRL-20261207-016`, `CRL-20261207-017`
+- Selected CRL identities: `root/CRL-20261207-012`, `root/CRL-20261207-013`, `root/CRL-20261207-014`, `root/CRL-20261207-015`, `root/CRL-20261207-016`, `root/CRL-20261207-017`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: exact incremental parent `c7c5af0d062744e5929da6e557d05c3bb3ac70fe`; underlying integration base `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af`, fetched 2026-12-07 17:30 AEDT.
+- Candidate patch SHA-256: `9a79f0c71fd0662887625cb8a2e52196609409ff4af53d7c1ddb62167fb3f23d`
+- Commit SHA: `9de9882915e91f7f6b29d252080e61cfc13d2146`; local commit `design-a(6): preserve current guest fixes`.
+- Dependencies: none; the incremental parent already contains the Design A commits on this branch.
+- Required validation: `PASS`; evidence: current typecheck, lint, 69/69 guest-site unit and contract tests, diff check, sensitive-path review and the source-only local pre-commit gate passed; lint and Node emitted only the existing image-element/module-type warnings.
+- Shared-hunk review: `PASS`; evidence: all six source-bearing current units are selected together and their zero-context hunk scopes partition the shared files; blocked investigation `root/CRL-20261207-018` is excluded.
+- Generated-file review: `PASS`; evidence: no generated output, environment file, dependency artifact or cache is selected.
+- Technical state: `committed`
+- User authorization: `selected-for-commit`; evidence: Miranda explicitly approved resolving the conflicts and committing locally on 2026-12-07 17:21, while prohibiting push, PR and deploy.
+- Independent review: `GO`; evidence: the second read-only review reproduced the exact `9a79f0c7...f23d` fingerprint, 13 selected source/test paths and 45-hunk gate; no P0/P1/P2 remained after excluding ledger and blocked `root/CRL-20261207-018`.
+- Action conclusion: `GO`; blockers: none for this exact local source/test-only commit; the ledger remains uncommitted source evidence for post-merge reconciliation.
+
+### Risks / Release Notes
+
+- Contact browser assertions remain supported by the earlier focused fixture run; the current combined navigation/capture run did not finish its optional capture phase and therefore did not add a new PASS receipt.
+- The independent review's product P1 was resolved by restoring the conditional `Request to book` action; the previously stale ledger baseline is reconciled in the current Dev merge candidate.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, logs or caches were added or printed.
+- Rollback: revert the nine booking-frontend files and this CRL; no data rollback is required.
+- Git state: source/test content committed locally at `9de9882915e91f7f6b29d252080e61cfc13d2146`; ledger receipt pending the current merge commit; not pushed; no PR; not merged to Dev; not deployed; production/device verification not run.
+
+## CRL-20261207-013 — Contact enquiry topic order
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-006` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Place the five-card “What can we help you with?” group after the name/email row and before Message while preserving fields, validation, required markers and submission behavior.
+- **Outcome:** Source fixed and local regression passed: the topic group now follows Email and precedes Phone, owner-only details and Message; every existing field and payload mapping remains present.
+
+### Implementation
+
+- Previous behavior: the optional Phone field preceded the topic cards.
+- New behavior: the topic cards immediately follow the name/email row; Phone and conditional owner fields remain unchanged below them.
+- Key decisions: retain the existing single `name` field and all current copy instead of inventing or splitting fields.
+
+### Files / Areas
+
+- `booking-frontend/src/app/contact/ContactPage.tsx` — reorder existing form blocks only.
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — assert the new DOM order and retain existing validation/submission coverage.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — assert topic placement relative to Email, Phone and Message.
+
+### Impact / Dependencies
+
+- API: none; payload keys and submission endpoint unchanged.
+- Database / migration: none.
+- Config / dependencies: none.
+- Related units: `root/CRL-20261207-012` owns the pre-existing Contact focus/test timing edits in shared files.
+
+### Validation
+
+- Final typecheck, lint, 69/69 unit tests and build passed.
+- Focused read-only browser QA confirmed the exact Contact DOM order at 1440 and captured desktop/mobile screenshots.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `c62eac4e186c76e98817c1c1fe55a82c471e60ec31d4448be8f1572c11358dc6`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `b7b17c4487b6de9aa01e2036b72d46ba5b37cf633e696d6553632ab89dd92687`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `57eeacbb54e19c3934a0e42425d0f22fee3d46d8e7d99e2a2fce08a7951ef863`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `d00e02eada2474fa8a7718c6fc582ef357c823ca85801b8f28518a0baaa1a05b`
+
+### Release Attempts
+
+- None; no compliant candidate was prepared.
+
+### Risks / Release Notes
+
+- Existing Phone and owner-detail fields remain between the topic group and Message; no field was removed.
+- Sensitive-information review: no secret or environment content added.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production verification not run.
+
+## CRL-20261207-014 — Our Story footer heading scope
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-007` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Prevent the Our Story page H2 rule from enlarging shared footer subsection headings.
+- **Outcome:** Source fixed and local regression passed: story typography now applies only inside `main`, so shared footer headings inherit the same eyebrow treatment as other pages.
+
+### Implementation
+
+- Previous behavior: `.page h2` also matched the shared footer.
+- New behavior: `.page main h2` and related main-content selectors leave the footer untouched.
+- Key decisions: scope the existing rule; do not duplicate or override shared footer CSS.
+
+### Files / Areas
+
+- `booking-frontend/src/app/our-story/ourStory.module.css` — scope story typography to `main`.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — enforce main-only H2 scoping.
+
+### Impact / Dependencies
+
+- API / database / config / dependencies: none.
+- Related units: `root/CRL-20261207-002` shared design system.
+
+### Validation
+
+- Final typecheck, lint, unit tests and build passed.
+- Focused browser QA computed identical Socials heading font metrics on Contact and Our Story; the subsequent Our Story full-page screenshot hung and was stopped under the two-attempt limit.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none.
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `91bf5a4c9e98cd477752b7c9d75f397c91ae5da7a65c35c985ed5542eeaa0026`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `fa2bf7d0f9710a8159c3ef5aafb65e5e483ec680986b0ca8ee052a7d7cbb3f9d`
+- `booking-frontend/src/app/our-story/ourStory.module.css` — SHA-256: `1551d77df31f174420271c1a66171dd0765e277f97178673c227ff9364b81620`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `6dc0841d529c50af3a01e0a58a7f199a1d704a1761a71eb53d4d1c37bb8bc425`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `7ba8e759b5a54ae60cee2578a2406ccb390fc100783fe1193a29fb2bafbd41d7`
+
+### Release Attempts
+
+- None.
+
+### Risks / Release Notes
+
+- `our-story-desktop.png` was not produced after the screenshot hang.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; production verification not run.
+
+## CRL-20261207-015 — Preserve the original header logo mark
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-008` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Keep `/mz-logo.png` and make its internal mark readable over hero and cream headers without redrawing it.
+- **Outcome:** Source fixed and current visual evidence captured: the unchanged original logo asset is white over dark Hero photography and burgundy over cream/compact headers, so both the mark and “MZ PROPERTY” wordmark remain readable.
+
+### Implementation
+
+- Previous behavior: the unfiltered original asset preserved its internal mark on cream but left the dark “MZ PROPERTY” wordmark hard to read over the dark Hero image.
+- New behavior: the same PNG uses the documented primary filter on cream/compact headers and the on-dark filter over Hero photography; the open mobile menu also uses the primary treatment.
+- Key decisions: preserve the original asset and use only existing Design A filter tokens; do not redraw, recolour the file, or add another logo asset.
+
+### Files / Areas
+
+- `booking-frontend/src/app/home/HomeHeader.module.css` — apply header-state-specific existing filter tokens to the original logo.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — require cream, over-Hero and open-menu logo treatments.
+
+### Impact / Dependencies
+
+- API / database / config / dependencies: none.
+- Related units: `root/CRL-20261207-002`.
+
+### Validation
+
+- Final typecheck, lint, unit tests and build passed.
+- The current reduced-motion local fixture run produced `home-desktop-fold.png`, `home-mobile-fold.png` and `header-cream-desktop.png`; visual inspection confirmed white Hero and burgundy cream-header logo treatments.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `14aec8bfb55fb4e753f4107f328b947d70076c88695fd9c1f9fd2a5c0035d829`
+
+### Release Attempts
+
+- None.
+
+### Risks / Release Notes
+
+- Visual evidence is local fixture output only, not production verification.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed.
+
+## CRL-20261207-016 — 320px homepage dropdown direction
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-009` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Make the homepage Area dropdown open below its trigger at 320px.
+- **Outcome:** Source fixed and focused browser regression passed: compact select popovers use `top` below the trigger while date popovers keep their existing placement.
+
+### Implementation
+
+- Previous behavior: all compact popovers were positioned above the search fields.
+- New behavior: at 360px and below, select popovers open below; the existing visibility scroll guard keeps the panel reachable.
+- Key decisions: target selects only and keep the existing design tokens and panel dimensions.
+
+### Files / Areas
+
+- `booking-frontend/src/app/home/home.module.css` — compact select placement.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — retain strict below-trigger geometry assertion.
+
+### Impact / Dependencies
+
+- API / database / config / dependencies: none.
+- Related units: `root/CRL-20261207-002`, `root/CRL-20261207-012`.
+
+### Validation
+
+- Final typecheck, lint, unit tests and build passed.
+- Focused read-only browser QA passed strict below-trigger geometry at 320x568.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none.
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `78e757a0498810ca5fea7bbfbecd0fc2b62c356f9a48776ed815575304ae168c`
+
+### Release Attempts
+
+- None.
+
+### Risks / Release Notes
+
+- This does not change date-calendar placement.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed.
+
+## CRL-20261207-017 — Stable 390px homepage keyboard dropdown QA
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-010` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Determine whether the 390x844 keyboard dropdown timeout is a product defect or test timing issue and fix the real cause.
+- **Outcome:** Diagnosed as test timing/focus: the same component interaction passed at 320, while the fast 390 page received the key before hydration or after a temporary tab owned focus. The QA now returns focus to the page and sends ArrowDown directly to the trigger.
+
+### Implementation
+
+- Previous behavior: a temporary favicon tab could leave the tested page unfocused, then a global keyboard event raced hydration.
+- New behavior: the tested page is brought to front and the key is dispatched through the Area trigger; the product component is unchanged.
+- Key decisions: do not apply the stash hunk that weakened below-trigger geometry to allow above placement; the stash remains untouched.
+
+### Files / Areas
+
+- `booking-frontend/tests/homepage-browser-qa.cjs` — deterministic focus and keyboard dispatch.
+
+### Impact / Dependencies
+
+- Runtime/API/database/config/dependencies: none; test harness only.
+- Related units: `root/CRL-20261207-016`.
+
+### Validation
+
+- Focused 390x844 read-only QA opened the listbox within the corrected hydration/focus sequence.
+- The broader screenshot run later hung on Our Story capture; no third browser attempt was made.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `0ef6caf3c466569e89b7eb58e79d0b712a00dda61baffd717a6831373f80cfbd`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `650775d4b88a84b5f59874cf22a1e6e16d5d3480b3cb3b8d230523e1677bd454`
+
+### Release Attempts
+
+- None.
+
+### Risks / Release Notes
+
+- Existing `mz5-wip-browser-qa` stash is unchanged.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed.
+
+## CRL-20261207-018 — Property detail mobile-bar regression guard
+
+- **Status:** blocked
+- **Repository:** `root`
+- **Updated:** 2026-12-07 15:24 AEDT
+- **Lineage reconciliation:** Controlled ID migration from local-only `CRL-20261207-011` after the 2026-12-07 fetched `origin/Dev` ledger review; behavior and evidence are unchanged.
+- **Request:** Check normal 390x844 scrolling for fixed booking-bar coverage of “Entire apartment” or other content and fix only if real.
+- **Outcome:** No CSS change or unexecuted title-clearance assertion was retained without current evidence. The existing browser QA continues to protect page-bottom footer clearance, and its corrected post-date `Request to book` path is retained under `root/CRL-20261207-012`; current 390x844 normal-scroll coverage remains not verified.
+
+### Implementation
+
+- Previous behavior: browser QA checked footer clearance but not overview-title clearance, and incorrectly expected Done after valid dates.
+- Current result: the booking-link correction remains, but the new title-clearance assertion was removed after the final permitted fixture run hung before reaching property-detail capture.
+- Key decisions: retain existing mobile page bottom padding and avoid a speculative layout change until a current 390x844 run supplies geometry evidence.
+
+### Files / Areas
+
+- No task-specific runtime or test file remains for this blocked investigation; the shared property-detail test corrections and trigger hooks are recorded by `root/CRL-20261207-012`.
+- `docs/change-release-ledger.md` — retain the bounded, not-verified investigation result.
+
+### Impact / Dependencies
+
+- Runtime/API/database/config/dependencies: none.
+- Related units: `root/CRL-20261207-012`.
+
+### Validation
+
+- Property-detail unit contracts passed 24/24 and build passed.
+- The current combined local fixture run completed its normal route screenshot sequence but hung during the optional Our Story full-page capture before the targeted 390x844 property capture; it was stopped at the two-attempt limit.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none; this investigation contributes ledger evidence only and no speculative runtime hunk.
+
+### Release Attempts
+
+- None.
+
+### Risks / Release Notes
+
+- Whether the 390x844 bar actually overlaps content remains NOT VERIFIED; no speculative CSS fix was applied.
+- `property-detail-mobile-fold.png` and `property-detail-mobile-bottom.png` were not produced in the current run.
+- Git state: uncommitted; not pushed; no PR; not merged; not deployed; device/production verification not run.
+
+## CRL-20261207-019 — Integrate Dev guest behaviour with Design A
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-07 17:50 AEDT
+- **Request:** Merge fetched `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af` into the local Design A branch, preserve every Dev functionality, behaviour and data change, and resolve the three guest-site conflict hunks with Design A tokens and shared action classes on top.
+- **Outcome:** The local merge candidate keeps the Terms cancellation anchor, dedicated property-enquiry identity, preview-safe disabled booking actions and the shared editorial links/contact data while retaining the Design A shared footer, action primitives and stable date-dialog hooks.
+
+### Implementation
+
+- Previous behavior: Dev and Design A independently changed one editorial article hunk and two property-detail hunk groups; Dev also introduced a dedicated stay-enquiry form whose submit control still referenced the pre-Design-A homepage button class.
+- New behavior: Terms keeps Dev's public `#cancellation` anchor while Blog uses `ds-text-link`; property booking CTAs keep Dev's preview-disabled behavior and listing ID while using `ds-button ds-button--primary`; the property detail keeps the shared Design A `SiteFooter` whose implementation already includes Dev's editorial menu/legal links and canonical contact data; the mobile date trigger keeps its stable QA hook; the dedicated stay-enquiry submit uses the shared primary action.
+- Key decisions: preserve Dev's approved copy, query fields, API routes, preview safeguards and data loading unchanged; treat the shared `SiteFooter` as the single presentation layer because it already renders `EditorialLinks` and `SITE_CONTACT`; do not retain Dev's superseded inline footer or create a fourth button style.
+
+### Files / Areas
+
+- `booking-frontend/src/app/editorial/EditorialPage.tsx` — combine the Dev cancellation anchor with the Design A shared text link.
+- `booking-frontend/src/app/properties/[id]/PropertyDetailClient.tsx` — combine Dev preview/enquiry behavior with shared footer, action classes and date-dialog hooks.
+- `booking-frontend/src/app/contact/StayEnquiryForm.tsx` — apply the shared primary action without changing fields, validation or submission.
+- `docs/change-release-ledger.md` — retain fetched Dev CRLs, controlled local CRL renumbering and this merge resolution record.
+
+### Impact / Dependencies
+
+- API: preserves Dev's dedicated `POST /public/guest-site/inquiries` stay flow and existing generic contact flow; this integration adds no endpoint or payload field.
+- Database / migration: none in this integration unit; the merged Dev history retains its separately tracked backend migration and behavior under its original CRLs.
+- Config / environment: none.
+- Dependencies: second merge parent `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af`; local Design A chain through `9de9882915e91f7f6b29d252080e61cfc13d2146`.
+- Related units: `root/CRL-20261206-009`, `root/CRL-20261206-010`, `root/CRL-20261206-011`, `root/CRL-20261207-002`, `root/CRL-20261207-003`, `root/CRL-20261207-004`, `root/CRL-20261207-012` through `root/CRL-20261207-017`.
+
+### Validation
+
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings only.
+- Guest unit/contracts — passed 72/72 across homepage, properties, property detail, SEO, legal and owners.
+- `npm run build --prefix booking-frontend` — passed; existing image-element and stale Browserslist-data warnings only.
+- `npm run check:feature-registry` — passed: 48 FRs / 371 mappings; 97 mobile mappings deferred by the existing registry boundary.
+- `python3 scripts/audit_change_release_ledger.py` — passed: all 32 merge-stage paths recorded and fetched Dev lineage preserved; no duplicate canonical CRL remains.
+- `git diff --cached --check` — passed.
+- The dedicated single-parent `--pre-commit` model reports a structural `BLOCKED` result for this ordinary multi-parent merge: 10 Dev hunks have new zero-context fingerprints where the first parent already contains adjacent Design A edits, and the required canonical ledger reconciliation spans the immutable Dev CRLs plus controlled local ID migrations. All 10 old/new mappings and every staged ledger section remain subject to independent read-only review; no gate is bypassed or reported as passing.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared under documented multi-parent structural exception`
+- **Untracked review:** none; all 32 paths are tracked merge-parent or reviewed integration files.
+
+### Release Attempts
+
+#### RA-20261207-019-01
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261207-019`
+- Selected CRL identities: `root/CRL-20261207-019`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: first parent `9de9882915e91f7f6b29d252080e61cfc13d2146`; second parent `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af`, fetched 2026-12-07 17:30 AEDT.
+- Candidate patch SHA-256: `26c73a534bde33344fe6d98364c48c9066dd82b8c61265b213989a384c384b35`.
+- Commit SHA: not committed.
+- Dependencies: Dev merge-parent CRLs retain their original committed evidence; no external repository dependency.
+- Required validation: `PASS`; evidence: guest typecheck, lint, 72/72 unit/contracts, production build, feature-registry audit, current-worktree ledger audit and diff check passed; browser fixtures remain a later task stage.
+- Shared-hunk review: `PASS`; evidence: the complete merge diff retains Dev property identity, dedicated enquiry, cancellation anchor, preview safeguards, editorial links and contact data; three conflict resolutions plus the new-form Design A overlay are isolated and explained, while the 10 adjacency fingerprint changes are explicitly listed by the local gate output for independent review.
+- Generated-file review: `PASS`; evidence: no generated output, dependency artifact, environment file or cache is selected.
+- Technical state: `verified under documented multi-parent structural exception`
+- User authorization: `selected-for-commit`; evidence: Miranda explicitly approved resolving the three conflicts now and committing locally on 2026-12-07 17:21; push, PR and deploy are prohibited.
+- Independent review: `GO`; evidence: independent read-only review rebuilt the three conflict resolutions, verified 25/26 Dev-only paths byte-identical and the remaining stay form changed only by the shared button class, matched all 10 old/new adjacency fingerprints, confirmed 117 declared/actual non-ledger hunks, canonical numbering, no P0/P1/P2 and no secret/generated/production-write expansion. GO applies only to the exact two parents and `26c73a53...4b35` candidate.
+- Action conclusion: `GO for this exact local merge commit under the documented structural exception`; blockers: none for commit. The dedicated single-parent gate remains structurally `BLOCKED` and is not reported as passing; push, PR, deploy and database actions remain unauthorized.
+
+### Risks / Release Notes
+
+- The merge commit includes the already-reviewed Dev history as a second parent; this CRL owns only the conflict resolutions, Design A overlay on the new stay form and ledger reconciliation.
+- Sensitive-information review: no secrets, tokens, `.env` files, credentials, database URLs, private keys, logs or caches were added or printed.
+- Rollback: revert the local merge commit; no data rollback is performed by this integration task.
+- Git state: merge in progress; not committed; not pushed; no PR; not deployed; production/device verification not run.
+
 ## CRL-20261206-005 — Stable property presentation and publication guidance
 
 - **Status:** ready

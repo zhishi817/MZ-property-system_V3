@@ -58,16 +58,15 @@ export async function __test_dispatchCleaningSyncJob(
   job: any,
   client: any,
   syncOrderToCleaningTasks: (orderId: string, opts: any) => Promise<any>,
-): Promise<void> {
+): Promise<any> {
   const id = String(job?.id || '')
   const orderId = String(job?.order_id || '')
   const action = String(job?.action || '')
   const syncOptions = __test_syncOrderOptionsForJob(job)
   if (action === 'deleted') {
-    await syncOrderToCleaningTasks(orderId, { deleted: syncOptions.deleted, client, jobId: id, scope: syncOptions.scope })
-    return
+    return syncOrderToCleaningTasks(orderId, { deleted: syncOptions.deleted, client, jobId: id, scope: syncOptions.scope })
   }
-  await syncOrderToCleaningTasks(orderId, { client, jobId: id, scope: syncOptions.scope })
+  return syncOrderToCleaningTasks(orderId, { client, jobId: id, scope: syncOptions.scope })
 }
 
 async function reclaimStuckRunning(timeoutMinutes: number): Promise<number> {
@@ -153,12 +152,37 @@ async function claimJobs(limit: number): Promise<any[]> {
   }
 }
 
-async function markDone(id: string) {
-  await pgPool!.query(
+type JobOutcome = { status: 'done' | 'failed' | 'skipped'; reason: string | null }
+
+export function classifyCleaningDeleteOutcome(job: any, result: any): JobOutcome {
+  const options = __test_syncOrderOptionsForJob(job)
+  if (!options.deleted) return { status: 'done', reason: null }
+  if (options.scope !== 'full') return { status: 'skipped', reason: 'delete_scope_checkin_only' }
+  const expected = job?.payload_snapshot?.delete_linked_task_count
+  const receipt = job?.payload_snapshot?.delete_cleanup_receipt
+  const hasCommittedReceipt = Number.isInteger(expected) && expected >= 0 && receipt?.matchedTasks === expected
+    && Number.isInteger(receipt?.cancelledTasks) && receipt.cancelledTasks >= 0 && receipt.cancelledTasks <= expected
+  const matched = hasCommittedReceipt ? receipt.matchedTasks : result?.matchedTasks
+  const cancelled = hasCommittedReceipt ? receipt.cancelledTasks : result?.cancelledTasks
+  if (Number.isInteger(matched) && matched > 0 && Number.isInteger(cancelled)
+    && (!Number.isInteger(expected) || matched >= expected)) {
+    return cancelled > 0
+      ? { status: 'done', reason: cancelled === matched ? 'delete_all_tasks_cancelled' : 'delete_cancelled_with_history_preserved' }
+      : { status: 'skipped', reason: 'delete_history_preserved' }
+  }
+  if (expected === 0 && matched === 0) return { status: 'skipped', reason: 'delete_no_linked_tasks' }
+  // Old jobs lack a pre-delete count. Finding nothing after the FK has
+  // cleared order_id is not proof that there was never anything to cancel.
+  return { status: 'failed', reason: 'delete_task_cleanup_unverified' }
+}
+
+async function markOutcome(client: any, id: string, outcome: JobOutcome) {
+  const reason = outcome.status === 'done' ? null : outcome.reason
+  await client.query(
     `UPDATE cleaning_sync_jobs
-     SET status='done', running_started_at=NULL, last_error_code=NULL, last_error_message=NULL, updated_at=now()
+     SET status=$2, running_started_at=NULL, last_error_code=$3, last_error_message=$3, updated_at=now()
      WHERE id=$1`,
-    [id]
+    [id, outcome.status, reason],
   )
 }
 
@@ -211,8 +235,11 @@ async function runOne(job: any) {
       try { await client.query(`DELETE FROM company_incomes WHERE ref_type='order' AND ref_id=$1`, [orderId]) } catch {}
     }
     const { syncOrderToCleaningTasks } = require('./cleaningSync')
-    await __test_dispatchCleaningSyncJob(job, client, syncOrderToCleaningTasks)
+    const result = await __test_dispatchCleaningSyncJob(job, client, syncOrderToCleaningTasks)
+    const outcome = classifyCleaningDeleteOutcome(job, result)
+    await markOutcome(client, id, outcome)
     await client.query('COMMIT')
+    return outcome
   } catch (e) {
     try { await client.query('ROLLBACK') } catch {}
     throw e
@@ -245,10 +272,10 @@ export async function processCleaningSyncJobsOnce(opts: { limit?: number; reclai
     const action = String(job?.action || '')
     try {
       console.log(`[cleaning-sync][worker] run start jobId=${jobId} orderId=${orderId} action=${action} attempts=${Number(job?.attempts || 0)}`)
-      await runOne(job)
-      await markDone(jobId)
-      console.log(`[cleaning-sync][worker] run done jobId=${jobId} orderId=${orderId} action=${action}`)
-      ok++
+      const outcome = await runOne(job)
+      console.log(`[cleaning-sync][worker] run ${outcome.status} jobId=${jobId} orderId=${orderId} action=${action} outcome=${outcome.reason || 'processed'}`)
+      if (outcome.status === 'failed') failed++
+      else ok++
     } catch (e: any) {
       const info = classifyError(e)
       console.log(`[cleaning-sync][worker] run failed jobId=${jobId} orderId=${orderId} action=${action} code=${info.code} retriable=${info.retriable} message=${info.message}`)

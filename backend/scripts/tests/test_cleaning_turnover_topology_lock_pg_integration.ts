@@ -105,7 +105,11 @@ async function createFixtureSchema(client: Client, schema: string) {
     CREATE TABLE properties (id text PRIMARY KEY, code text NOT NULL UNIQUE, region text);
     CREATE TABLE orders (
       id text PRIMARY KEY, property_id text, status text, checkin date, checkout date,
-      keys_required integer NOT NULL DEFAULT 1
+      keys_required integer NOT NULL DEFAULT 1,
+      confirmation_code text, source text, guest_name text, guest_phone text,
+      price numeric, cleaning_fee numeric, net_income numeric, avg_nightly_price numeric,
+      nights integer, currency text, email_header_at timestamptz, created_at timestamptz DEFAULT now(),
+      updated_at timestamptz DEFAULT now()
     );
     CREATE TABLE users (
       id text PRIMARY KEY, username text, email text, role text, property_scope text[]
@@ -256,6 +260,7 @@ async function main() {
   let adminConnected = false
   let lockerConnected = false
   let contenderConnected = false
+  let ownsQueueReadinessTable = false
   try {
     await admin.connect()
     adminConnected = true
@@ -275,7 +280,16 @@ async function main() {
     assert.notEqual(Number(identity.rows[0]?.port), 5432, 'default PostgreSQL port is forbidden')
     assert.equal(identity.rows[0]?.data_directory, expected.dataDirectory)
 
+    // Only the disposable server identified above may receive this table.
+    // The production readiness probe uses public; job writes stay in the fixture schema.
+    const realQueueMigration = fs.readFileSync(path.resolve(__dirname, '../migrations/20260311_create_cleaning_sync_jobs.sql'), 'utf8')
+    if (!(await admin.query("SELECT to_regclass('public.cleaning_sync_jobs') AS present")).rows[0].present) {
+      await admin.query('SET search_path TO public')
+      await admin.query(realQueueMigration)
+      ownsQueueReadinessTable = true
+    }
     await createFixtureSchema(admin, schema)
+    await admin.query(realQueueMigration)
     await admin.query(`ALTER DATABASE ${expected.database} SET search_path TO ${schema}`)
     for (const client of [locker, contender]) await client.query(`SET search_path TO ${schema}`)
     const checkoutCurrent = {
@@ -296,6 +310,8 @@ async function main() {
     process.env.DATABASE_URL = routeUrl.toString()
     process.env.DATABASE_DIRECT_URL = routeUrl.toString()
     process.env.NODE_ENV = 'test'
+    process.env.CLEANING_SYNC_JOBS_ENABLED = 'false'
+    process.env.CLEANING_SYNC_JOBS_EVENT_ENABLED = 'false'
     process.env.PG_POOL_MAX = '8'
     pgModule = require('pg')
     nativePool = pgModule.Pool
@@ -326,6 +342,7 @@ async function main() {
     const { warmupPasswordAuthoritySchema } = require('../../src/lib/passwordAuthoritySchema') as typeof import('../../src/lib/passwordAuthoritySchema')
     const { pgPool } = require('../../src/dbAdapter') as typeof import('../../src/dbAdapter')
     const { router, assertPgExplicitTurnoverLinkTopology } = require('../../src/modules/cleaning') as typeof import('../../src/modules/cleaning')
+    const { router: ordersRouter } = require('../../src/modules/orders') as typeof import('../../src/modules/orders')
     const { router: mzappRouter } = require('../../src/modules/mzapp') as typeof import('../../src/modules/mzapp')
     assert.ok(pgPool, 'production route must use the isolated PostgreSQL pool')
     routePool = pgPool
@@ -339,6 +356,53 @@ async function main() {
     assert.equal(routeIdentity.rows[0]?.migrations_table, 'schema_migrations', JSON.stringify(routeIdentity.rows[0]))
     await warmupR5TaskRuntimeSchema()
     await warmupPasswordAuthoritySchema()
+
+    // MZ-148: use the production deletion preparer with real row locks,
+    // foreign-key actions and transactional task events.
+    const { prepareCleaningTasksForOrderDeletion } = require('../../src/services/cleaningSync')
+    await admin.query(`
+      ALTER TABLE cleaning_tasks ADD CONSTRAINT mz148_fixture_order_fk FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+      CREATE TABLE cleaning_sync_logs(id text PRIMARY KEY, job_id text, order_id text, task_id text, action text, before jsonb, after jsonb, meta jsonb);
+      CREATE TABLE cleaning_task_media(task_id text);
+      CREATE TABLE cleaning_consumable_usages(task_id text);
+      CREATE TABLE cleaning_issues(task_id text);
+      INSERT INTO properties(id,code) VALUES('mz148-property','MZ148TEST');
+      INSERT INTO orders(id,property_id,status,checkin,checkout) VALUES
+       ('mz148-delete','mz148-property','confirmed','2026-12-04','2026-12-06'),
+       ('mz148-keep','mz148-property','confirmed','2026-12-06','2026-12-08');
+      INSERT INTO cleaning_tasks(id,property_id,task_date,date,task_type,type,status,execution_state,source,order_id,cleaner_id,inspector_id)
+      VALUES ('mz148-drop','mz148-property','2026-12-06','2026-12-06','checkout_clean','checkout_clean','assigned','active','auto','mz148-delete','cleaner','inspector'),
+             ('mz148-arrival','mz148-property','2026-12-06','2026-12-06','checkin_clean','checkin_clean','assigned','active','auto','mz148-keep','other-cleaner','other-inspector');
+    `)
+    await admin.query('BEGIN')
+    try {
+      await admin.query("UPDATE cleaning_tasks SET linked_checkout_task_id='mz148-drop' WHERE id='mz148-arrival'")
+      await assert.rejects(prepareCleaningTasksForOrderDeletion('mz148-delete', admin),
+        (error: any) => error?.code === 'ORDER_DELETE_TURNOVER_REVIEW')
+      await admin.query("UPDATE cleaning_tasks SET linked_checkout_task_id=NULL WHERE id='mz148-arrival'")
+      await admin.query("UPDATE cleaning_tasks SET status='in_progress' WHERE id='mz148-drop'")
+      await assert.rejects(prepareCleaningTasksForOrderDeletion('mz148-delete', admin),
+        (error: any) => error?.code === 'ORDER_DELETE_EXECUTION_REVIEW')
+      await admin.query("UPDATE cleaning_tasks SET status='assigned' WHERE id='mz148-drop'")
+      assert.deepEqual(await prepareCleaningTasksForOrderDeletion('mz148-delete', admin), { matchedTasks: 1, cancelledTasks: 1 })
+      await admin.query("DELETE FROM orders WHERE id='mz148-delete'")
+      const rows = (await admin.query("SELECT id,status,order_id,cleaner_id,inspector_id FROM cleaning_tasks WHERE id LIKE 'mz148-%' ORDER BY id")).rows
+      assert.deepEqual(rows, [
+        { id:'mz148-arrival',status:'assigned',order_id:'mz148-keep',cleaner_id:'other-cleaner',inspector_id:'other-inspector' },
+        { id:'mz148-drop',status:'cancelled',order_id:null,cleaner_id:'cleaner',inspector_id:'inspector' },
+      ])
+      assert.equal((await admin.query("SELECT count(*)::int n FROM work_task_events WHERE task_id='cleaning_task:mz148-drop'")).rows[0].n, 1)
+    } finally {
+      await admin.query('ROLLBACK')
+    }
+    assert.equal((await admin.query("SELECT order_id FROM cleaning_tasks WHERE id='mz148-drop'")).rows[0].order_id, 'mz148-delete')
+    assert.equal((await admin.query("SELECT count(*)::int n FROM work_task_events WHERE task_id='cleaning_task:mz148-drop'")).rows[0].n, 0)
+    await admin.query(`
+      DELETE FROM cleaning_tasks WHERE id LIKE 'mz148-%';
+      DELETE FROM orders WHERE id LIKE 'mz148-%';
+      DELETE FROM properties WHERE id='mz148-property';
+
+    `)
 
     await admin.query('BEGIN')
     await assertPgExplicitTurnoverLinkTopology(admin, checkinCurrent.id, checkinCurrent, { task_date: '2026-11-06', status: 'assigned' })
@@ -367,12 +431,90 @@ async function main() {
     })
     app.use('/cleaning', router)
     app.use('/mzapp', mzappRouter)
+    app.use('/orders', ordersRouter)
     server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
       const listener = app.listen(0, '127.0.0.1', () => resolve(listener))
     })
     const address = server.address()
     assert.ok(address && typeof address !== 'string')
     const baseUrl = `http://127.0.0.1:${address.port}`
+    // A single deleted order can own both task kinds, on different dates.
+    for (const variant of ['single', 'dedupe']) {
+      const prefix = `mz148-pair-${variant}`
+      const orderId = `${prefix}-order`
+      const keepId = `${prefix}-keep`
+      const fixtureProperty = `${prefix}-property`
+      const mz148Pair = [
+        { id: `${prefix}-in`, date: '2026-12-14', kind: 'checkin_clean' },
+        { id: `${prefix}-out`, date: '2026-12-17', kind: 'checkout_clean' },
+      ]
+      await admin.query('INSERT INTO properties(id,code) VALUES ($1,$1)', [fixtureProperty])
+      await admin.query(`
+        INSERT INTO orders(id,property_id,status,checkin,checkout,source,confirmation_code)
+          VALUES ($1,$2,'confirmed','2026-12-14','2026-12-17','offline',$3)
+      `, [orderId, fixtureProperty, variant === 'dedupe' ? prefix : null])
+      if (variant === 'dedupe') {
+        await admin.query(`
+          INSERT INTO orders(id,property_id,status,checkin,checkout,source,confirmation_code)
+            VALUES ($1,$2,'confirmed','2026-12-14','2026-12-17','airbnb',$3)
+        `, [keepId, fixtureProperty, prefix])
+      }
+      const testHeaders = { 'x-mz109-test-auth': 'admin' }
+      for (const card of mz148Pair) {
+        await admin.query(`
+          INSERT INTO cleaning_tasks(id,property_id,task_date,date,task_type,type,status,execution_state,source,order_id,assignee_id,cleaner_id,inspector_id)
+          VALUES ($1,$4,$2,$2,$3,$3,'assigned','active','order',$5,'staff-a','staff-a','staff-a')
+        `, [card.id, card.date, card.kind, fixtureProperty, orderId])
+      }
+      const assertWebExecution = async (card: typeof mz148Pair[number], visible: boolean) => {
+        const response = await fetch(`${baseUrl}/cleaning/tasks?date=${card.date}`, { headers: testHeaders })
+        const rows = await response.json()
+        assert.equal(response.status, 200, JSON.stringify(rows))
+        assert.equal(rows.some((row: any) => row.id === card.id), visible, card.id)
+      }
+      for (const card of mz148Pair) await assertWebExecution(card, true)
+
+      if (variant === 'single') {
+        const pairDelete = await fetch(`${baseUrl}/orders/${orderId}`, { method: 'DELETE', headers: testHeaders })
+        const pairDeleteBody = await pairDelete.json()
+        assert.equal(pairDelete.status, 200, JSON.stringify(pairDeleteBody))
+        assert.deepEqual(pairDeleteBody, { ok: true, id: orderId })
+      } else {
+        const dedupe = await fetch(`${baseUrl}/orders/actions/dedupeByConfirmationCode`, {
+          method: 'POST', headers: { ...testHeaders, 'content-type': 'application/json' }, body: '{}',
+        })
+        const dedupeBody = await dedupe.json()
+        assert.equal(dedupe.status, 200, JSON.stringify(dedupeBody))
+        assert.deepEqual(dedupeBody, {
+          ok: true, deduped: 1, items: [{ confirmation_code: prefix, kept_id: keepId, deleted_ids: [orderId] }],
+        })
+        assert.equal((await admin.query('SELECT id FROM orders WHERE id=$1', [keepId])).rowCount, 1)
+      }
+      assert.equal((await admin.query('SELECT id FROM orders WHERE id=$1', [orderId])).rowCount, 0)
+      for (const card of mz148Pair) await assertWebExecution(card, false)
+      const pairRows = await admin.query(`
+        SELECT id, task_date::text AS date, task_type AS kind, status, execution_state, order_id, assignee_id, cleaner_id, inspector_id
+        FROM cleaning_tasks WHERE id=ANY($1::text[]) ORDER BY id
+      `, [mz148Pair.map(card => card.id)])
+      assert.deepEqual(pairRows.rows, mz148Pair.map(card => ({
+        ...card, status: 'cancelled', execution_state: 'cancelled', order_id: null,
+        assignee_id: 'staff-a', cleaner_id: 'staff-a', inspector_id: 'staff-a',
+      })))
+      const pairEvents = await admin.query(`
+        SELECT task_id, event_type, change_scope
+        FROM work_task_events WHERE task_id=ANY($1::text[]) ORDER BY task_id
+      `, [mz148Pair.map(card => `cleaning_task:${card.id}`)])
+      assert.deepEqual(pairEvents.rows, mz148Pair.map(card => ({ task_id: `cleaning_task:${card.id}`, event_type: 'TASK_REMOVED', change_scope: 'membership' })))
+      const pairJobs = await admin.query("SELECT action, payload_snapshot FROM cleaning_sync_jobs WHERE order_id=$1", [orderId])
+      assert.equal(pairJobs.rowCount, 1)
+      assert.equal(pairJobs.rows[0].action, 'deleted')
+      assert.equal(pairJobs.rows[0].payload_snapshot.delete_linked_task_count, 2)
+      assert.deepEqual(pairJobs.rows[0].payload_snapshot.delete_cleanup_receipt, { matchedTasks: 2, cancelledTasks: 2 })
+      const { classifyCleaningDeleteOutcome } = require('../../src/services/cleaningSyncJobsWorker')
+      assert.deepEqual(classifyCleaningDeleteOutcome(pairJobs.rows[0], { matchedTasks: 0, cancelledTasks: 0 }),
+        { status: 'done', reason: 'delete_all_tasks_cancelled' })
+    }
+    await admin.query("ALTER TABLE cleaning_tasks DROP CONSTRAINT mz148_fixture_order_fk")
     const patchTask = async (id: string, body: Record<string, any>, role: string | false = 'admin') => {
       const response = await fetch(`${baseUrl}/cleaning/tasks/${id}`, {
         method: 'PATCH',
@@ -1095,6 +1237,7 @@ async function main() {
       if (adminConnected) {
         await admin.query(`ALTER DATABASE ${expected.database} RESET search_path`)
         await admin.query('RESET search_path')
+        if (ownsQueueReadinessTable) await admin.query('DROP TABLE public.cleaning_sync_jobs')
         await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
       }
     } finally {

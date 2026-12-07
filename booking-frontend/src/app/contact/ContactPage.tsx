@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { postJSON } from '../../lib/api'
-import type { ContactPrefill } from '../../lib/bookingEnquiry'
+import type { ContactPrefill, PublishedBookingSelection } from '../../lib/bookingEnquiry'
+import { StayEnquiryForm } from './StayEnquiryForm'
 import { DEFAULT_HOMEPAGE_CONTENT } from '../../lib/homepage'
 import { SITE_CONTACT, SITE_MAP_URL } from '../../lib/siteConfig'
 import HomeHeader from '../home/HomeHeader'
@@ -236,7 +237,9 @@ function validate(values: FormValues) {
   return errors
 }
 
-export default function ContactPage({ initialPrefill }: { initialPrefill?: ContactPrefill }) {
+export default function ContactPage({ initialPrefill, booking, invalidBooking = false }: {
+  initialPrefill?: ContactPrefill; booking?: PublishedBookingSelection; invalidBooking?: boolean
+}) {
   const [values, setValues] = useState<FormValues>(() => ({
     ...EMPTY_VALUES,
     topic: initialPrefill?.topic || '',
@@ -388,7 +391,10 @@ export default function ContactPage({ initialPrefill }: { initialPrefill?: Conta
               </dl>
             </aside>
 
-            <form className={s.previewForm} noValidate onSubmit={submitEnquiry} data-contact-form aria-busy={submitting}>
+            {invalidBooking ? <div className={s.previewForm} role="status">
+              <h3>This property is not available for enquiries.</h3>
+              <p><a href="/properties">Browse current properties</a> or <a href="/contact">send a general enquiry</a>.</p>
+            </div> : booking ? <StayEnquiryForm booking={booking} /> : <form className={s.previewForm} noValidate onSubmit={submitEnquiry} data-contact-form aria-busy={submitting}>
               {Object.keys(errors).length ? (
                 <div className={s.errorSummary} role="alert" tabIndex={-1} ref={summaryRef}>
                   <strong>Please review the highlighted fields.</strong>
@@ -424,7 +430,7 @@ export default function ContactPage({ initialPrefill }: { initialPrefill?: Conta
                 <p id="contact-enquiry-note">We use your details to respond to your enquiry. Read our <a href="/privacy">Privacy Policy</a>. Your enquiry goes to the MZ Property team’s enquiries inbox, not to email.</p>
               </div>
               <p className={`${s.formFeedback} ${feedback?.kind === 'success' ? s.formSuccess : feedback ? s.formFailure : ''}`} id="contact-enquiry-feedback" role={feedback?.kind === 'error' ? 'alert' : 'status'} aria-live="polite">{feedback?.message || ''}</p>
-            </form>
+            </form>}
           </div>
 
           <section className={s.guestPaths} data-guest-paths aria-labelledby="guest-paths-title">

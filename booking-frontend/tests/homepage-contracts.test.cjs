@@ -382,10 +382,10 @@ test('homepage stay search opens the real property collection without claiming l
   assert.doesNotMatch(source, /router\.push\(`\/property-details/)
 })
 
-test('public legal links never expose unfinished status copy', () => {
+test('public legal footer links never expose unfinished status copy', () => {
   const links = fs.readFileSync(path.resolve(__dirname, '../src/app/editorial/EditorialLinks.tsx'), 'utf8')
-  const page = fs.readFileSync(path.resolve(__dirname, '../src/app/editorial/EditorialPage.tsx'), 'utf8')
   assert.match(links, /<a href="\/terms">Terms &amp; Conditions<\/a>/)
   assert.match(links, /<a href="\/privacy">Privacy Policy<\/a>/)
-  assert.doesNotMatch(`${links}\n${page}`, /coming soon/i)
+  assert.doesNotMatch(links, /coming soon/i)
+  // The unpublished policy page fallback is covered separately in legal-contracts.test.cjs.
 })

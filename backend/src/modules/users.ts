@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { requireAnyPerm, requirePerm } from '../auth'
-import { hasPg, pgSelect, pgUpdate } from '../dbAdapter'
+import { hasPg, pgPool, pgSelect, pgUpdate } from '../dbAdapter'
 import { db } from '../store'
 import { hasR2, r2GetObjectByKey } from '../r2'
 import { requireR5RequestSchema } from '../lib/r5RequestSchema'
@@ -72,7 +72,6 @@ function buildUserSelect(columns: Set<string>, required: string[], optional: rea
 }
 
 const PROFILE_USER_COLUMNS = ['id', 'username', 'role', 'phone_au', 'display_name', 'avatar_url', 'legal_name', 'bank_account_name', 'bank_bsb', 'bank_account_number', 'personal_abn', 'photo_id_url', 'visa_document_url', 'visa_grant_number'] as const
-const CONTACT_USER_COLUMNS = ['id', 'username', 'role', 'phone_au', 'display_name', 'avatar_url'] as const
 
 function canReuseExistingProfileDocumentReference(value: any, currentValue: any) {
   const incoming = String(value || '').trim()
@@ -109,8 +108,12 @@ router.get('/contacts', requireR5RequestSchema, async (req, res) => {
   if (!user) return res.status(401).json({ message: 'unauthorized' })
   try {
     if (hasPg) {
-      const rows = (await pgSelect('users', CONTACT_USER_COLUMNS.join(', ')) as any[]) || []
-      return res.json(rows)
+      // Tolerate an older schema without exposing other user columns.
+      const result = await pgPool!.query(`
+        SELECT id, username, role, phone_au, display_name, avatar_url,
+               nullif(btrim(to_jsonb(u)->>'contact_nickname'), '') AS contact_nickname
+          FROM users u`)
+      return res.json(result.rows || [])
     }
     const rows = (db.users || []).map((u: any) => ({
       id: u.id,
@@ -118,6 +121,7 @@ router.get('/contacts', requireR5RequestSchema, async (req, res) => {
       phone_au: (u as any).phone_au,
       role: u.role,
       display_name: (u as any).display_name,
+      contact_nickname: String((u as any).contact_nickname || '').trim() || null,
       avatar_url: (u as any).avatar_url,
     }))
     return res.json(rows)
