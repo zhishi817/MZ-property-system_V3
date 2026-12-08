@@ -382,9 +382,20 @@ async function checkViewport(browser, config) {
   await page.locator('#records').scrollIntoViewIfNeeded()
   await page.waitForTimeout(1550)
   const counterTexts = await page.locator('[data-counter]').allTextContents()
-  assert.equal(counterTexts[0], '8', `${config.name} dynamic business years did not reach 8`)
-  assert.equal(counterTexts[1], '120+', `${config.name} managed-home wording did not reach 120+`)
-  assert.equal(counterTexts.length, 2, `${config.name} exposed an unverified review or rating counter`)
+  assert.deepEqual(counterTexts, ['8', '121', '15,800+', '4.8/5'], `${config.name} Our Records figures changed`)
+  const recordGeometry = await page.locator('#records dl > div').evaluateAll((items) => items.map((item) => {
+    const rect = item.getBoundingClientRect()
+    return { left: rect.left, right: rect.right, top: rect.top }
+  }))
+  assert.equal(recordGeometry.length, 4, `${config.name} does not show four record items`)
+  assert.ok(recordGeometry.every((item) => item.left >= -1 && item.right <= config.width + 1), `${config.name} record grid overflows: ${JSON.stringify(recordGeometry)}`)
+  if (config.width > 1100) {
+    expectClose(recordGeometry.map((item) => item.top), 1, `${config.name} record items are not one desktop row`)
+  } else {
+    expectClose(recordGeometry.slice(0, 2).map((item) => item.top), 1, `${config.name} first record row is misaligned`)
+    expectClose(recordGeometry.slice(2).map((item) => item.top), 1, `${config.name} second record row is misaligned`)
+    assert.ok(recordGeometry[2].top > recordGeometry[0].top + 1, `${config.name} record grid is not 2x2`)
+  }
   await page.locator('#contact').scrollIntoViewIfNeeded()
   await page.waitForTimeout(760)
   const contactVisible = await page.locator('#contact').evaluate((section) => (

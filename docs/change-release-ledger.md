@@ -1,5 +1,118 @@
 # Change Release Ledger
 
+## CRL-20261208-001 — Restore homepage records and contact-form order
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-08 14:59 AEDT
+- **Request:** Restore the four production Our Records figures and the approved guest-satisfaction card in Design A; restore the shared enquiry-field order without changing the existing submission boundary; compare the specified public pages for any other customer-visible content lost from the branch.
+- **Outcome:** The local candidate shows the approved four-record sequence in a responsive 4-column/2-by-2 grid, keeps first and last name side by side before email and optional phone, moves the five enquiry choices before Message, and preserves the existing generic contact payload, API route and stable submission ID.
+
+### Implementation
+
+- Homepage records now use the existing anniversary-derived years value, followed by 121 properties, 15,800+ Airbnb reviews and 4.8/5 platform rating. The Design A dark-section dividers remain four columns above 1100 px and become a bounded 2-by-2 grid below that breakpoint.
+- Why Choose Us card three uses the approved Exceptional Guest Satisfaction title and concise 15,800-review body. The current Melbourne experience note remains, and internal fallback or pending-confirmation copy remains excluded.
+- The shared homepage/Owners enquiry form now renders First name + Last name, Email, the five enquiry choices, Message and submit. The Contact route renders First name + Last name, Email, Phone, the same choices, conditional owner fields, Message and submit. Contact still sends the existing combined `name` payload, preserves validation, the existing submission endpoint and the stable retry ID.
+- Read-only comparison covered production `/`, `/properties`, one published property detail, `/our-story`, `/contact`, `/owners` and `/reviews`. Beyond this CRL's requested restorations, three customer-visible homepage differences were found and deliberately left unchanged: Ben's leading review sentence, Jacinda's visible/accessibility 5-out-of-5 rating, and the production `Let's Chat!` entry point. Production `/owners` and `/reviews` returned 404, so Owners adds rather than omits production content and reviews were compared through the homepage carousel. Internal development notes were excluded.
+
+### Files / Areas
+
+- `booking-frontend/src/app/home/HomePage.tsx` — four record figures and approved guest-satisfaction copy.
+- `booking-frontend/src/app/home/home.module.css` — responsive record grid and shared name-row preservation.
+- `booking-frontend/src/app/home/ContactForm.tsx` — shared form field order.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — split visible first/last name fields and required field order while retaining the existing API payload.
+- `booking-frontend/src/app/contact/contact.module.css` — keep Contact first/last name on one row at all requested widths.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — exact copy, counter and form-order contracts.
+- `booking-frontend/tests/homepage-browser-qa.cjs` — four-counter and responsive-grid geometry assertions.
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — field-order, name-row, validation, payload and stable-retry-ID assertions.
+- `docs/change-release-ledger.md` — exact candidate, validation and delivery evidence.
+
+### Impact / Dependencies
+
+- Guest-site UI, copy and existing form presentation only. No endpoint, payload key, database, migration, dependency, lockfile, environment, CMS record or production data changes.
+- Exact local parent: `2612b147d006ec5d92de251769eee9da3a76dbde`; dependency: the existing local Design A chain. Fresh `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af` was fetched at 2026-12-08T03:59:30Z.
+- Rollback is the eight booking-frontend hunks in this unit; no data rollback is required.
+
+### Validation
+
+- `npm run test:homepage --prefix booking-frontend` — first run exposed one source-order assertion bug; the second and final run passed 22/22.
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with the repository's existing `@next/next/no-img-element` warnings only.
+- Focused booking/property/legal/SEO/Owners unit set — passed 50/50; existing Node module-type warnings only.
+- `npm run build --prefix booking-frontend` — passed; existing image-element warnings only.
+- `npm run check:feature-registry` — passed: 48 FRs, 371 mappings and 97 existing deferred mobile mappings.
+- Direct local Chromium QA using a temporary read-only public-property fixture — passed at record widths 1440, 1024 and 390 and Contact widths 1440 and 390: exact values/order, four desktop columns, 2-by-2 tablet/mobile rows, same-row names, five choices and zero horizontal overflow. The fixture performed no write routes, and its local processes were stopped.
+- `npm run test:browser:contact-design --prefix booking-frontend` — first launch was denied by the managed OS sandbox; second/final run stopped at an existing mobile-menu expanded-state assertion before reaching the form. No third attempt was made.
+- `npm run test:browser:homepage --prefix booking-frontend` — the first run stopped before Our Records at an existing footer-logo filter assertion that contradicts the current Design A reverse-logo contract; it was not retried because the failure was deterministic and outside this scope.
+- Four external screenshots were produced and visually checked: `records-desktop.png` (1440x358), `records-mobile.png` (390x567), `contact-desktop.png` (1440x1367) and `contact-mobile.png` (390x1554). No full-page Our Story screenshot was taken.
+- `git diff --check` and sensitive/generated-file review — passed; no secret, credential, environment file, log, cache, build output or screenshot is selected.
+- `python3 scripts/audit_change_release_ledger.py --pre-commit --repo root --crl CRL-20261208-001` — GO: 9 selected paths, 31 matching non-ledger hunks and no untracked, unselected, unexpected or missing scope.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none; all selected paths are tracked, and screenshots are external evidence only.
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `11bd00b665d41ca0c80fc6ee1385fbe06a13f80249012ce2ce1a21595c43850f`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `2866a6d54ab3ce60e6341478b18a5c10d622918301297e3ec14bf166776a9212`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `29d51938f48a33bfdadd2189aaada274f1df0ab9ceb979fb86e9e30f1490055d`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `62bc0aea8b6eb26a326cef85d2a9d9d46c2bd4940b3390794bdfc7e5e1bb3a49`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `9d13542e2f55a30bab80b6eecb6ec40da26ebbeae709b5e0f3a78b0d00cf5d92`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `bd9c612c76af22ea9ac71df9ba90ba1d9681179811d981885240270fa3dcaf87`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `d95a2dfc336a3e340d988fc1bc9c176be6626ac17c0a5f93e3c5176956d4a80f`
+- `booking-frontend/src/app/contact/ContactPage.tsx` — SHA-256: `e9b1ea8e9b0f41b78422755ab74340d3263f2bb315458dfae5928ad877b998f6`
+- `booking-frontend/src/app/contact/contact.module.css` — SHA-256: `a01ed51c9595742d1ac29da290144bb7f5ae520974b1445f9c83d68e93b9d796`
+- `booking-frontend/src/app/contact/contact.module.css` — SHA-256: `a7eee556cda719ae24badaec2e794d7b72d398d6fc79695b90f5cbd630e3e90c`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `3c217f23e8ae8b294f7e16c5660d01ffb47fbbe65af229b4afca7edf0fb1e02a`
+- `booking-frontend/src/app/home/ContactForm.tsx` — SHA-256: `d47a30282b0c34a0ae7fab6a0d6ad7aae9366273384fc5958cb42152ce4218a4`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `071ae81071b3c0dd84336e27b4e4ffdad07bfc14adae92894a798c30ab78ab08`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `d23dceb97e4b50a153c653ad8947468a5fef61683f5a007191b743f5e8f63014`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `05613609d5f50eda3c10d699efba57f933d4791386b997a2a81c7ad45f7fad49`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `3a938481d2174a86246cdc9639da27d179a8f236c6c7c8ab745261a07fa25117`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `409d5dbfa3c3243320152c391b2801932c73541ab8c384b0e8ceec33114e3a3e`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `61926d3ea95a2f68644e7a46d55ec8203a891d1c070f542a47d4707451d00ad5`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `751db43d1f8694c52ea8bab3f6fa79edaac279dc4f92b710ee156ba5e65a9842`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `0f47589b3322798896805f55d0f423e10fe6283d73c0afc1506a2c124aaae8b2`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `36b8c777781cb61663074697fe25b505df22944b27d038d74bf4b02ac562b490`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `4fbf483336f3acb3f843a06ac2a16f6bba2e2057133f63c79ba8c415f8a9f675`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `4fff1fd1ddf2114fac7c29f78e0bb9dad4984a8e9a3b8bf03a96392f84b61262`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `719d8914f3eb0d8bd5e0f9d6b0a8116c021d2629a707d76016308f51b312a2ae`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `8a4c6deca71c62668acd4817801dac25c6c0fc99191fa13be12526a23314c26d`
+- `booking-frontend/tests/contact-design-browser-qa.cjs` — SHA-256: `b418905776a3b5655f943971191e9fbffabb5000b3accccabb59107145de275d`
+- `booking-frontend/tests/homepage-browser-qa.cjs` — SHA-256: `d3815217b2ea54372e9494ad41390dce441cd4c2e2fdde61059a3fca475fd11c`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `0b48bd6de19acc6dffcc29aed2b3313d128c2553f8c7efafde77fcebf5649324`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `417d30023967d05260646ae181dd49f2c04347d2fac07e566b786af3e2be270a`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `6c41455701b8e4adb4e4a4c66d23e3535775342df3b1f1c93885f9cadc5a254f`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `92cf12daa39cdb510acdb6a71f47b1dfb1c3f6ed2087f5f8c4785d62f7f268ab`
+
+### Release Attempts
+
+#### RA-20261208-001-commit
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261208-001`
+- Selected CRL identities: `root/CRL-20261208-001`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: exact incremental parent `2612b147d006ec5d92de251769eee9da3a76dbde`; fresh integration reference `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af` fetched at `2026-12-08T03:59:30Z`.
+- Candidate patch SHA-256: `bbf24ad0602cb87aa7c36ef32db9666d1771367c5a618be5d6775a9aa3ae0b74` (staged booking-frontend content excluding ledger metadata).
+- Commit SHA: not committed.
+- Dependencies: existing local Design A chain through `2612b147d006ec5d92de251769eee9da3a76dbde`.
+- Required validation: PASS for the selected runtime and layout scope; typecheck, focused contracts, build, registry audit and direct multi-width Chromium geometry passed. Two broader canned browser scripts remain NOT VERIFIED beyond their unrelated pre-scope blockers described above.
+- Shared-hunk review: PASS; only the eight listed booking-frontend source/test paths and this new ledger section are selected.
+- Generated-file review: PASS; no generated, screenshot, cache, dependency, lockfile or environment artifact is selected.
+- Technical state: `verified` for local commit scope.
+- User authorization: `selected-for-commit`; Miranda explicitly requested the `design-a(10)` local commit and prohibited push, PR, deployment and database writes.
+- Independent review: `GO for this exact local commit`; evidence: independent read-only Codex review matched base `2612b147d006ec5d92de251769eee9da3a76dbde`, candidate `bbf24ad...e0b74`, all 9 paths and 31 non-ledger hunks; rechecked the corrected screenshot dimensions/content, API/payload/stable-ID preservation and Design A token usage; found no P0/P1/P2, secret, generated/cache or production-write issue. The two broader browser-script pre-scope blockers remain explicit test gaps.
+- Action conclusion: `GO for this exact local commit`; blockers: none for local commit. Push, PR, merge, deployment and production writes are unauthorized.
+
+### Risks / Release Notes
+
+- The direct browser fixture proves local responsive behavior with read-only public listing data; it is not device or production-delivery evidence.
+- The development server emitted `EMFILE` watcher warnings while still becoming ready and serving all inspected pages.
+- The three additional live-only homepage items are report-only findings and are not part of this candidate.
+- Git state: staged booking-frontend candidate plus this uncommitted ledger record; not pushed; no PR; not merged; not deployed; device/production verification not run.
+
 ## CRL-20261205-003 — PR #480 executable Guest Site regression mapping
 
 - **Repository:** `root`

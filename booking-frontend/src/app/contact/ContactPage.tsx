@@ -12,12 +12,13 @@ import home from '../home/home.module.css'
 import s from './contact.module.css'
 import EnquiryTopics, { needsOwnerDetails, type EnquiryTopic } from './EnquiryTopics'
 
-type FieldName = 'topic' | 'name' | 'email' | 'phone' | 'suburb' | 'propertyType' | 'currentUse' | 'message'
+type FieldName = 'topic' | 'firstName' | 'lastName' | 'email' | 'phone' | 'suburb' | 'propertyType' | 'currentUse' | 'message'
 type FormValues = Record<Exclude<FieldName, 'topic'>, string> & { topic: EnquiryTopic | '' }
 
 const EMPTY_VALUES: FormValues = {
   topic: '',
-  name: '',
+  firstName: '',
+  lastName: '',
   email: '',
   phone: '',
   suburb: '',
@@ -216,13 +217,16 @@ function ContactSelect({ name, label, options, value, error, open, triggerRef, o
 
 function validate(values: FormValues) {
   const errors: Partial<Record<FieldName, string>> = {}
-  const name = values.name.trim()
+  const firstName = values.firstName.trim()
+  const lastName = values.lastName.trim()
   const email = values.email.trim()
   const phone = values.phone.trim()
   const suburb = values.suburb.trim()
   const message = values.message.trim()
-  if (!name) errors.name = 'Enter your name.'
-  else if (name.length > 161) errors.name = 'Name must be 161 characters or fewer.'
+  if (!firstName) errors.firstName = 'Enter your first name.'
+  else if (firstName.length > 80) errors.firstName = 'First name must be 80 characters or fewer.'
+  if (!lastName) errors.lastName = 'Enter your last name.'
+  else if (lastName.length > 80) errors.lastName = 'Last name must be 80 characters or fewer.'
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180) errors.email = 'Enter a valid email address.'
   if (phone && (phone.length < 7 || phone.length > 60)) errors.phone = 'Enter a valid phone number or leave this field blank.'
   if (!values.topic) errors.topic = 'Choose what you are enquiring about.'
@@ -306,7 +310,7 @@ export default function ContactPage({ initialPrefill, booking, invalidBooking = 
         submission_id: submissionId,
         inquiry_type: 'website_contact',
         contact_topic: values.topic,
-        name: values.name.trim(),
+        name: `${values.firstName.trim()} ${values.lastName.trim()}`,
         email: values.email.trim().toLowerCase(),
         phone: values.phone.trim(),
         ...(needsOwnerDetails(values.topic) ? {
@@ -402,17 +406,16 @@ export default function ContactPage({ initialPrefill, booking, invalidBooking = 
                 </div>
               ) : null}
 
-              <div className={s.twoColumn}>
-                {field('name', 'Name', { autoComplete: 'name', maxLength: 161 })}
-                {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 180 })}
+              <div className={`${s.twoColumn} ${s.nameRow}`}>
+                {field('firstName', 'First name', { autoComplete: 'given-name', maxLength: 80 })}
+                {field('lastName', 'Last name', { autoComplete: 'family-name', maxLength: 80 })}
               </div>
+              {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 180 })}
+              {field('phone', 'Phone', { type: 'tel', optional: true, autoComplete: 'tel', maxLength: 60 })}
               <EnquiryTopics id="contact-preview-topic" value={values.topic} error={errors.topic} onChange={(value) => {
                 setOpenSelect(null)
                 update('topic', value)
               }} />
-              <div className={s.twoColumn}>
-                {field('phone', 'Phone', { type: 'tel', optional: true, autoComplete: 'tel', maxLength: 60 })}
-              </div>
               {needsOwnerDetails(values.topic) ? <div className={s.twoColumn}>
                 {field('suburb', 'Property area / suburb', { placeholder: 'South Melbourne', maxLength: 120 })}
                 <ContactSelect name="propertyType" label="Property type" options={['Apartment', 'Townhouse', 'House', 'Other']} value={values.propertyType} error={errors.propertyType} open={openSelect === 'propertyType'} triggerRef={propertyTypeRef} onOpenChange={(open) => setOpenSelect(open ? 'propertyType' : null)} onChange={(value) => update('propertyType', value)} onBlur={() => validateField('propertyType')} />

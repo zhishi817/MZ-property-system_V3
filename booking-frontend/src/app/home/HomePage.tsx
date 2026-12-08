@@ -18,12 +18,14 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
     : [content.heroTitle]
   const records = [
     { value: initialYearsInBusiness, suffix: '', fallback: '', grouped: false, lines: ['Years in', 'Business'] },
-    { value: 120, suffix: '+', fallback: '', grouped: false, lines: ['Homes managed', 'across Melbourne'] },
+    { value: 121, suffix: '', fallback: '', grouped: false, lines: ['Properties managed', 'to date'] },
+    { value: 15800, suffix: '+', fallback: '', grouped: true, lines: ['Reviews on', 'Airbnb'] },
+    { value: 4.8, suffix: '/5', fallback: '', grouped: false, lines: ['Platform', 'Rating'] },
   ]
   const qualities = [
     ['icon-home.svg', 'Expert Property Management', `With ${initialYearsInBusiness} years of experience, we handle listings, maintenance and guest communication for owners.`],
     ['icon-sparkles.svg', 'Premium Cleaning Standards', 'Our cleaning team works to maintain welcoming spaces while preserving each property’s condition.'],
-    ['icon-users.svg', 'Guest-focused stays', 'We prepare welcoming homes and provide clear, local support throughout each stay.'],
+    ['icon-users.svg', 'Exceptional Guest Satisfaction', 'More than 15,800 guest reviews across our managed stays.'],
     ['icon-support.svg', 'Dedicated Support Team', 'Our support team assists owners and guests throughout the property-management and stay journey.'],
   ] as const
 

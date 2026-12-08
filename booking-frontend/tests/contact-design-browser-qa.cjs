@@ -35,8 +35,10 @@ async function chooseContactSelect(page, id, option) {
 }
 
 async function fillPropertyEnquiry(page, name) {
+  const [firstName, ...lastNameParts] = name.split(' ')
   await page.getByRole('radio', { name: 'Short-Term Rental Management' }).check()
-  await page.locator('#contact-preview-name').fill(name)
+  await page.locator('#contact-preview-firstName').fill(firstName)
+  await page.locator('#contact-preview-lastName').fill(lastNameParts.join(' ') || 'Reviewer')
   await page.locator('#contact-preview-email').fill('review@example.com')
   await page.locator('#contact-preview-phone').fill('+61 400 000 000')
   await page.locator('#contact-preview-suburb').fill('South Melbourne')
@@ -97,9 +99,11 @@ async function checkViewport(browser, config) {
   assert.equal(await page.getByRole('button', { name: 'Let’s talk' }).count(), 1)
 
   assert.equal(await page.getByRole('radio').count(), 5)
-  const fieldOrder = await page.locator('#contact-preview-topic, #contact-preview-phone, #contact-preview-message').evaluateAll((fields) => fields.map((field) => field.id))
-  assert.deepEqual(fieldOrder, ['contact-preview-topic', 'contact-preview-phone', 'contact-preview-message'])
-  for (const name of ['name', 'email', 'phone', 'message']) {
+  const fieldOrder = await page.locator('#contact-preview-firstName, #contact-preview-lastName, #contact-preview-email, #contact-preview-phone, #contact-preview-topic, #contact-preview-message').evaluateAll((fields) => fields.map((field) => field.id))
+  assert.deepEqual(fieldOrder, ['contact-preview-firstName', 'contact-preview-lastName', 'contact-preview-email', 'contact-preview-phone', 'contact-preview-topic', 'contact-preview-message'])
+  const nameRowTops = await page.locator('#contact-preview-firstName, #contact-preview-lastName').evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().top))
+  assert.ok(Math.abs(nameRowTops[0] - nameRowTops[1]) <= 1, `${config.name} first and last name are not on one row: ${JSON.stringify(nameRowTops)}`)
+  for (const name of ['firstName', 'lastName', 'email', 'phone', 'message']) {
     assert.equal(await page.locator(`[name="${name}"]`).count(), 1, `${config.name} missing ${name}`)
   }
 
@@ -121,7 +125,7 @@ async function checkViewport(browser, config) {
   assert.equal(await page.getByText('Please review the highlighted fields.', { exact: true }).count(), 1)
   await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert')
   assert.equal(await page.getByText('Choose what you are enquiring about.').count(), 1)
-  for (const name of ['name', 'email', 'message']) {
+  for (const name of ['firstName', 'lastName', 'email', 'message']) {
     assert.equal(await page.locator(`#contact-preview-${name}`).getAttribute('aria-invalid'), 'true', `${config.name} ${name} should be invalid`)
   }
   assert.equal(await page.locator('#contact-preview-phone').getAttribute('aria-invalid'), 'false')
@@ -195,7 +199,7 @@ async function checkViewport(browser, config) {
     current_use: 'Short-term rental',
     message: 'I would like to discuss management support for this property.',
   })
-  for (const name of ['name', 'email', 'phone', 'message']) {
+  for (const name of ['firstName', 'lastName', 'email', 'phone', 'message']) {
     assert.equal(await page.locator(`[name="${name}"]`).inputValue(), '', `${config.name} ${name} did not clear after durable success`)
   }
   assert.equal(await page.locator('[name="suburb"]').count(), 0)
@@ -204,14 +208,15 @@ async function checkViewport(browser, config) {
   await fillPropertyEnquiry(page, 'Retry reviewer')
   await page.getByRole('button', { name: 'Let’s talk' }).click()
   await page.getByText('We couldn’t receive your enquiry right now. Your details are still here, so you can try again.', { exact: true }).waitFor()
-  assert.equal(await page.locator('#contact-preview-name').inputValue(), 'Retry reviewer')
+  assert.equal(await page.locator('#contact-preview-firstName').inputValue(), 'Retry')
   assert.equal(await page.locator('#contact-preview-message').inputValue(), 'I would like to discuss management support for this property.')
   await page.getByRole('button', { name: 'Let’s talk' }).click()
   await page.getByText('Thank you. We’ve received your enquiry and the MZ Property team can now review it.', { exact: true }).waitFor()
   assert.equal(submissions.length, 3)
   assert.equal(submissions[1].submission_id, submissions[2].submission_id, `${config.name} retry did not reuse its stable submission ID`)
   await page.getByRole('radio', { name: 'Book a Stay' }).check()
-  await page.locator('#contact-preview-name').fill('Booking reviewer')
+  await page.locator('#contact-preview-firstName').fill('Booking')
+  await page.locator('#contact-preview-lastName').fill('reviewer')
   await page.locator('#contact-preview-email').fill('booking-review@example.com')
   await page.locator('#contact-preview-message').fill('Can you help me choose a stay?')
   await page.getByRole('button', { name: 'Let’s talk' }).click()

@@ -98,16 +98,16 @@ export default function ContactForm({ initialTopic = '' }: { initialTopic?: Enqu
 
   return (
     <form className={s.contactForm} noValidate onSubmit={submit}>
-      <EnquiryTopics id="home-enquiry-topic" value={topic} error={topicError} onChange={(value) => {
-        setTopic(value)
-        setTopicError('')
-        setFeedback(null)
-      }} />
       <div className={s.formRow}>
         {field('firstName', 'First name')}
         {field('lastName', 'Last name')}
       </div>
       {field('email', 'Email', 'email')}
+      <EnquiryTopics id="home-enquiry-topic" value={topic} error={topicError} onChange={(value) => {
+        setTopic(value)
+        setTopicError('')
+        setFeedback(null)
+      }} />
       <label htmlFor="contact-message">
         <span className={s.fieldLabel}>Message <b aria-hidden="true">*</b></span>
         <textarea
