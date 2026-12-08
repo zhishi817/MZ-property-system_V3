@@ -460,6 +460,11 @@ export default function TestimonialCarousel() {
               <blockquote>{testimonial.title}</blockquote>
               <p>{testimonial.body}</p>
               <cite>{testimonial.author}</cite>
+              <div className={s.stars} aria-label={`${testimonial.rating} out of 5 stars`}>
+                {Array.from({ length: testimonial.rating }, (_, star) => (
+                  <img key={star} src="/homepage/icon-star.svg" alt="" />
+                ))}
+              </div>
             </article>
           ))}
         </div>

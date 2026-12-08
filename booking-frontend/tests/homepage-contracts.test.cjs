@@ -27,6 +27,8 @@ const carousel = loadTypeScriptModule('src/lib/carouselMath.ts')
 const homePageClient = fs.readFileSync(path.resolve(__dirname, '../src/app/home/HomePage.tsx'), 'utf8')
 const testimonialCarousel = fs.readFileSync(path.resolve(__dirname, '../src/app/home/TestimonialCarousel.tsx'), 'utf8')
 const guestTestimonials = fs.readFileSync(path.resolve(__dirname, '../src/lib/guestTestimonials.ts'), 'utf8')
+const guestTestimonialData = loadTypeScriptModule('src/lib/guestTestimonials.ts')
+const chatDemo = fs.readFileSync(path.resolve(__dirname, '../src/app/home/ChatDemo.tsx'), 'utf8')
 const homepageServer = loadTypeScriptModule('src/lib/homepageServer.ts', {
   './homepage': homepage,
   './serverApi': {
@@ -217,11 +219,33 @@ test('testimonial swipe accepts a short fast flick and rebounds a short slow dra
   assert.equal(vertical.commit, false)
 })
 
-test('guest testimonials use one neutral source without unverified ratings or Airbnb-led copy', () => {
+test('guest testimonials preserve the published Ben copy and five-star labels', () => {
   assert.match(testimonialCarousel, /FEATURED_GUEST_TESTIMONIALS/)
   assert.match(testimonialCarousel, /Guest reviews/)
-  assert.doesNotMatch(`${testimonialCarousel}\n${guestTestimonials}`, /Airbnb|5 out of 5|icon-star/i)
-  for (const author of ['Jacinda', 'Justin', 'Ben']) assert.match(guestTestimonials, new RegExp(author))
+  assert.deepEqual(guestTestimonialData.FEATURED_GUEST_TESTIMONIALS.map(({ author, rating }) => ({ author, rating })), [
+    { author: 'Jacinda', rating: 5 },
+    { author: 'Justin', rating: 5 },
+    { author: 'Ben', rating: 5 },
+  ])
+  assert.equal(
+    guestTestimonialData.FEATURED_GUEST_TESTIMONIALS.find(({ author }) => author === 'Ben').body,
+    'We stayed at 3 Airbnbs while in Melbourne and this was the best by far. Close to multiple tram stops, excellent accommodation with wonderful views — super responsive host and very good amenities in the house.',
+  )
+  assert.match(testimonialCarousel, /aria-label=\{`\$\{testimonial\.rating\} out of 5 stars`\}/)
+  assert.match(testimonialCarousel, /\/homepage\/icon-star\.svg/)
+  assert.match(guestTestimonials, /rating:\s*5/g)
+})
+
+test('homepage restores the non-live chat preview after the contact form', () => {
+  assert.match(homePageClient, /import ChatDemo from ['"]\.\/ChatDemo['"]/)
+  assert.ok(homePageClient.indexOf('<ChatDemo />') > homePageClient.indexOf('<ContactForm />'))
+  assert.match(chatDemo, /Let&apos;s Chat!/)
+  assert.match(chatDemo, /We&apos;d love to help\./)
+  assert.match(chatDemo, /not connected to a live support service/)
+  assert.match(chatDemo, /Please use the contact form/)
+  assert.match(chatDemo, /Return to the form/)
+  assert.match(chatDemo, /dialog\.showModal\(\)/)
+  assert.doesNotMatch(chatDemo, /href=|fetch\(|postJSON/)
 })
 
 test('contact form keeps a stable submission id and only clears after durable success', () => {

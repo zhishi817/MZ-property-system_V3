@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { type HomepageContentFeed, type HomepagePropertyFeed, type HomepageSearchInput } from '../../lib/homepage'
 import AvailabilitySearch from './AvailabilitySearch'
+import ChatDemo from './ChatDemo'
 import ContactForm from './ContactForm'
 import HomeHeader from './HomeHeader'
 import PropertyShowcase from './PropertyShowcase'
@@ -181,6 +182,7 @@ export default function HomePage({ initialContent, initialFeed, initialSearch, i
             <h2 id="contact-title">Ready to List or stay with us?</h2>
             <p>Get in touch with us today and let’s make it happen.</p>
             <ContactForm />
+            <ChatDemo />
           </div>
         </section>
       </main>

@@ -15,6 +15,7 @@
     "test:legal": "node --test tests/legal-contracts.test.cjs",
     "test:owners": "node --test tests/owners-contracts.test.cjs",
     "test:browser:homepage": "node tests/homepage-browser-qa.cjs",
+    "test:browser:homepage-content": "node tests/homepage-content-parity-browser-qa.cjs",
     "test:browser:properties": "node tests/properties-listing-browser-qa.cjs",
     "test:browser:our-story": "node tests/our-story-browser-qa.cjs",
     "test:browser:contact-design": "node tests/contact-design-browser-qa.cjs",

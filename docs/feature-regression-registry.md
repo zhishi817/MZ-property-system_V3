@@ -734,7 +734,7 @@
 ## FR-038：MZ 直订官网展示候选与诚实搜索边界
 
 - **维护责任范围：** booking frontend / backend guest site / web admin / local preview tooling
-- **最后审查日期：** 2026-10-14
+- **最后审查日期：** 2026-12-09
 - **状态：** active
 
 ### 业务保护规则
@@ -743,6 +743,7 @@
 - 首页搜索仅验证并传递 `area/checkin/checkout/guests` 到真实 `/properties` 列表。列表可按公开区域和人数筛选并保留 URL/Back/Forward 状态，但日期只作为计划条件传到详情，不得声称已经查询 Hostex 实时空房、锁房或价格。
 - 首页搜索 CTA 和结果页必须明确区分“浏览匹配房源”与“检查实时可订性”；在 Hostex 未接入时不得显示伪价格、伪库存或可订承诺。
 - 房源详情只允许公开 GET；日期冲突结果仍需人工确认。页面不得创建询单、订单、付款或确认记录；评价、价格和政策缺失时必须显示诚实空状态。
+- 首页客户评价必须保留已发布的三位客户姓名、正文和 5 星可见/无障碍标注；Ben 的正文不得丢失首句。Contact 表单后的 `Let's Chat!` 必须保持为内联聊天预览入口，只提示实时客服尚未接通并引导返回现有表单，不得新增外链、后端提交或外部聊天服务。
 - 首页留言和 `/contact` 物业管理咨询必须复用 `POST /public/guest-site/contact-messages`、稳定 submission ID、十分钟去重、数据库失败关闭及后台 `guest_site_inquiries` 权限；只有返回持久化记录 ID 才显示成功。mock 不能冒充真实 DEV 持久化。
 - 本地 guest-site 预览只允许登记且与生产指纹不同的 `MZ-Dev-Preview`，只绑定 loopback、只读 startup warmup、关闭同步/通知/邮件/结算/PDF worker，并在五分钟没有真实浏览器活动后停止。任何身份不明、缺少生产对照或 schema 未就绪状态必须 fail closed。
 
@@ -752,6 +753,8 @@
 |---|---|---|---|---|
 | 首页搜索进入真实列表并保留四项参数，不再进入详情占位 | `booking-frontend/tests/homepage-contracts.test.cjs` | 源码契约覆盖真实列表路径、四项参数和诚实 CTA/说明 | sufficient | `npm run test:homepage --prefix booking-frontend` |
 | 首页搜索在 390px 浏览器中的落地、刷新与返回恢复 | `booking-frontend/tests/homepage-browser-qa.cjs` | 校验错误、Docklands/日期/3 人参数、列表落地、刷新和返回恢复 | partial | `npm run test:browser:homepage --prefix booking-frontend`; Mac Chrome 当前运行验收另记 CRL |
+| 首页评价正文/五星标注与 Contact 后聊天预览源码契约 | `booking-frontend/tests/homepage-contracts.test.cjs` | 固定 Ben 首句、三位评价 5 星、无障碍标签与非外连预览 | sufficient | `npm run test:homepage --prefix booking-frontend` |
+| 首页评价与 Contact 后聊天预览双视口交互 | `booking-frontend/tests/homepage-content-parity-browser-qa.cjs` | Chromium 1440/390 核对正文、星级、内联位置、对话框文案、焦点返回和截图 | sufficient | `HOMEPAGE_QA_URL=<local> HOMEPAGE_QA_SHOTS_DIR=<local> npm run test:browser:homepage-content --prefix booking-frontend` |
 | 列表公开白名单和组合筛选纯函数 | `booking-frontend/tests/property-listing.test.mjs` | 区域/人数组合、空态和公开字段归一化 | sufficient | `npm run test:properties --prefix booking-frontend` |
 | 列表零 availability/业务写入与 URL 契约 | `booking-frontend/tests/properties-listing-contracts.test.cjs` | 源码保护公开 GET、查询串与无业务写入 | sufficient | `npm run test:properties --prefix booking-frontend` |
 | 列表 desktop/mobile、重置、Retry、Back/Forward 和详情往返 | `booking-frontend/tests/properties-listing-browser-qa.cjs` | fixture 浏览器覆盖筛选状态、错误恢复和详情返回 | sufficient | `npm run test:browser:properties --prefix booking-frontend` |
@@ -771,13 +774,15 @@
 
 ### 最后验证
 
-- **CRL：** root/CRL-20261014-006
+- **CRL：** root/CRL-20261209-001
 - **Commit：** not committed
-- **日期：** 2026-10-14
+- **日期：** 2026-12-09
 
 ### 相关 CRL
 
 - root/CRL-20261014-006：从冻结共享工作树精确恢复展示官网到最新 Dev 基线，并修正首页搜索漏斗。
+
+- root/CRL-20261209-001：恢复线上首页 Ben 完整评价、三位评价五星标注与 Contact 后非实时聊天预览入口，并补齐双视口回归。
 
 - root/CRL-20261204-004 / 005 / 006：官网编辑发布及 Blog 状态；使用私有测试库做本地与 CI 回归。
 

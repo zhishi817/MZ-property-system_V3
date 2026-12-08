@@ -1,5 +1,113 @@
 # Change Release Ledger
 
+## CRL-20261209-001 — Restore homepage reviews and non-live chat preview
+
+- **Status:** ready
+- **Repository:** `root`
+- **Updated:** 2026-12-09 00:34 AEDT
+- **Request:** Match the production homepage for the three customer-visible items identified in root/CRL-20261208-001: restore Ben's leading review sentence, restore the published five-star presentation and accessibility label, and restore the Contact-after-form `Let's Chat!` entry with its existing non-live preview behavior. Use Design A, validate at 1440 and 390, save four named screenshots, commit locally as `design-a(11)`, and do not push, create a PR, deploy or write production/database data.
+- **Outcome:** The local Design A candidate restores Ben's full published review, shows five burgundy stars with `5 out of 5 stars` for Jacinda, Justin and Ben, and restores the inline `Let's Chat!` button after the Contact form. The button opens the production-matching native dialog that discloses the lack of live support and returns focus to the form entry point; it adds no external link, backend call or chat service.
+
+### Implementation
+
+- Previous behavior: Ben's review began at “Close to multiple tram stops”; all three published five-star rows and their accessibility labels were absent; the Contact form ended without the production chat-preview entry.
+- New behavior: the shared testimonial source contains the exact published Ben sentence and a rating of 5 for all three production testimonials. The carousel renders five existing star assets per review and exposes the exact accessible rating.
+- New behavior: the historical `ChatDemo` interaction is restored directly after `ContactForm`, retaining the production text, native modal/cancel/backdrop behavior and focus return. Its trigger and dialog actions use the documented Design A primary button style; all component colours and fonts consume existing tokens.
+- Key decisions: production was inspected read-only before implementation. `Let's Chat!` is an inline button, not a floating widget or link. It has no link target; it opens a visual-only preview and directs visitors back to the existing form. No backend or third-party chat integration was added.
+- Regression protection: FR-038 now records the testimonial-copy/rating and non-live chat-preview invariants, backed by focused source contracts and a direct two-viewport Chromium test.
+
+### Files / Areas
+
+- `booking-frontend/src/lib/guestTestimonials.ts` — restore Ben's full body and add the production five-star value for Jacinda, Justin and Ben.
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — render five visible stars and the accessible rating label from the shared testimonial data.
+- `booking-frontend/src/app/home/HomePage.tsx` — place the chat-preview entry immediately after the existing Contact form.
+- `booking-frontend/src/app/home/ChatDemo.tsx` — restore the existing visual-only chat preview and focus-safe native dialog behavior.
+- `booking-frontend/src/app/home/home.module.css` — style stars, inline chat entry and dialog with Design A tokens and shared action patterns.
+- `booking-frontend/tests/homepage-contracts.test.cjs` — protect the exact Ben body, all three five-star values, accessible rendering and zero-external-service chat contract.
+- `booking-frontend/tests/homepage-content-parity-browser-qa.cjs` — verify the three production-parity items in Chromium at 1440x900 and 390x844 and capture the four requested focused screenshots.
+- `booking-frontend/package.json` — register the focused browser QA command.
+- `docs/feature-regression-registry.md` — update FR-038's protected invariant, mapping and latest verification pointer.
+- `docs/change-release-ledger.md` — record the exact candidate, validation, review and local Git evidence.
+
+### Impact / Dependencies
+
+- API: none; the restored chat preview performs no request and reuses the existing Contact form only as guidance.
+- Database / migration: none; no database connection, schema change or data write.
+- Config / environment: one local QA npm script only; no runtime environment or deployment setting change.
+- Dependencies: no package or lockfile change. Exact local parent is `d57e0562bba9f7ba533aee001086defebc11b9d2`; the unit depends on the existing local Design A chain through that commit. Fresh `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af` was fetched at 2026-12-08T13:20Z.
+- Related units: root/CRL-20261208-001 identified and deliberately deferred these three production differences.
+- Rollback: revert only the nine non-ledger paths listed above; no data rollback is required.
+
+### Validation
+
+- Read-only production Chromium inspection of `https://www.mzproperty.com.au/` — passed: confirmed Ben's full sentence; confirmed Jacinda, Justin and Ben expose `5 out of 5 stars`; confirmed `Let's Chat!` is a static inline button after the form with no href and opens the exact non-live preview text plus `Return to the form`. No form submission or external chat action was executed.
+- `npm run typecheck --prefix booking-frontend` — passed.
+- `npm run lint --prefix booking-frontend` — passed with existing `@next/next/no-img-element` warnings, including the restored image-based icons.
+- `npm run test:homepage --prefix booking-frontend` — passed: 23/23 focused homepage contracts.
+- `npm run build --prefix booking-frontend` — passed: 19/19 static-generation steps; existing image-element and outdated Browserslist-data warnings only.
+- `HOMEPAGE_QA_URL=http://127.0.0.1:3011 HOMEPAGE_QA_SHOTS_DIR=/Users/zhishi/Documents/Codex/mz10-shots npm run test:browser:homepage-content --prefix booking-frontend` — the first Chrome launch was denied by the managed OS sandbox; the approved retry passed both 1440x900 and 390x844, and one final successful run refreshed the mobile screenshot without the locator-screenshot fixed-header artifact. It verified exact copy, three five-star rows and accessibility labels, inline/static placement after the form, dialog disclosure, focus return and zero horizontal overflow. No further retry was made.
+- Screenshot review — passed: `reviews-desktop.png` (1440x692) shows Ben; `reviews-mobile.png` (390x990) shows Jacinda; `letschat-desktop.png` (1440x1312) and `letschat-mobile.png` (390x844) show the inline Design A entry after the existing Contact form. No Our Story full-page screenshot was taken.
+- `git diff --cached --check` and staged sensitive-pattern/path review — passed; no private-key, credential, token, database URL, `.env`, log, cache or generated-output pattern/path was found.
+- `npm run check:feature-registry` — first run found that the new mapping combined two test paths in one cell; after splitting it into one source-contract row and one browser-QA row, the only retry passed: 48 FRs, 373 mappings and 97 existing deferred mobile mappings.
+- `python3 scripts/audit_change_release_ledger.py` — passed: 10 changed files, 10 recorded files, coverage PASS.
+- `python3 scripts/audit_change_release_ledger.py --pre-commit --repo root --crl CRL-20261209-001` — scope-discovery run produced the expected BLOCKED result with 22 unrecorded hunk fingerprints and no untracked or unselected path; after recording that exact scope, the final gate returned GO for 10 staged paths and 22 matching non-ledger hunks, with no untracked, unselected, unexpected or missing scope.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none; `booking-frontend/src/app/home/ChatDemo.tsx` and `booking-frontend/tests/homepage-content-parity-browser-qa.cjs` are intentional new files now staged. No generated output, screenshot, cache, environment or dependency file is selected.
+- `booking-frontend/package.json` — SHA-256: `68ee56af0957374601ffe687358dae4173a8ec5a647a29b3aa5c891aa2f78208`
+- `booking-frontend/src/app/home/ChatDemo.tsx` — SHA-256: `3ecb432e69e4385c074cb16c2be8d7d38072960c678c97c19895a419f8d27c92`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `032f2455c914d38effa4cc4c4597091c1a2a4d0fbe7d4cc5472d64525c1794ba`
+- `booking-frontend/src/app/home/HomePage.tsx` — SHA-256: `e727f3304aab84fa07cbd2e956a0c93effddccb95cb41cbbed17baa9c6fb4fb8`
+- `booking-frontend/src/app/home/TestimonialCarousel.tsx` — SHA-256: `120522eb082d9d4953adcb1cec8dc777b72579a09dd38e79b1edba99aede5aa2`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `035a518b41ff8bce586fb1ad5e512a42413957addda45731e2d6be89b05e4282`
+- `booking-frontend/src/app/home/home.module.css` — SHA-256: `6232d8938b6fb4ae4365b971e5f4bc97eec25eb86f7a30cceaa221d68a92242d`
+- `booking-frontend/src/lib/guestTestimonials.ts` — SHA-256: `70c230e87a5f8afed9d8d0eb0aff942f1facf3436f9224b5f8be8c05be3951bc`
+- `booking-frontend/src/lib/guestTestimonials.ts` — SHA-256: `812dbe56e076d6c4368f79f7c18cdfa988205f2d0aa2041738de2847d434715a`
+- `booking-frontend/src/lib/guestTestimonials.ts` — SHA-256: `a7a2ecea7bb461aa856413bc0e040c9a4c10dd106f14c9c65599751a529ae856`
+- `booking-frontend/src/lib/guestTestimonials.ts` — SHA-256: `dc1e8847900464c499a974cda81f3e4d5ad7d505d3f72400e8a83900f52d1446`
+- `booking-frontend/src/lib/guestTestimonials.ts` — SHA-256: `dd1f62acf42e123e34e2ba97b53b742f96283d1bc0b9f6ff6c3b82e0e5110cbc`
+- `booking-frontend/tests/homepage-content-parity-browser-qa.cjs` — SHA-256: `553aaf5b5aae1a03a4b1318485dddd1e0d7ffdb7498381c3e3e41c5b911d5edf`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `4fbaa3aa39cb7c188d48f3c99c412fed5d8ddcba4773b63263d3aa864a45522a`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `6105bbf81c5fb4602f4f5bcbed4ef063d6d1ee13396425787ba56eb6d714710b`
+- `booking-frontend/tests/homepage-contracts.test.cjs` — SHA-256: `c77af606bc8a75e0ca4167aafcf3ab1f8b13b31fd9c828a77bd32ab6ec784a96`
+- `docs/feature-regression-registry.md` — SHA-256: `20112303e27486bfd2c6056ac959a00a9b9e6f7fbdb014497dba758f4d333e79`
+- `docs/feature-regression-registry.md` — SHA-256: `2eda880124452daba597d1ea62ac396a0d6fc3b9a362cd8b227d15abe052a937`
+- `docs/feature-regression-registry.md` — SHA-256: `37b3a091edf5925d694a97831f8ecd30845ddcbfbf60f9ce1e07047df0403cf4`
+- `docs/feature-regression-registry.md` — SHA-256: `53fb5718ba3df12283dca368daa8f684f460963efd0e6afba38d40dbc924c899`
+- `docs/feature-regression-registry.md` — SHA-256: `ad2f9ed27b24f92b514bf2a619074aee7082f29ba04d65fe8cfefa57c5b2dbc1`
+- `docs/feature-regression-registry.md` — SHA-256: `c47516b409e080b64e2002a20cbae9a46b42c5cc9ffc008a98e112afc752b557`
+
+### Release Attempts
+
+#### RA-20261209-001-commit
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261209-001`
+- Selected CRL identities: `root/CRL-20261209-001`
+- Intended action: `commit`
+- Branch: `codex/mz-design-a-dec06`
+- Base: exact incremental parent `d57e0562bba9f7ba533aee001086defebc11b9d2`; fresh integration reference `origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af` fetched at `2026-12-08T13:20Z`.
+- Candidate patch SHA-256: `e261693ac5d88d34a29887e1fca24032236f06b02f190d624b448beefc1953be` (staged content excluding ledger metadata).
+- Commit SHA: not committed.
+- Dependencies: existing local Design A chain through `d57e0562bba9f7ba533aee001086defebc11b9d2`; related discovery root/CRL-20261208-001.
+- Required validation: `PASS`; typecheck, lint, 23/23 focused unit contracts, build, direct 1440/390 Chromium QA, Feature Registry, current-worktree ledger coverage and the exact staged pre-commit gate all passed.
+- Shared-hunk review: `PASS`; the worktree was clean at task start and only this unit's listed paths have changed.
+- Generated-file review: `PASS`; the four screenshots are external evidence, `.next` is ignored build output, and no generated/cache/environment/dependency artifact is selected.
+- Technical state: `verified` for the exact local commit candidate.
+- User authorization: `selected-for-commit`; the user explicitly requested the exact three-item local `design-a(11)` commit and prohibited push, PR, deployment and database writes.
+- Independent review: `GO for this exact commit`; evidence: the independent read-only reviewer matched candidate fingerprint `e261693a...953be`, inspected AGENTS/release rules/Design A/CRL and all 10 staged paths, independently reran 23/23 homepage contracts, typecheck, Feature Registry, pre-commit ledger gate, diff check and sensitive/generated-path scans, and found no P0/P1/P2 issue. The reviewer did not rerun lint, build or Chromium screenshot creation and explicitly limited the verdict to commit.
+- Action conclusion: `GO for this exact local commit`; blockers: none. Push, PR, merge, deployment and production/database writes remain unauthorized.
+
+### Risks / Release Notes
+
+- The native `<dialog>` path matches production and was verified in desktop/mobile Chrome; no physical iPhone/Safari or production delivery verification was requested or run.
+- This commit depends on the preceding local Design A commits on the same branch and is not a standalone `origin/Dev` release candidate.
+- Sensitive-information review: no secrets, tokens, cookies, credentials, private keys, database URLs, `.env` files, logs or local caches were printed or added. The external screenshots contain only the public homepage UI and synthetic empty form state.
+- Git state: staged verified local candidate on `codex/mz-design-a-dec06`; not committed yet; not pushed; PR not created; not merged; not deployed; production/device verification not run.
+
 ## CRL-20261208-001 — Restore homepage records and contact-form order
 
 - **Status:** ready
