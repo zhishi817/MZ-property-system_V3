@@ -1,5 +1,93 @@
 # Change Release Ledger
 
+## CRL-20261209-002 — Audit tracked business documents without bypassing commit scope
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** For MZ-156, fix the repository audit that rejected the exact business-document candidate.
+- **Outcome:** Existing Unicode/space names and registered PDF bytes can be reviewed without changing the existing ledger lineage or scope checks.
+
+### Implementation
+
+- Read Git path lists with NUL delimiters so exact file names, including spaces and Unicode, are retained; accept normalized space-bearing entries under `docs/business/`.
+- Fingerprint the before/after staged or committed business PDF blobs with SHA-256, binding the result to the exact file path; reject malformed PDF markers, unsupported modes/paths and files larger than the permitted limit. Text diff fingerprinting remains unchanged.
+- Only one automated regression added; no existing tests changed.
+
+### Files / Areas
+
+- `scripts/audit_change_release_ledger.py`
+- `scripts/tests/test_audit_change_release_ledger.py`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- Root tooling only. No backend/business flows, DB, App, website or environment changes. Functional map: no change to flows, states, roles or gaps.
+- Base: Root Dev `f9ebfcff74576f021e6fccc7712927acd21a39af`. Isolated tooling candidate, not included in the staged `docs/business-specs` branch. Root main and Dev had the same tool/test files at these verified bases.
+- Rollback: revert this tooling unit as a whole; older gates continue rejecting these document candidates rather than bypassing them.
+
+### Validation
+
+- The existing Dev ledger and per-CRL scope checks are unchanged; no history is copied from another branch.
+- Final complete gate suite: 65/65 (exit 0); new test verified against old tooling (exit 1). Actual 19 staged document files passed the strict pre-commit check. Separate cross-branch lineage check still reports the known Dev-only baseline entry missing from main. The negative checks rejected inserting that unselected Dev history, changing PDF bytes, or staging an unselected backend path.
+- No commit, push, deployment or database operation. No release authorization; any actual documents commit is a separate gated action.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `scripts/audit_change_release_ledger.py` — SHA-256: `11210bba05618f03762816ac7d9607b7aaafe1caad1c358a22c4d4ed15256326`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `12c27b0ab665027d95ae48cb3e4250ae17d3ebfc8778df22cf4a199be2ed255c`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `21b470b5ea6d8881dcadce6706dc0968cdb40ffbdf136c8bdd752d1f9976e2e8`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `2c74b633aaf55b3d8a532d419c437b3c4ebda9e724f2fc53ad19a3c07594a291`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `9dce9fdd97a3392cfdb335ca0abcce88b9669952dc2f1f820be2e1f4452b5375`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `a079a879acf4741f120251cb0bfbf34bf97ffc750548e6ac4913f7e14875ff48`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `d3aae8cde3780ca2bb0399e6e1f6adc991dbd8e82f97ac9b245d650487c76bd3`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `f12d0be4d9116a4e8e0d9ea5f2934ed83457f17451d7c98431ca339c9b780463`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `f6e5d5bc3c6f634fd44f07a2b584e0de6818a2753386003cebd704e894f211f7`
+- `scripts/audit_change_release_ledger.py` — SHA-256: `f79b09eecbac0d54e806cc0848afa6d616743b730b3b2c5386907788706e66b0`
+- `scripts/tests/test_audit_change_release_ledger.py` — SHA-256: `0f6b369f0f7aceb3f83216e01b4af29ba5b31e1ee699394d4774a8872ec6789e`
+
+### Release Attempts
+
+#### RA-20261209-002
+
+- Repository: root
+- Selected CRLs: CRL-20261209-002
+- Selected CRL identities: root/CRL-20261209-002
+- Intended action: commit
+- Branch: tooling/business-docs-gate
+- Base: origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af; GitHub head verified at 2026-12-09 10:47 UTC.
+- Candidate patch SHA-256: 12bf0446e4d91b39265e8a69f4b4bfa245cf6946fb239175bff17b9eecf9038c
+- Commit SHA: not committed at review.
+- Dependencies: none
+- Required validation: PASS; 65/65, strict negative controls blocked, tool pre-commit and full coverage passed.
+- Shared-hunk review: PASS; one selected tool unit only.
+- Generated-file review: PASS; no generated or sensitive files in this candidate.
+- Technical state: verified
+- User authorization: selected-for-commit; Miranda authorized separate local commits after retest, not push.
+- Independent review: GO for local commit only; fixed MZ Testing receipt turn 01a25a61-902a-7357-83b7-04e0477f7910 for this exact content fingerprint.
+- Action conclusion: GO; blockers: none for the tooling-only local commit. Document candidate remains blocked separately.
+
+#### RA-20261209-003
+
+- Repository: root
+- Selected CRLs: CRL-20261209-002
+- Selected CRL identities: root/CRL-20261209-002
+- Intended action: push
+- Branch: tooling/business-docs-gate
+- Base: origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af; fetched at 2026-12-09T10:52:26Z.
+- Candidate patch SHA-256: 12bf0446e4d91b39265e8a69f4b4bfa245cf6946fb239175bff17b9eecf9038c
+- Commit SHA: 39540a76d5b131bd2bae89c713b32b0c3b5bdd53
+- Dependencies: none
+- Required validation: PASS; 65/65 independent checks, negative controls blocked, exact three-file range coverage and diff check passed.
+- Shared-hunk review: PASS; all code and test hunks are restricted to one selected CRL. Only this release record follows the reviewed content commit.
+- Generated-file review: PASS; no generated or sensitive files in the selected scope.
+- Technical state: committed; content commit and non-ledger fingerprint independently matched.
+- User authorization: approved-for-push; Miranda confirmed the exact tooling branch and reviewed content for a Dev PR, not docs or merge.
+- Independent review: GO for exact content push (fixed MZ Testing turn 01a25a6f-0ff3-7150-9e7d-d15d2caa40ff); the final committed receipt is verified separately by the range gate.
+- Action conclusion: GO; blockers: none for the reviewed scope. Execute no push unless the final exact range report passes.
+
 ## CRL-20261205-003 — PR #480 executable Guest Site regression mapping
 
 - **Repository:** `root`

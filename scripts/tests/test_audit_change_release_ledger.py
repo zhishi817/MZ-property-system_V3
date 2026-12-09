@@ -1626,5 +1626,54 @@ class LayeredHunkScopeTests(unittest.TestCase):
                 )
 
 
+class BusinessDocumentScopeTests(unittest.TestCase):
+    def test_preserves_exact_document_paths_and_pdf_fingerprints(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            markdown = "docs/business/00-MZ 业务规则.md"
+            pdf = "docs/business/11-MZ 功能地图.pdf"
+            outside = "tmp/source.pdf"
+            before = b"%PDF-1.4\n%\x80\x00fixture\n%%EOF\n"
+            after = before.replace(b"fixture", b"updated")
+            git(root, "init", "-q")
+            git(root, "config", "user.name", "Ledger Fixture")
+            git(root, "config", "user.email", "ledger-fixture@example.invalid")
+            git(root, "config", "core.quotePath", "true")
+            for path, data in [(markdown, b"# Layout"), (pdf, before), (outside, before)]:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(data)
+            git(root, "add", "--", markdown, pdf, outside)
+            git(root, "commit", "-qm", "Fixture baseline")
+            base = git(root, "rev-parse", "HEAD")
+            for path in (pdf, outside):
+                (root / path).write_bytes(after)
+            (root / markdown).write_text("# Changed layout")
+            git(root, "add", "--", markdown, pdf, outside)
+
+            section = AUDITOR.parse_crl_sections_text(
+                f"## CRL-20261209-001 — Fixture\n### Files / Areas\n- `{markdown}`\n- `{pdf}`\n"
+            )["CRL-20261209-001"]
+            self.assertEqual(section.files, {markdown, pdf})
+            self.assertEqual(set(AUDITOR.staged_paths(root)), {markdown, pdf, outside})
+            self.assertEqual(AUDITOR.diff_hunk_fingerprints(root, outside, "--cached"), set())
+
+            fingerprint = AUDITOR.diff_hunk_fingerprints(root, pdf, "--cached")
+            self.assertEqual(len(fingerprint), 1)
+            self.assertEqual(fingerprint, AUDITOR.diff_hunk_fingerprints(root, pdf, "--cached", base))
+            (root / pdf).write_bytes(after.replace(b"updated", b"changed"))
+            self.assertEqual(AUDITOR.diff_hunk_fingerprints(root, pdf, "--cached"), fingerprint)
+            git(root, "add", "--", pdf)
+            self.assertNotEqual(AUDITOR.diff_hunk_fingerprints(root, pdf, "--cached"), fingerprint)
+            (root / pdf).write_bytes(b"\x00not a PDF")
+            git(root, "add", "--", pdf)
+            self.assertEqual(AUDITOR.diff_hunk_fingerprints(root, pdf, "--cached"), set())
+
+            (root / pdf).write_bytes(after)
+            git(root, "add", "--", pdf)
+            git(root, "commit", "-qm", "Fixture candidate")
+            head = git(root, "rev-parse", "HEAD")
+            self.assertEqual(set(AUDITOR.range_paths(root, base, head)), {markdown, pdf, outside})
+            self.assertEqual(AUDITOR.diff_hunk_fingerprints(root, pdf, f"{base}...{head}"), fingerprint)
+
 if __name__ == "__main__":
     unittest.main()
