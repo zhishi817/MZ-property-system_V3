@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -157,9 +158,9 @@ def run_git(root: Path, *args: str, text: bool = True) -> str | bytes:
 
 
 def git_paths(root: Path, *args: str) -> set[str]:
-    output = run_git(root, *args)
-    assert isinstance(output, str)
-    return {line.strip() for line in output.splitlines() if line.strip()}
+    output = run_git(root, args[0], "-z", *args[1:], text=False)
+    assert isinstance(output, bytes)
+    return {os.fsdecode(path) for path in output.split(b"\0") if path}
 
 
 def changed_paths(root: Path) -> set[str]:
@@ -785,8 +786,16 @@ def canonical_field_name(value: str) -> str:
 
 
 def looks_like_path(value: str) -> bool:
-    if value.startswith(("CRL-", "FR-", "file://")) or " " in value:
+    if value.startswith(("CRL-", "FR-", "file://")):
         return False
+    if " " in value:
+        if not value.startswith("docs/business/"):
+            return False
+        try:
+            normalized_registration_path(value)
+        except ValueError:
+            return False
+        return not any(ord(character) < 32 for character in value)
     return value == "AGENTS.md" or "/" in value or "." in Path(value).name
 
 
@@ -1138,8 +1147,48 @@ def range_paths(root: Path, base: str, head: str) -> list[str]:
     return sorted(git_paths(root, "diff", "--name-only", f"{base}...{head}"))
 
 
+def business_pdf_fingerprint(root: Path, path: str, *range_args: str) -> set[tuple[str, str]]:
+    """Bind a business PDF to its exact stored Git bytes, never the mutable working copy."""
+    raw = run_git(
+        root, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff",
+        *range_args, "--", f":(literal){path}", text=False,
+    )
+    assert isinstance(raw, bytes)
+    fields = raw.split(b"\0")
+    if len(fields) != 3 or fields[1] != os.fsencode(path) or fields[2]:
+        return set()
+    header = re.fullmatch(
+        rb":(100644|000000) (100644|000000) ([a-f0-9]{40,64}) ([a-f0-9]{40,64}) [AMD]",
+        fields[0],
+    )
+    if not header:
+        return set()
+    digests: list[str] = []
+    for mode, oid in zip(header.groups()[:2], header.groups()[2:]):
+        if mode == b"000000":
+            if oid.strip(b"0"):
+                return set()
+            digests.append("absent")
+            continue
+        if not oid.strip(b"0"):
+            return set()
+        size = int(run_git(root, "cat-file", "-s", oid.decode("ascii")))
+        if not 0 < size <= 32 * 1024 * 1024:
+            return set()
+        blob = run_git(root, "cat-file", "blob", oid.decode("ascii"), text=False)
+        assert isinstance(blob, bytes)
+        if not blob.startswith(b"%PDF-") or not blob.rstrip().endswith(b"%%EOF"):
+            return set()
+        digests.append(hashlib.sha256(blob).hexdigest())
+
+    encoded = "\0".join(("business-pdf-v1", path, *digests)).encode("utf-8")
+    return {(path, hashlib.sha256(encoded).hexdigest())}
+
+
 def diff_hunk_fingerprints(root: Path, path: str, *range_args: str) -> set[tuple[str, str]]:
-    """Return stable hashes for each textual zero-context diff hunk in one path."""
+    """Hash textual hunks or, for business PDFs only, the exact Git blob transition."""
+    if path.startswith("docs/business/") and path.endswith(".pdf"):
+        return business_pdf_fingerprint(root, path, *range_args)
     output = run_git(
         root,
         "diff",
@@ -1253,7 +1302,7 @@ def layered_hunk_scope_issues(
                     continue
                 fingerprints = diff_hunk_fingerprints(root, path, f"{start}...{end}")
                 if not fingerprints:
-                    return [f"{label} contains a path without a textual hunk fingerprint."]
+                    return [f"{label} contains a path without a supported content fingerprint."]
                 actual.update(fingerprints)
             if actual != selected_scope_hunks(layer_sections):
                 return [f"{label} committed hunk fingerprints do not match its selected CRLs."]
@@ -1618,7 +1667,7 @@ def historical_source_issues(
         return errors + ["Unable to inspect the historical source Attempt range."]
     declared_hunks = selected_scope_hunks(selected_sections)
     if non_text_paths:
-        errors.append("Historical source range contains a path without a textual hunk fingerprint.")
+        errors.append("Historical source range contains a path without a supported content fingerprint.")
     if source_hunks != declared_hunks:
         errors.append("Historical source hunk fingerprints do not exactly match the selected CRL Staged Commit Scope.")
     if generated_paths(source_paths):
@@ -1891,7 +1940,7 @@ def build_pre_commit_report(
                     )
                 )
         elif non_text_hunk_paths:
-            errors.append("Staged candidate contains a path without a textual hunk fingerprint.")
+            errors.append("Staged candidate contains a path without a supported content fingerprint.")
             checks.append(check_item("staged hunk fingerprints", "FAIL", ", ".join(non_text_hunk_paths)))
         else:
             declared_hunks = selected_scope_hunks(selected_sections)
@@ -2371,7 +2420,7 @@ def build_release_report(
             report["missing_hunks"] = []
             checks.append(check_item("committed hunk fingerprints", "PASS", "Historical source hunk scope was verified separately."))
         elif non_text_hunk_paths:
-            errors.append("Exact range contains a path without a textual hunk fingerprint.")
+            errors.append("Exact range contains a path without a supported content fingerprint.")
             checks.append(check_item("committed hunk fingerprints", "FAIL", ", ".join(non_text_hunk_paths)))
         elif "hunk_layers" in attempt.fields:
             layer_errors = layered_hunk_scope_issues(
