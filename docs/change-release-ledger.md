@@ -1,5 +1,96 @@
 # Change Release Ledger
 
+## CRL-20261209-001 — MZ-156 正式开发规范与换电脑恢复清单
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** 在门禁合并后由最新 Dev 起算的独立文档分支纳入正式规范和恢复清单，供 Miranda 本地审阅；收到明确同意前不得推送。
+- **Outcome:** 主仓库 docs/business 成为唯一正式规范；短版 AGENTS 指向总目录、岗位文档和完整的原仓库守则，并在根入口直接列出四项红线。
+
+### Implementation
+
+- 两份原规范逐文件对照；15 个正式文件完全一致。仓库工作目录独有的旧晨间清单不纳入，不从原位置删除。
+- 00 明确以仓库为准及新增文档同步要求；13 记录双仓、岗位窗口、技能来源和路径、本机验收归档与换机配置，仅列变量名。
+- 原 main AGENTS 完整保存在仓库守则，入口改为短版并直列红线；不删除原审批、只读及发布门禁。
+
+### Files / Areas
+
+- `AGENTS.md`
+- `docs/business/00-MZ 已确认业务规则与文档索引.md`
+- `docs/business/01-业务词典.md`
+- `docs/business/02-角色与权限.md`
+- `docs/business/03-UI设计规格与数据.md`
+- `docs/business/04-目录与开发设计规范.md`
+- `docs/business/05-数据结构规范.md`
+- `docs/business/06-接口规范与现有接口索引.md`
+- `docs/business/07-开发合并与发布流程.md`
+- `docs/business/08-测试与验收规范.md`
+- `docs/business/09-环境配置与隔离规范.md`
+- `docs/business/10-运维底线与故障处理.md`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/business/11-MZ 功能地图总览.pdf`
+- `docs/business/11-MZ 系统关系图更新版.md`
+- `docs/business/12-MZ 测试岗岗位规范.md`
+- `docs/business/13-换电脑恢复清单.md`
+- `docs/business/repository-safety-and-release.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 仅文档。无应用、配置、数据库或自动化改动；功能地图影响：无，未改变业务步骤、状态、角色或缺口。回退为撤销该文档改动，保留原本机副本。
+- 基线为 GitHub Root Dev `22fa2f7954a95ed8e70f134b84373a474c448bbf`（门禁 PR #485 合并提交）。独立分支 `docs/business-specs-dev` 目标为 Dev，获 Miranda 确认；推送需另行确认。
+
+### Validation
+
+- 两处 15 个正式文件以字节逐个核对一致（准备前）；候选保留其余 14 个原文件原样，00 新增索引和维护规则。原 main AGENTS 原样保留在新守则中。新增入口及 00／13 本地链接可解析。拟纳入文件、台账新增段和 12 页 PDF 文本／元数据均已检查，未发现要求排除的敏感信息。
+
+- 只继承 Dev 基线中的历史记录，不将旧 CRL 或后端代码纳入本改动；保留 main 候选供回查。修正 5 处仅影响源码空白的格式，不改变规则。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `AGENTS.md` — SHA-256: `c58c71d465863138c965bf3c7053631e78eda33ecac5b5fe74c8b4e1cfb504a8`
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — SHA-256: `5d1947640fce7ceae4008aa0dc693fd019128110076841fe1743a011d8046dfd`
+- `docs/business/01-业务词典.md` — SHA-256: `8b46171b58a10db35540cb48ea8d48c38bd8afa552c1f79a00a3e59ef29e07df`
+- `docs/business/02-角色与权限.md` — SHA-256: `7e552e7f2c9b53ec73596b67988a30538873704dc0795782733b74ca885dcadf`
+- `docs/business/03-UI设计规格与数据.md` — SHA-256: `962575cb7e37c9ccd74af31317efb452c14afc31928ab53375e3e3f1d9fd825f`
+- `docs/business/04-目录与开发设计规范.md` — SHA-256: `7680bb029807f80dd682145d70070bc020571a60b20b58eee23ba4a8b1e4ac56`
+- `docs/business/05-数据结构规范.md` — SHA-256: `190060eb33b70d5f5b76e3b97395527dfa515e4f3ac9851cdfccffbc7766dad5`
+- `docs/business/06-接口规范与现有接口索引.md` — SHA-256: `6823d96ca840a3e878b96e98b09f35ad77e4fbba9de76f0170f42eb18d102a80`
+- `docs/business/07-开发合并与发布流程.md` — SHA-256: `19422bcc1c0dd744ea7489a343394013c2c8a2d7884713f4f3bcb73656051497`
+- `docs/business/08-测试与验收规范.md` — SHA-256: `1cca83c2e7183dda27a97df93fd92a3455917342166e8ae8410b01e21a26ce55`
+- `docs/business/09-环境配置与隔离规范.md` — SHA-256: `423b7c94d794605574739ceb7acf3b8b8c411ddcba1b60436a51990e3e2c6db7`
+- `docs/business/10-运维底线与故障处理.md` — SHA-256: `17bf59e1d0ba0863ddfb3865995d3530c363e71e197a77a3727b9783146e69d7`
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `2941412c45bd149d037d4e7ae44234472d1de1fd2cf6c67a155033131f0af4cd`
+- `docs/business/11-MZ 功能地图总览.pdf` — SHA-256: `3ab74c0e1c15f3d77036f0b94713115852f790e6eadbf2cb0f9c8fd059e5be4f`
+- `docs/business/11-MZ 系统关系图更新版.md` — SHA-256: `ddfb66bb1aef698479266274bb8bfa19fd1325bad2c4edc50a22ca50f73b44d3`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `e78b559790f34b30ecbb8ac0b649de7c874763d4568f6de07b0d0699289578d0`
+- `docs/business/13-换电脑恢复清单.md` — SHA-256: `48ac05bce7fda9ca55269d7bd2f77a87a0712a6763103170ae8bedc833bfb625`
+- `docs/business/repository-safety-and-release.md` — SHA-256: `73696cecd638c3f23b97d52cb0498a8f8c0a1bc1b0efab1a7a959053f5819ec4`
+
+### Release Attempts
+
+#### RA-20261209-004
+
+- Repository: root
+- Selected CRLs: CRL-20261209-001
+- Selected CRL identities: root/CRL-20261209-001
+- Intended action: commit
+- Branch: docs/business-specs-dev
+- Base: origin/Dev@22fa2f7954a95ed8e70f134b84373a474c448bbf; fetched at 2026-12-09T11:11:22Z.
+- Candidate patch SHA-256: b7754d90c1174fc6e30ffae15cf1bf75cf13faf17d7419c9852fc1de23841718
+- Commit SHA: not committed at review.
+- Dependencies: none.
+- Required validation: PASS; 19/19 coverage, 18 fingerprints, pre-commit and diff-check passed. Document-only; no app, device or database test required.
+- Shared-hunk review: PASS; existing ledger rows unchanged, only this unit added.
+- Generated-file review: PASS; one declared static business-map PDF, scanned all pages and metadata; no generated code/cache.
+- Technical state: verified
+- User authorization: selected-for-commit; Miranda approved Dev-first and required a stop before push.
+- Independent review: GO for local commit only; fixed MZ Testing increment turn 01a25a8a-93ce-71b8-94ab-3703d382a905, exact staged fingerprint and 19 paths unchanged.
+- Action conclusion: GO; blockers: none for the local documentation commit. No push authorization.
+
 ## CRL-20261209-002 — Audit tracked business documents without bypassing commit scope
 
 - **Repository:** `root`
