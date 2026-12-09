@@ -91,6 +91,25 @@
 - Independent review: GO for local commit only; fixed MZ Testing increment turn 01a25a8a-93ce-71b8-94ab-3703d382a905, exact staged fingerprint and 19 paths unchanged.
 - Action conclusion: GO; blockers: none for the local documentation commit. No push authorization.
 
+#### RA-20261209-005
+
+- Repository: root
+- Selected CRLs: CRL-20261209-001
+- Selected CRL identities: root/CRL-20261209-001
+- Intended action: push
+- Branch: docs/business-specs-dev
+- Base: origin/Dev@22fa2f7954a95ed8e70f134b84373a474c448bbf; fetched at 2026-12-09T11:27:37Z.
+- Candidate patch SHA-256: b7754d90c1174fc6e30ffae15cf1bf75cf13faf17d7419c9852fc1de23841718
+- Commit SHA: fdd2097ce2d6863cc0c95f2460cd692a5fbe7a4e
+- Dependencies: none
+- Required validation: PASS; coverage 19/19, 18 exact non-ledger scope entries, whitespace clean, business PDF and sensitive-data review completed.
+- Shared-hunk review: PASS; only the new documentation CRL is added, existing Dev ledger entries are unchanged; this receipt touches only the same CRL.
+- Generated-file review: PASS; declared static 12-page business-map PDF, text and metadata checked; no generated code or cache.
+- Technical state: committed; the content commit and non-ledger fingerprint were independently matched.
+- User authorization: approved-for-push; Miranda explicitly approved the reviewed docs branch for a Dev PR only, not automatic merge or main.
+- Independent review: GO for the exact content push; fixed MZ Testing turn 01a25a8f-4e85-7626-a0e7-2fbb3c5b2c2d. Final ledger-only receipt is covered by the exact range gate.
+- Action conclusion: GO; blockers: none for the reviewed push scope, conditional on final exact-range guard success.
+
 ## CRL-20261209-002 — Audit tracked business documents without bypassing commit scope
 
 - **Repository:** `root`
