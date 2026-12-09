@@ -69,6 +69,25 @@
 - Independent review: GO for local commit only; fixed MZ Testing receipt turn 01a25a61-902a-7357-83b7-04e0477f7910 for this exact content fingerprint.
 - Action conclusion: GO; blockers: none for the tooling-only local commit. Document candidate remains blocked separately.
 
+#### RA-20261209-003
+
+- Repository: root
+- Selected CRLs: CRL-20261209-002
+- Selected CRL identities: root/CRL-20261209-002
+- Intended action: push
+- Branch: tooling/business-docs-gate
+- Base: origin/Dev@f9ebfcff74576f021e6fccc7712927acd21a39af; fetched at 2026-12-09T10:52:26Z.
+- Candidate patch SHA-256: 12bf0446e4d91b39265e8a69f4b4bfa245cf6946fb239175bff17b9eecf9038c
+- Commit SHA: 39540a76d5b131bd2bae89c713b32b0c3b5bdd53
+- Dependencies: none
+- Required validation: PASS; 65/65 independent checks, negative controls blocked, exact three-file range coverage and diff check passed.
+- Shared-hunk review: PASS; all code and test hunks are restricted to one selected CRL. Only this release record follows the reviewed content commit.
+- Generated-file review: PASS; no generated or sensitive files in the selected scope.
+- Technical state: committed; content commit and non-ledger fingerprint independently matched.
+- User authorization: approved-for-push; Miranda confirmed the exact tooling branch and reviewed content for a Dev PR, not docs or merge.
+- Independent review: GO for exact content push (fixed MZ Testing turn 01a25a6f-0ff3-7150-9e7d-d15d2caa40ff); the final committed receipt is verified separately by the range gate.
+- Action conclusion: GO; blockers: none for the reviewed scope. Execute no push unless the final exact range report passes.
+
 ## CRL-20261205-003 — PR #480 executable Guest Site regression mapping
 
 - **Repository:** `root`
