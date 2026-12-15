@@ -1,5 +1,73 @@
 # Change Release Ledger
 
+## CRL-20261216-001 — MZ-181 前端测试类型门禁修正候选
+
+- **Repository:** `root`
+- **Status:** local-candidate; fixed MZ QA ledger recheck pending
+- **Request:** 只以语义等价写法消除精确 Root Dev 基线上的两条前端测试 TypeScript 诊断：`profileDocumentPreview.test.ts` 的 `afterEach` 回调返回值，以及 `recurringPaymentRules.test.ts` 零金额固定消耗品夹具的 excess-property 诊断；不得改变测试行为、产品代码、其它断言、类型定义或门禁。
+- **Outcome:** 精确基线的两条 `tsc` 诊断在本地候选中清零；原 profile mock 生命周期、零金额输入、`monthKey`、`toBe(true)` 和全部测试入口／断言保持。仅本地候选，未提交、推送、合并或上线。
+
+### Implementation
+
+- 将 `afterEach(() => vi.restoreAllMocks())` 改为块体，仍只调用同一个 `vi.restoreAllMocks()`；没有新增或删除 hook、mock 或断言。
+- 将原内联 `{ ...fixedConsumables, amount: 0 }` 提为具名 `zeroAmountFixedConsumables: typeof fixedConsumables`，仍由同一个 spread 与 `amount: 0` 构成并传入原函数；没有 `any`、类型强转、忽略指令、`skip` 或 `only`。
+- 没有修改产品代码、API、数据、角色、入口、权限、测试数量、依赖、lockfile 或自动门禁。
+
+### Files / Areas
+
+- `frontend/src/app/finance/settlements/profileDocumentPreview.test.ts`
+- `frontend/src/lib/recurringPaymentRules.test.ts`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 精确基线／HEAD：Root Dev `d054405eab173b185009a99c7dd3beea6f4c4dee`；独立候选目录 `/Users/zhishi/Documents/Codex/active/mz181-typecheck-tests-dec16`。
+- 功能地图影响：无。两处只修测试 TypeScript 表达形式，测试行为、用户界面、业务流程、入口、角色权限、数据合同和闭环缺口均不变，因此不修改 11 功能地图。
+- 复用与候选 manifest／lock 逐字节一致的既有只读依赖树；未安装或升级依赖。回退为撤销本 CRL 及两处测试语法改写，无数据回滚。
+
+### Validation
+
+- 独立 QA 在同一精确候选验证：基线 `tsc --noEmit --pretty false --incremental false` 退出码 `2`，仅 TS2322 与 TS2353；候选同命令退出码 `0`、无输出。
+- 两文件专项在基线与候选均为 `2` 文件／`12/12` 用例通过；完整前端测试在基线与候选均为 `68` 文件／`401/401` 用例通过，测试数量未减少。
+- 独立 production build 在仓外临时副本完成 Next.js `14.2.33` 编译、lint/type 阶段、`96/96` 静态页与 trace，退出码 `0`。基线 build 不作为负控；测试文件诊断以独立 `tsc` 旧红新绿为准。
+- 固定测试岗回执：`/Users/zhishi/Documents/MZ 验收记录/MZ-181/qa-independent-20261216T082258+1100/mz181-类型门禁候选独立验收.md`。回执确认代码与自动测试层通过，并因本 CRL 当时缺失判定本地提交 NO-GO；本台账补齐后仍须固定 QA 核对精确三文件候选，不能自行宣称整体可提交。
+
+### Candidate Fingerprints
+
+- `frontend/src/app/finance/settlements/profileDocumentPreview.test.ts` — SHA-256: `be73f07dd60586d612f1056c752a4994f08ead068536c6636e9edbcf67d71dd8`
+- `frontend/src/lib/recurringPaymentRules.test.ts` — SHA-256: `d675d15c7c59347f10ba095eea4888cb63a96f44160db546fbef152bc48f378b`
+- 基线指纹分别为 `10cff909c047144730a700bcb7fb769c7c335cfefe18cfe3dce802c48d3463c8` 与 `91a63830410d0b55d16c7cb487db8e145b3b63e3adac7f019aeb87c58b47b7d6`；本轮台账补录前后两份测试候选指纹未变。
+- Untracked review: none. 工作区除上述两份测试和本 CRL 台账外无其它候选文件、依赖树、构建输出、缓存、密钥或数据。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** none
+- `frontend/src/app/finance/settlements/profileDocumentPreview.test.ts` — SHA-256: `c79988540ba727b931a035131efcbd9c7ffac0f8ca7e4f9a81e67ee22816cf35`
+- `frontend/src/lib/recurringPaymentRules.test.ts` — SHA-256: `0ba3dc42de175ef37506f841a223204b30e9edf5d129fd838fdfeacfde6c36d6`
+- `frontend/src/lib/recurringPaymentRules.test.ts` — SHA-256: `39a1cbd0b140289b1282f17348ed88e5a2d2cb4d5f7e49585cab20fb8643c741`
+
+### Release Attempts
+
+#### RA-20261216-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261216-001`
+- Selected CRL identities: `root/CRL-20261216-001`
+- Intended action: local commit only
+- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; remote verified at `2026-12-15T21:54:02Z`.
+- Candidate patch SHA-256: `38134e61362f5530162a873603b33c44092b6f587ec94886592c6913fe540505` over the exact two non-ledger test changes.
+- Candidate content commit: `not committed`.
+- Branch: `codex/mz181-typecheck-tests-dec16`, targeting `Dev`.
+- Dependencies: no dependency or lockfile changes; existing fixed-QA evidence used Node `20.19.4` arm64 with matching manifest/lock. No MZ-179 runtime is used by this release preparation.
+- Validation evidence: fixed QA receipt `/Users/zhishi/Documents/MZ 验收记录/MZ-181/qa-independent-20261216T082258+1100/mz181-类型门禁候选独立验收.md`; baseline `tsc` exit `2` with exactly two diagnostics, candidate exit `0`; targeted `12/12`, full `401/401`, isolated build `96/96`. The two test file fingerprints remain unchanged; this final ledger identity still requires fixed-QA binding.
+- User authorization: `selected-for-commit`; Miranda instructed at 2026-12-16 08:50 AEDT that MZ-181, MZ-143, MZ-178 and MZ-179 may be locally committed as one approved batch, while code push remains excluded. This attempt selects only MZ-181 and does not authorize code push, PR, merge, deployment or OTA.
+- Technical state: `candidate`.
+- Independent review: `GO for local commit` — fixed MZ QA independently bound the exact three-file staged candidate and completed the formal release review in `/Users/zhishi/Documents/MZ 验收记录/MZ-181/qa-staged-binding-20261216T090531+1100/mz181-RA-20261216-001-独立发布审查.md`; no P0/P1/P2 findings, and the GO is limited to this exact local commit with non-ledger patch SHA-256 `38134e61362f5530162a873603b33c44092b6f587ec94886592c6913fe540505`.
+- Action conclusion: `GO for local commit` after this ledger-only review closeout is staged and the exact pre-commit gate remains green; push, PR, merge, deployment, OTA and production actions remain unauthorized.
+- Remote actions: `not pushed`; PR `not created`; merge `not performed`; deployment/OTA `not run`; device/production verification `not applicable` for this test-only syntax change.
+
 ## CRL-20261209-001 — MZ-156 正式开发规范与换电脑恢复清单
 
 - **Repository:** `root`
