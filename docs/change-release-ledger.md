@@ -57,19 +57,39 @@
 - Repository: `root`
 - Selected CRLs: `CRL-20261215-004`, `CRL-20261215-002`, `CRL-20261215-003`, `CRL-20261216-005`
 - Selected CRL identities: `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`, `root/CRL-20261216-005`
-- Intended action: one combined local commit only; not performed
+- Intended action: one combined local content commit only; completed locally after the ledger-structure replacement
 - Branch: `codex/mz143-178-179-crl005-formal-dec16`
 - Base: local integration parent `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`, created from `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`
 - Candidate patch SHA-256: `a1c935829b24f31256ad327fd594cbc8574ec3e4e8e77f62b0dcbce1f4266bdc`; exact nine-path temporary-index candidate excluding ledger metadata
-- Commit SHA: not committed
+- Commit SHA: `35cb19a2e8e7c6a70e30efcf5e76213440a3e47a`
 - Dependencies: `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`; no package or lockfile changes
 - Required validation: `PASS` for exact CRL-005 standard frontend `404/404`, formal Node 20.19.4 TypeScript exit `0`, ledger coverage, diff check and four-CRL temporary-index pre-commit over 9 paths／43 hunks; Fast and Full remain `NOT VERIFIED`
 - Shared-hunk review: `PASS` for mechanical scope: the three new regression files combine their product CRL and CRL-005 harness content in one Git hunk, declared under both related units; the final independent reviewer must still verify behavior and ownership
 - Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log or production data is selected
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `selected-for-commit`; Miranda at 2026-12-16 14:35:21 AEDT explicitly selected MZ-143／178／179 and `root/CRL-20261216-005` as one combined local commit in ChatGPT approval receipt `Sentinel_9353f3313f7c8191bcb25f6c9a34364c`. This does not authorize push, PR, merge, remote CI dispatch or deployment.
 - Independent review: `GO for this exact combined local commit`; fixed MZ QA in turn `01a27ce5-cc79-7562-a1ce-e140b75fbdee` independently matched the parent, complete and non-ledger fingerprints, 9 paths／43 non-ledger hunks, all four CRLs, three browser-test source files and the shared helper. The review reuses the already-bound browser behavior evidence and does not claim Fast or Full passed.
-- Action conclusion: `GO for one combined local commit` after explicit-path staging and the normal-index exact four-CRL pre-commit remains green. Fast and Full remain `NOT VERIFIED` for later remote release gating; push, PR, merge, remote CI dispatch, deployment and production actions remain unauthorized.
+- Action conclusion: `GO; completed` for the combined local content commit. The original `5f0c9ec...` is preserved under `refs/codex/backups/mz143-178-179-crl005-5f0c9ec`; replacement `35cb19a...` changes only the two sibling `Release Attempts` structures, retains the reviewed non-ledger fingerprint and passed the full nine-path pre-commit. Fast and Full remain `NOT VERIFIED`; this attempt did not itself perform push, PR, merge, remote CI dispatch, deployment or production actions.
+
+#### RA-20261216-008
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261216-001`, `CRL-20261215-004`, `CRL-20261215-002`, `CRL-20261215-003`, `CRL-20261216-005`
+- Selected CRL identities: `root/CRL-20261216-001`, `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`, `root/CRL-20261216-005`
+- Intended action: `push`; one pull request to `Dev`, not yet performed
+- Branch: `codex/mz143-178-179-crl005-formal-dec16`
+- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; fetched and verified unchanged at 2026-12-16 14:41:37 AEDT
+- Candidate patch SHA-256: `0515902049227a7363a290bfe4ba191c9b69326d51a4af06ac548c2f909e3294`; exact `origin/Dev...35cb19a2e8e7c6a70e30efcf5e76213440a3e47a` non-ledger range containing the independent MZ-181 parent and the four-CRL child content commit
+- Commit SHA: `35cb19a2e8e7c6a70e30efcf5e76213440a3e47a`; parent content commit `2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88` contains only `root/CRL-20261216-001`
+- Dependencies: none
+- Required validation: `PASS` for pre-push local evidence. MZ-181 retains its exact QA-bound TypeScript, 12/12, 401/401 and isolated 96/96 build evidence; the four-CRL child retains TypeScript exit `0`, standard frontend `404/404`, 9-path／43-hunk pre-commit and clean replacement content commit. Fast is not yet run for this remote head and must run automatically on the `Dev` pull request; the workflow's Full job is intentionally deferred on pull requests and runs only on a resulting `Dev` or `main` push.
+- Shared-hunk review: `PASS`; the two local content commits are consecutive descendants of the unchanged Dev base, MZ-181 touches only its two reviewed test files plus ledger, and the child replacement changes only the MZ-178／179 sibling receipt structures while retaining the prior nine-path／43-hunk non-ledger scope.
+- Generated-file review: `PASS`; the exact 11-path outbound range contains no dependency tree, build output, cache, screenshot or raw log.
+- Technical state: `committed`
+- User authorization: `approved-for-push` for the post-receipt head on this branch and one PR to `Dev`; Miranda at 2026-12-16 14:55:30 AEDT explicitly approved “只补台账后推送并开 Dev PR”, ChatGPT receipt `Sentinel_1c372ddd8df081919170684b540ded4f`. The approval excludes Dev direct push, merge, deployment, OTA and manual workflow dispatch.
+- Independent review: `GO`; fixed QA in turn `01a27d02-7556-72ad-adb7-b8d04dc08ec6` independently rebound replacement content commit `35cb19a2e8e7c6a70e30efcf5e76213440a3e47a`, confirmed only four ledger-structure lines under each of MZ-178／179 changed from the prior content commit, matched all 43 non-ledger hunks, recomputed the complete outbound non-ledger fingerprint `0515902049227a7363a290bfe4ba191c9b69326d51a4af06ac548c2f909e3294`, and allowed the bound 404/404 plus TypeScript evidence to carry forward.
+- Action conclusion: `GO for push`; blockers: none. This ledger-only receipt must still pass its exact pre-commit and the committed range must pass release-report before the authorized branch push and one `Dev` PR; no direct Dev push, merge, deployment or manual workflow dispatch is authorized.
+- Remote／PR evidence: fresh public GitHub inspection found no existing PR or remote branch for this head name; `quality.yml` automatically runs Fast on a `Dev` PR, defers actual Full until a resulting `Dev`／`main` push, and may coexist with an external non-production preview without authorizing any manual or production deployment.
 
 ### Risks / Release Notes
 
@@ -145,6 +165,8 @@
 - Independent review: `GO for local commit` — fixed MZ QA independently bound the exact three-file staged candidate and completed the formal release review in `/Users/zhishi/Documents/MZ 验收记录/MZ-181/qa-staged-binding-20261216T090531+1100/mz181-RA-20261216-001-独立发布审查.md`; no P0/P1/P2 findings, and the GO is limited to this exact local commit with non-ledger patch SHA-256 `38134e61362f5530162a873603b33c44092b6f587ec94886592c6913fe540505`.
 - Action conclusion: `GO for local commit` after this ledger-only review closeout is staged and the exact pre-commit gate remains green; push, PR, merge, deployment, OTA and production actions remain unauthorized.
 - Remote actions: `not pushed`; PR `not created`; merge `not performed`; deployment/OTA `not run`; device/production verification `not applicable` for this test-only syntax change.
+
+- `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
 
 ## CRL-20261215-004 — MZ-143 检查员组内清洁员卡相邻显示
 
@@ -223,6 +245,8 @@
 - User authorization: `selected-for-commit`; Miranda authorized the MZ-143／178／179 local commit batch at 2026-12-16 08:50 AEDT and, at 09:49:58 AEDT, authorized only one read-only MZ-065 dependency reuse for the Fast gate. Neither instruction authorizes a second Fast attempt, push, PR, merge, deployment or production writes.
 - Independent review: `NOT VERIFIED` for this exact formal temporary-index snapshot. Earlier fixed-QA receipts bind the product behavior and the public test snapshot, but a final release review must bind the formal parent, ledger and exact candidate fingerprint.
 - Action conclusion: `BLOCKED`; blockers: the standalone three-unit snapshot omits the required CRL-005 serialization fix and has no exact formal-snapshot independent release review. Its temporary-index scope is prepared only to establish identity; no commit is authorized from this snapshot.
+
+- `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
 
 ### Risks / Release Notes
 
@@ -308,7 +332,7 @@
 
 ### Release Attempts
 
-- None yet.
+- `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
 
 ## CRL-20261215-003 — MZ-179 房源待修待维护显示分组候选
 
@@ -381,7 +405,7 @@
 
 ### Release Attempts
 
-- None yet.
+- `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
 
 ## CRL-20261209-001 — MZ-156 正式开发规范与换电脑恢复清单
 
