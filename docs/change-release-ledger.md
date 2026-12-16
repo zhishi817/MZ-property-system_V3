@@ -1,5 +1,83 @@
 # Change Release Ledger
 
+## CRL-20261216-005 — Serialize the three Task Center browser regressions with a workspace lease
+
+- **Repository:** `root`
+- **Status:** verified formal local combination candidate selected for one combined local commit; exact temporary-index pre-commit and TypeScript pass; uncommitted and not pushed, dispatched, merged or deployed
+- **Updated:** 2026-12-16 AEDT
+- **Request:** Keep the existing MZ-143, MZ-178 and MZ-179 real Task Center browser tests obligatory in Fast and Full while preventing their Next development servers from concurrently writing the same `frontend/.next` output. All other Vitest files must remain parallel; product behavior, fixtures, assertions, permissions and existing test timeouts must not change.
+- **Outcome:** Only the three Next-spawning Task Center browser files acquire one atomic lease keyed to the real frontend workspace before starting Next. The lease remains held through the test and until the detached Unix process group no longer exists after `SIGTERM`; all other Vitest files and the standard runner remain unchanged.
+
+### Implementation
+
+- Previous behavior: the three files ran in separate Vitest workers against the same real frontend workspace and each returned immediately after sending `SIGTERM`; the public test snapshot showed the MZ-179 page timing out after concurrent Next activity.
+- New behavior: a test-only helper resolves `realpath(process.cwd())`, hashes that workspace identity, and atomically creates a dedicated lock directory under the OS temporary directory. Contenders poll every 100 ms for at most 75 seconds and fail explicitly if the lease remains held; they never delete or replace another process's lock.
+- Release behavior: the owner records a random token and releases only a matching lease. Shutdown targets only the detached group keyed by the direct child's PID, waits until a signal-0 probe returns `ESRCH`, and treats permission or any other probe error as failure. A direct CLI exit cannot release while another member remains; shutdown or ownership failure deliberately keeps the lease.
+- MZ-179 resource cleanup: its test-owned fixed-clock directory is wrapped in an outer `finally`; lock acquisition or process-group shutdown failure still removes that directory without releasing the lease early or swallowing the original failure.
+- Key decisions: no runner or gate config, global serialization, retry, timeout increase, assertion, fixture, product-source, dependency or stale-lock cleanup change was added. The three existing `it` blocks remain unchanged in count.
+
+### Files / Areas
+
+- `frontend/test/taskCenterBrowserProcess.ts` — new test-only atomic workspace lease and awaited detached process-group shutdown helper.
+- `frontend/src/app/task-center/taskCenterCleanerAdjacencyDisplay.test.ts` — use the shared awaited shutdown helper; fixture, assertions and 120-second timeout unchanged.
+- `frontend/src/app/task-center/taskCenterSelfCompleteDisplay.test.ts` — use the shared awaited shutdown helper; fixture, assertions and 120-second timeout unchanged.
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts` — use the shared helper and always clean its fixed-clock temporary directory; fixture, assertions and 180-second timeout unchanged.
+
+### Impact / Dependencies
+
+- API, database, migration, product runtime, permission, package, lockfile and configuration: none.
+- Related units: `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`; local parent dependency `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`.
+- Function map impact: none; this changes only local/CI test scheduling and child-process cleanup.
+- The separate public-test-only CI unit, receipt and workflow change are explicitly excluded from this formal candidate.
+
+### Validation
+
+- Exact source handoff patch SHA-256 `3434b436bf7c2fa1be7571751dbb3eb1ecfe18546ebc3f43f955dccdcfe87e85`; its four non-ledger final files are reproduced byte-for-byte here. The handoff ledger was not copied because it was based on the public test-only snapshot.
+- Fixed MZ QA reviewed the round-three behavior. DQM ran the unchanged standard `npm test` against the exact round-three source and obtained `404/404`, coverage thresholds unchanged, three Next groups non-overlapping, 63.13 seconds and exit `0`.
+- The prior public test snapshot run `49694254442` installed matching Chromium but finished `403/404` in both Fast and Full at the MZ-179 page wait, establishing the concurrency failure this unit addresses. It is evidence for the failure, not a formal-candidate green gate.
+- Test-only helper self-check under Node 20.19.4 held the lease until a delayed same-group worker disappeared and then released it; exit `0`.
+- Formal isolated candidate TypeScript with Node `20.19.4 arm64`, exact byte-matched manifest／lock dependencies and `tsc --noEmit --pretty false --incremental false`: exit `0`, no diagnostics; the temporary dependency link was removed afterward.
+- Exact four-CRL temporary-index pre-commit: 9 paths, 43 non-ledger hunks, no untracked or unselected path, exit `0`. The normal Git index remains empty.
+- Fast and Full remain `NOT VERIFIED`: the source-only isolated worktree has no backend, frontend or mobile dependency tree; prior authorization to borrow MZ-065 backend dependencies was single-use and was not reused, and no install is authorized. The Mac's prior Chromium permission failure was not retried. No extra standalone three-file browser rerun is required.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared using an isolated temporary index; the normal index remains untouched
+- **Untracked review:** none in the temporary index; the declared helper is included in the exact candidate
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts` — SHA-256: `0333fe12bb8219f3df452e8ffe5af2a700618f7783b017751e172e3f146bf78b`
+- `frontend/src/app/task-center/taskCenterCleanerAdjacencyDisplay.test.ts` — SHA-256: `63162f0914e390c994a72f391eb2e74c346ad6e7962a8c27af91dad91e3789a9`
+- `frontend/src/app/task-center/taskCenterSelfCompleteDisplay.test.ts` — SHA-256: `de4e0e2aba954b9eceed8ee642a26c956a57678774141609f50120a44ca4c03d`
+- `frontend/test/taskCenterBrowserProcess.ts` — SHA-256: `72fc6e77ed47cd0091ea39d9b24368e84ac11f123db96e83ba3c68bf885b7562`
+
+### Release Attempts
+
+#### RA-20261216-007
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261215-004`, `CRL-20261215-002`, `CRL-20261215-003`, `CRL-20261216-005`
+- Selected CRL identities: `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`, `root/CRL-20261216-005`
+- Intended action: one combined local commit only; not performed
+- Branch: `codex/mz143-178-179-crl005-formal-dec16`
+- Base: local integration parent `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`, created from `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`
+- Candidate patch SHA-256: `a1c935829b24f31256ad327fd594cbc8574ec3e4e8e77f62b0dcbce1f4266bdc`; exact nine-path temporary-index candidate excluding ledger metadata
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`; no package or lockfile changes
+- Required validation: `PASS` for exact CRL-005 standard frontend `404/404`, formal Node 20.19.4 TypeScript exit `0`, ledger coverage, diff check and four-CRL temporary-index pre-commit over 9 paths／43 hunks; Fast and Full remain `NOT VERIFIED`
+- Shared-hunk review: `PASS` for mechanical scope: the three new regression files combine their product CRL and CRL-005 harness content in one Git hunk, declared under both related units; the final independent reviewer must still verify behavior and ownership
+- Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log or production data is selected
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; Miranda at 2026-12-16 14:35:21 AEDT explicitly selected MZ-143／178／179 and `root/CRL-20261216-005` as one combined local commit in ChatGPT approval receipt `Sentinel_9353f3313f7c8191bcb25f6c9a34364c`. This does not authorize push, PR, merge, remote CI dispatch or deployment.
+- Independent review: `GO for this exact combined local commit`; fixed MZ QA in turn `01a27ce5-cc79-7562-a1ce-e140b75fbdee` independently matched the parent, complete and non-ledger fingerprints, 9 paths／43 non-ledger hunks, all four CRLs, three browser-test source files and the shared helper. The review reuses the already-bound browser behavior evidence and does not claim Fast or Full passed.
+- Action conclusion: `GO for one combined local commit` after explicit-path staging and the normal-index exact four-CRL pre-commit remains green. Fast and Full remain `NOT VERIFIED` for later remote release gating; push, PR, merge, remote CI dispatch, deployment and production actions remain unauthorized.
+
+### Risks / Release Notes
+
+- An abnormal owner exit or process group that does not disappear intentionally leaves the hashed lock in place; later target tests fail at the bounded deadline instead of deleting an unverified lock or running concurrently.
+- Rollback removes the test-only helper and restores the three prior shutdown blocks; no data rollback.
+- Sensitive-information review: synthetic test names and process-control code only; no credential, `.env`, customer data, production URL or database access.
+- Git state: isolated, unstaged and uncommitted; not pushed, dispatched, merged or deployed.
+
 ## CRL-20261216-001 — MZ-181 前端测试类型门禁修正候选
 
 - **Repository:** `root`
@@ -67,6 +145,243 @@
 - Independent review: `GO for local commit` — fixed MZ QA independently bound the exact three-file staged candidate and completed the formal release review in `/Users/zhishi/Documents/MZ 验收记录/MZ-181/qa-staged-binding-20261216T090531+1100/mz181-RA-20261216-001-独立发布审查.md`; no P0/P1/P2 findings, and the GO is limited to this exact local commit with non-ledger patch SHA-256 `38134e61362f5530162a873603b33c44092b6f587ec94886592c6913fe540505`.
 - Action conclusion: `GO for local commit` after this ledger-only review closeout is staged and the exact pre-commit gate remains green; push, PR, merge, deployment, OTA and production actions remain unauthorized.
 - Remote actions: `not pushed`; PR `not created`; merge `not performed`; deployment/OTA `not run`; device/production verification `not applicable` for this test-only syntax change.
+
+## CRL-20261215-004 — MZ-143 检查员组内清洁员卡相邻显示
+
+- **Repository:** `root`
+- **Status:** unstaged local combination candidate; fixed-QA combination review and the one authorized local Fast attempt are NO-GO; not committed, pushed, merged or deployed
+- **Request:** 网页任务安排先保留检查员分组，再让同一检查员组内同一清洁员的任务集中相邻，包括原先分属不同子行或优先显示段的卡；急单继续醒目标记，不改变真实清洁顺序号、派工、任务 ID、保存、拖动、日期或其他业务规则。
+- **Outcome:** 两个检查员组各自按清洁员首次出现顺序做纯显示投影；同一清洁员卡相邻且不跨检查员。急单、清洁／检查顺序号、派工与任务 ID 仍使用原任务对象，保存继续基于底层真实行。
+
+### Implementation
+
+- 新增 `projectInspectorRowByCleaner`：对已属于同一检查员行的扁平可见任务按清洁员稳定聚合，跨原子行与视觉优先段显示；无清洁员或不适用的卡各自保留独立显示组。函数返回新数组，不修改任务对象或来源数组。
+- 任务安排页只在有检查员指派的 `final_group` 显示行调用该投影；不对其他行应用，也不改变 `allRows`、拖放处理、保存序列化、顺序号、派工或任务 ID。急单不再占用固定画面槽位，但原 `urgency` 与 badge 未修改，仍由既有卡片组件醒目显示。
+- 保留旧 `groupInspectorRowByCleaner`、旧底层排序／拖放逻辑及所有既有测试。Miranda 于 23:44 批准只修订本单唯一新增回归；该同一测试现在启动随机 loopback Next 页面、拦截纯合成 API 并读取真实 `/task-center` DOM，覆盖两个检查员、交错清洁员、跨子行／显示段和急单标记，不再直接调用 helper。没有增加第二条测试、修改旧测试或门禁。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx`
+- `frontend/src/app/task-center/taskCenterDisplay.ts`
+- `frontend/src/app/task-center/taskCenterCleanerAdjacencyDisplay.test.ts`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 功能地图：M05 补记同一检查员组内清洁员卡相邻、急单标记保留，以及不跨检查员、不迁移真实任务／派工／顺序号／保存对象；明确为 MZ-143 本地候选，未合并、未上线。
+- API、后端、数据库、权限、业务状态、日期、派工、配置与依赖均无变化。回退为丢弃本 CRL 的五个本地候选文件改动。
+- 基线 Root Dev／HEAD／本地 `origin/Dev` 均为 `d054405eab173b185009a99c7dd3beea6f4c4dee`。固定 QA 已证明本页运行链路字节匹配正式 main `64d92ed5c99b9c9b3ca9506c4d96fff60f830890`，但两提交本身分叉；本候选不宣称整仓 main 基线。
+- 依赖复用 `/Users/zhishi/Documents/trae_projects/MZ Property System/frontend/node_modules`，没有安装或升级。候选 `package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`；候选与依赖来源 lock 均为 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`。依赖来源 `package.json` 只少七条测试脚本，不改变安装树。
+
+### Validation
+
+- 固定 QA 2026-12-15 23:36–23:39 已独立确认产品真实网页行为通过，但退回原唯一测试：它只调用 helper，无法保护页面接线；回执 `/Users/zhishi/Documents/MZ 验收记录/MZ-143/qa-independent-20261215T233614+1100/mz143-独立验收.md`。
+- 修订后的同一新回归：当前候选真实 `/task-center` DOM 为 1/1 通过，exit 0。一次性负控使用精确基线页面、保留候选 helper 与同一测试，DOM 仍为 `A-X-01 → A-其他-01 → A-X-02`（B 组同样交错），1/1 失败、exit 1；因此能拦截“helper 存在但页面未调用”的接线回归。相关既有＋新增为 2 files／19 tests，exit 0；没有修改任何旧测试或门禁。
+- 完整前端 `npm run test`：69 files／402 tests，exit 0；`npm run lint` exit 0，仅仓库既有 warning。完整 `tsc --noEmit --pretty false` exit 2，仅两项 Dev 基线测试类型错误：`profileDocumentPreview.test.ts:12` 与 `recurringPaymentRules.test.ts:77`；本单文件无新增类型错误，不报整体类型绿。
+- 回环 Chromium 合成页 `/task-center`：1440×1000 与 700×900 均按检查员 A／B 分组，各组显示 `X-01 → X-02 → 其他-01 → 其他-02`；两张急单仍显示“急单”，清洁／检查顺序号 1–8 未改，窄屏无横向溢出。确定性 HTML5 拖拽后仅向合成 `/api/task-center/save-board` 发送一次 payload，八个任务 ID 完整、检查员行归属不变、`cleaning_assignments` 为空；刷新后投影稳定。外部请求、未声明写请求与页面错误均为 0。
+- 完整自动入口已执行修订后的真实页面测试：`npm run test` 69 files／402 tests，exit 0；`npm run lint` exit 0，仅既有 warning。完整 `tsc --noEmit --pretty false` exit 2，仍仅原两条基线测试类型错误，本单文件无新增类型错误。
+- 候选 SHA-256：`page.tsx` `0bbcc0bbffaef9c42200dcd9ee6000fc2e38b1bb72e7642adbe3a088409140e2`；`taskCenterDisplay.ts` `d8a71115bf9445e017e91cebb397d914f657ccd2055f5a60eee3389d16a0b186`；唯一新增测试 `63c26e1a8baad23eeafb1184a17e7a6064830d7d0230a9663838b660d4e4a186`；M05 `aee6a7a228ee54ec2529bdc4e22a6da269202527763c2ec803f74d5aba04d27e`。产品两文件和功能地图与独立验收时指纹完全不变；`git diff --check` exit 0。
+- 初轮产品证据：`/Users/zhishi/Documents/MZ 验收记录/MZ-143/frontend-candidate-20261215T231902+1100/`；独立验收如上；唯一测试修订原始证据：`/Users/zhishi/Documents/MZ 验收记录/MZ-143/frontend-test-revision-20261216T000339+1100/`。真实账号、真实排班、正式 API／数据库、生产环境、提交、推送和部署均未执行；修订后尚待固定 QA 增量复验。
+- 固定 QA 最终增量复验：`/Users/zhishi/Documents/MZ 验收记录/MZ-143/qa-test-revision-20261216T002609+1100/mz143-唯一回归接线独立复验.md`；真实旧页面 DOM 红、当前候选真实页面绿，完整入口明确执行该唯一测试。原候选产品页、helper、地图指纹未变。
+- 2026-12-16 组合候选在 `codex/mz143-178-179-combined-dec16` 逐 hunk 接入；组合页真实 DOM 仍为 A/B 两个检查员各自 `X-01 → X-02 → 其他-01 → 其他-02`，两张急单标记、顺序号 1–8 和八个真实 task ID／来源行在合成拖放、一次保存及刷新后保持。组合产品指纹：`page.tsx` `e148300f1e2e020e96f9e1564a871327c6ffeb990e688a42e08ac11b44c06d73`；`taskCenterDisplay.ts` `92e5bfa1ddc08ff42adda2ed27ebf53f089b9e670bc006e16a7c1a491cf1614c`；本单唯一测试仍为 `63c26e1a8baad23eeafb1184a17e7a6064830d7d0230a9663838b660d4e4a186`。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `10e6e1ff90543e4aa8ad5875bb5f8d5a341d105f8942a839dc98c5c5ee5174ee`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f0e42c67cd793c3d523a0e000667da04dd508f5a5019596a945aeab4fc7637a5`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `284402c1b93f45339a39942cea0ab71df5629a96f84bc9d897b056ee9deea44e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `abc3eceb62369386012843bb1a34ed2aa196282fcd1ea3a96ee6eb504ad5cac7`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `d5d7f85161e216046c787d3bb85640e30a32fb97c93ebf30d3f7d3aefdd6eeeb`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `19114bc42e595d799680b5844364fc76d89013c3c0ce8aee933d9ab3a3ce7cd8`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `6abe2a762dd8cffdcca0aaa50377c782be842e64594b9b85937b34f9d38766f1`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `98a00e0c931f137ea976042f9875e6736b020f62dc7e690a12fe5fbf498c2ae7`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f137cbe7bb012876215d8d3ecc9d76a527f359a94d8f7493318374a3af654978`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `8d8c6cd9a29ebe5fc6b519d5ac5bd791bc0c5dbdd189f19ace2a3206eae83290`
+- `frontend/src/app/task-center/taskCenterCleanerAdjacencyDisplay.test.ts` — SHA-256: `63162f0914e390c994a72f391eb2e74c346ad6e7962a8c27af91dad91e3789a9`
+
+### Release Attempts
+
+#### RA-20261216-002
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261215-004`, `CRL-20261215-002`, `CRL-20261215-003`
+- Selected CRL identities: `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`
+- Intended action: local commit only; not performed in this preparation turn
+- Branch: `codex/mz143-178-179-combined-dec16`
+- Base: local integration parent `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`; the parent was created from `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`
+- Candidate patch SHA-256: `e61be82b5ff9b3e203638edebcdea987c6732ad661c4e8b637bb781dfd5d95eb`; computed from the exact eight-path temporary index excluding this ledger metadata; the normal index remains untouched
+- Commit SHA: not committed
+- Dependencies: `root/CRL-20261216-001@2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88`
+- Required validation: `BLOCKED` for this standalone three-unit snapshot. The exact product bytes and three real-page regressions have prior fixed-QA evidence, and the MZ-181 parent closes the two baseline TypeScript diagnostics, but the standard public-snapshot Fast／Full run exposed concurrent Next writes and finished `403/404`; this standalone snapshot intentionally does not contain `root/CRL-20261216-005`. DQM later obtained `404/404`, coverage unchanged and exit `0` only after applying the exact CRL-005 round-three helper patch. No extra three-file browser rerun is required, but this standalone snapshot is not the final commit candidate.
+- Shared-hunk review: `PASS` for frontend-role self-review; evidence: shared `page.tsx`, `taskCenterDisplay.ts`, M05/M06 map lines and ledger were manually combined by hunk, while the three source candidates and the MZ-181 parent branch remained unchanged. Independent shared-hunk review is still required.
+- Generated-file review: `PASS`; build output `frontend/.next` was generated only for validation, its `task-center.html` SHA-256 was `ae25a78d040339c70a1dc62a34876a048bbeba1fa95043566544066b481904fe`, then the recoverable 850 MiB ignored build directory was removed with the repository clean script. Existing ignored coverage, dependency symlink and pycache were not staged or deleted.
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`; Miranda authorized the MZ-143／178／179 local commit batch at 2026-12-16 08:50 AEDT and, at 09:49:58 AEDT, authorized only one read-only MZ-065 dependency reuse for the Fast gate. Neither instruction authorizes a second Fast attempt, push, PR, merge, deployment or production writes.
+- Independent review: `NOT VERIFIED` for this exact formal temporary-index snapshot. Earlier fixed-QA receipts bind the product behavior and the public test snapshot, but a final release review must bind the formal parent, ledger and exact candidate fingerprint.
+- Action conclusion: `BLOCKED`; blockers: the standalone three-unit snapshot omits the required CRL-005 serialization fix and has no exact formal-snapshot independent release review. Its temporary-index scope is prepared only to establish identity; no commit is authorized from this snapshot.
+
+### Risks / Release Notes
+
+- 产品真实页面已由固定 QA 独立通过；本轮只修订唯一新测试，固定 QA 仍需增量确认测试确实执行页面并在断开 `page.tsx` 接线时变红。开发自测不能替代该增量验收。
+- 2026-12-16 运维补查：组合候选中的 MZ-181 ledger closeout 已恢复为父提交原文；MZ-065 `package.json`／lock、Node 20.19.4 arm64 与已装 `ts-node-dev` 在运行前匹配，且无 listener、打开句柄或入站软链。一次 Fast 仅建立并清理了本轮 `backend/node_modules` 忽略型软链，没有安装、更新、启动 MZ-065 fixture 或接触数据库／正式环境。Fast 在首个 Python workflow contract 失败，不能记为门禁通过。
+- Sensitive-information review：只使用合成检查员／清洁员／任务；证据不含真实客户、锁码、密钥、令牌或生产配置。
+- Git state：uncommitted、not staged、not pushed、not merged、not deployed；真实环境／生产未验。
+
+## CRL-20261215-002 — MZ-178 任务安排自完成专行
+
+- **Repository:** `root`
+- **Status:** product behavior and the sole real-page regression passed fixed-QA independent validation; included in an unstaged local combination candidate pending independent combination review; not committed, pushed, merged or deployed
+- **Request:** 后台任务安排把所有当前可见的自完成模式卡片集中到同一专行且只显示一次；专行不得成为拖拽目的地或提供批量行头指派，并保持真实行、派工、模式、状态、顺序、混合任务及保存语义不变。
+- **Outcome:** 新增纯显示投影：未派／已派、未完成、原本可见的已完成以及来源为「后续处理」的自完成卡统一显示在「自完成」专行且各只出现一次；普通卡与普通已完成卡仍在原行。混合退房自完成＋入住检查仍为一张合卡并保留两阶段详情。
+
+### Implementation
+
+- 从当前筛选后的可见任务中投影自完成清洁卡，按现有 `item_key` 去重并保留原任务对象；真实 `allRows`、任务来源 ID、模式、状态、顺序及保存 payload 继续作为唯一权威数据。
+- 专行复用现有任务卡和语义标签样式；显式关闭行拖入与行头批量指派。真实行的显示列表排除已投影卡，但真实行数据不迁移；保存时不序列化显示专行。
+- 固定 QA 发现 `deferred:holding` 分支仍把未过滤的原任务数组送入显示桶；本轮只把该分支改为使用既有 `displayTasks`，避免后续处理行与自完成专行重复显示，不改变真实后续状态或保存对象。
+- 保留本单唯一新增的一条行为回归，并按 Miranda 授权在同一个 `it` 内启动实际 Next `/task-center` 页面，以合成 `deferred:holding` 自完成卡直接读取真实 DOM：旧装桶页面总显示 2 次，当前页面只显示 1 次；同一后续行的普通卡仍保留。测试不读取或正则解析产品源码，也不自行模拟另一套装桶逻辑。没有新增第二条测试，也没有改动任何既有测试、产品源码或门禁。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx`
+- `frontend/src/app/task-center/taskCenterDisplay.ts`
+- `frontend/src/app/task-center/taskCenterSelfCompleteDisplay.test.ts`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 仅后台网页任务安排的显示分组；无 API、后端、数据库、权限、日期、状态、派工规则、依赖、锁文件或配置改动。基线为 Root Dev `d054405eab173b185009a99c7dd3beea6f4c4dee`。
+- 功能地图影响：M05 补记自完成显示专行只显示一次、禁拖入与禁行头批量指派，以及真实行、派工、状态不迁移；明确仅为 MZ-178 本地候选、未合并、未上线。无角色、业务状态或闭环规则变化。回退为整体丢弃本地候选五文件改动。
+- 依赖沿用上一轮已合格的 `/Users/zhishi/Documents/trae_projects/MZ Property System/frontend/node_modules`；候选 `frontend/package.json` SHA-256 为 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，当前依赖来源文件为 `25a0a5ce7928d1e5f72c141200327f89fa9b1250d6553a397b03ae786dff67eb`，逐字节差异仅为来源少七条测试脚本；双方 `frontend/package-lock.json` 仍同为 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`，既有安装树未变。未安装或升级依赖。
+
+### Validation
+
+- 固定 QA 首轮回执 `qa-independent-20261215T214942+1100/mz178-独立验收.md` 为 NO-GO：仓外合成 `deferred:holding` 自完成卡 DOM 数量为 2。本轮修前用同一上游脚本在新证据目录重放，exit 1、实际 2／期望 1；一行显示修正后，确定性 HTML5 拖拽版同矩阵 exit 0、实际 1／期望 1。
+- 固定 QA 第二轮回执 `/Users/zhishi/Documents/MZ 验收记录/MZ-178/qa-round2-20261215T221226+1100/mz178-第二轮独立复验.md`：专项网页行为通过，修前重复数量 2、精确修后为 1；来源状态、实际派工、混合两阶段、专行禁拖入／禁批量指派及无关保存刷新边界在回环合成页通过。真实后端、正式数据和生产未验。
+- 固定 QA 第三轮回执 `/Users/zhishi/Documents/MZ 验收记录/MZ-178/qa-round3-20261215T234018+1100/mz178-唯一回归补强独立复验.md` 确认产品行为继续通过，但当时唯一回归以正则抓源码后自行模拟数组，不能保护实际装桶。Miranda 已确认只调整本单现有唯一新回归。该同一 `it` 现启动实际 Next `/task-center` 页面，并以 `deferred:holding` 自完成卡直接断言真实 DOM：仓外临时副本只恢复旧装桶调用 `pushBucket(tasks, ...)`，同一测试 exit 1，明确实际 2／期望 1；当前候选同命令 exit 0（1/1），实际 1，普通后续卡仍为 1。相关回归 2 files／19 tests、完整前端测试 69 files／402 tests 均 exit 0；`npm run lint` exit 0，仅既有 warning。没有新增第二条测试、修改既有测试、产品源码或门禁。
+- 隔离 Chromium 真实页面入口（1440×1000、700×900）增加来源为后续处理的自完成卡后，专行四张自完成卡各一次，普通两卡不进入；`self-deferred` 来源仍为 `deferred:holding`，混合卡详情保留退房／入住、清洁人员与检查安排。专行拖入被拒且不启用保存；把无关普通卡移入真实已完成行后保存再刷新，自完成来源行逐项不变，显示专行未进入 `rows`，无自完成 `cleaning_assignments`，普通卡变更持久化。外部请求、非预期写入、页面错误均为 0；未执行生产写入。Playwright `dragTo` 两次未把无关普通卡送达目标，原始失败已保留；以显式 HTML5 `DataTransfer` 重放同一页面处理器后完整通过，不把未送达计作产品失败或通过。
+- 固定 QA 完整 TypeScript `tsc --noEmit --pretty false` 为非绿（回执记录 exit 1），命中 Dev 基线两项既有测试文件错误：`profileDocumentPreview.test.ts:12` 的 Vitest `Awaitable` 类型，以及 `recurringPaymentRules.test.ts:77` 的 fixture `amount` 字段；虽非本单引入，本候选仍不得据此宣称整体类型检查或 CI 通过。未修这些基线错误。
+- 本轮只改变唯一新增测试与本 CRL。产品页 SHA-256 仍为 `1ea257475599d30137f2c55827762f2bdb4a46a4aeed73715ae6c45c0c661119`，显示 helper 仍为 `6cb99f2fdb52e7184dc833c9899aad1744fc1615e48b84fc851745fd9993dc9f`，M05 仍为 `bf052d08382be3ea534f4930474857c503e5d3e9bffa3896f778286fc1640bcf`；唯一测试更新后 SHA-256 为 `1be6129f5855a57501a8728f28a94c04d9692336f7ae22cf7e40850fa24ff201`。`git diff --check` exit 0。
+- 本轮证据目录：`/Users/zhishi/Documents/MZ 验收记录/MZ-178/frontend-test-revision-20261216T001046+1100/`；前几轮开发与固定 QA 回执继续保留。固定测试岗第二轮专项网页行为已通过，第三轮指出的仓内回归保护缺口已在本地关闭；固定 QA 尚未复验这次测试增量，完整类型检查仍非绿，真实业务数据、正式环境、提交、推送与发布均未执行，不得据此标记候选可提交或整体通过。
+- 固定 QA 最终测试增量复验：`/Users/zhishi/Documents/MZ 验收记录/MZ-178/qa-test-revision-20261216T002609+1100/mz178-唯一回归真实页面独立复验.md`；旧装桶真实 DOM 数量 2、当前真实 DOM 数量 1，普通后续卡保留，唯一测试进入常规自动入口。
+- 2026-12-16 组合候选仍显示四张自完成卡各一次，`deferred:holding` 自完成卡全页只有一张；专行 `drop-target=disabled`、无行头指派。向专行拖入普通卡不启用保存；普通卡拖到真实完成行并合成保存后，自完成来源行、模式与 task ID 均未改变，显示专行未进入保存 `rows`。组合产品指纹为 `page.tsx` `e148300f1e2e020e96f9e1564a871327c6ffeb990e688a42e08ac11b44c06d73`、`taskCenterDisplay.ts` `92e5bfa1ddc08ff42adda2ed27ebf53f089b9e670bc006e16a7c1a491cf1614c`；本单唯一测试仍为 `1be6129f5855a57501a8728f28a94c04d9692336f7ae22cf7e40850fa24ff201`。本单由组合 Release Attempt `RA-20261216-002` 选择，尚未暂存或提交。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `10e6e1ff90543e4aa8ad5875bb5f8d5a341d105f8942a839dc98c5c5ee5174ee`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `0072dec2d617887d46d21f21460163912f9ed591152fca6c1bf64974b332819e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `970309299713c1cbfbd9fb26fb220cb9a88fc0022c95f457b5c4cf550c3925d3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2c969e4447faec1ea1494bfd9205b8c54ab752eb11bcff4a03a35d42cfbd8d85`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `16d843b6fe379a9aefadab50e094713c0c0da18c0f4c10beb35f1775a3cdb08d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `942ee684ae94f41780d3192619e53b00626727e92fb21d1db24de266f0ad4118`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2ef11d12e53585b60741e00b97f714794e5663205576737514d0a96e19efa06a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `19114bc42e595d799680b5844364fc76d89013c3c0ce8aee933d9ab3a3ce7cd8`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e3ab73f7d2ec884aa184dc0e43bb0e0dab43b51d4611089a790145c61769455d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `98a00e0c931f137ea976042f9875e6736b020f62dc7e690a12fe5fbf498c2ae7`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `823c3ecc84452d00f8037d7bc442704555341ea1d7e67431dfc11b1402bdde4a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `106c4a2f8d7d358d9ebd20208c8300e1cc645af163cf09816d2588b09c0fdca6`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2ce094aa81d870042550d44f36da6fce8110f9a54dfb3f40ebb8d808671e20ad`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2ec9fe5e59feffd36133bb2748d56957bb0affdf74be08f7571d47b71a0b02a4`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c75d00dfcb32bd9b19af9dfed4c65387a5990c5147acb4aee5994afa6fbfa098`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `aa34619e53c527fac760ce538280eb64c24886ab08b990b89b25832e43440fdc`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `7896b686ec892f8ce9565af7acb4df94ee138e0d081d49609231262934857329`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `a58ac68f250d9de16b0f0b96c35478842c331e8baba6e60c7886ab8b98c3c607`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `72194b8ec7975bcac5b3eb99f3070f362ac9a38d5c80a1762572763ac20448a4`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `21041a47b8ef926540a7c9e8d613cf37ad24c7bb985026a9a5aaaf33ffb09455`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f783e98bac6a485cc906ceaa78d1012b7b59f3066a3b36dea6164de30007959d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e7afe61b3daace65db742f60ae7a6c1a7e6202b7d636b1eb5c0a62c0557eaaa6`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `9308660bfd378a59a8032a61a376a81ae736673606e167181de24a39a0274b1e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `7b8d47e8f75ac96016937f108a3106e64298ecd511e4e8ec56a1a08ca349d590`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `887c98927016f5bf000d63e4a4e116f7857c9dd11f0dbb00b178592914b6a176`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `41e7f27332470ce584cefb25865ccc75ad345534905ae4b381ad49b320559f57`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `ad7ac6f2634ecbc129320e5b6466a78007c3d9aa47fd09d324c3488e66e1b2a9`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `8d8c6cd9a29ebe5fc6b519d5ac5bd791bc0c5dbdd189f19ace2a3206eae83290`
+- `frontend/src/app/task-center/taskCenterSelfCompleteDisplay.test.ts` — SHA-256: `de4e0e2aba954b9eceed8ee642a26c956a57678774141609f50120a44ca4c03d`
+
+### Release Attempts
+
+- None yet.
+
+## CRL-20261215-003 — MZ-179 房源待修待维护显示分组候选
+
+- **Repository:** `root`
+- **Status:** product behavior and the sole real-page regression passed fixed-QA independent validation; included in an unstaged local combination candidate pending independent combination review; not committed, pushed, merged or deployed
+- **Request:** 网页「任务安排」的房源待修／待维护仅调整显示投影：区域→房源→维修、深度清洁、日用品，同类保留原提交时间并按旧事在前；无区域记录不得丢失，详情、照片、条数、来源标识与分配操作保持。
+- **Outcome:** 七条隔离合成记录按两个具名区域及一个「未分区」区域展示，房源 A 的维修、深清分别按提交时间从旧到新，缺失提交时间的日用品仍保留；卡片继续使用原任务对象、原详情／照片和原保存 payload。仅本地候选，未提交、推送、合并或部署，须由固定测试岗独立验收。
+
+### Implementation
+
+- 新增稳定显示投影 helper：区域和房源按首次出现顺序分组，房源内按维修→深清→日用品分类，同类有效时间升序；无有效时间排在该类已有时间之后，输入数组与任务对象不变。
+- 页面只在「退房日房源待办」显示区消费投影，原卡片、详情、人员选择和保存处理复用；加入仅供验证的稳定 `data-*` 身份，不改变后端任务 ID、来源 ID 或保存协议。
+- 新增结构样式使用现有设计令牌；没有改 API、数据、派工、日期范围、业务生命周期、权限、依赖或 lockfile。
+- Miranda 于 2026-12-16 07:55（Melbourne）批准仅调整本单唯一新增回归；该回归现从常规 Vitest 入口启动真实 `/task-center` 页面，注入交错来源顺序并直接核对 DOM 的区域→房源→维修／深清／日用品分组、同类旧到新、无区域及来源条目不丢不重。固定 QA 退回后在同一批准范围内补齐六条可见“提交于 …”及一条可见“提交时间未记录”断言，并将合成账号、区域、房源和记录标签统一为 `TEST-` 前缀。仍为同一测试文件和同一个 `it`，未修改任何既有测试、产品代码或门禁。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx`
+- `frontend/src/app/task-center/taskCenterDisplay.ts`
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 功能地图：M06 增记 MZ-179 本地候选及「待固定测试岗独立验收」状态；不改变既有角色、业务步骤、缺口或 App 范围。
+- 精确基线／HEAD／候选起点均为 Root Dev `d054405eab173b185009a99c7dd3beea6f4c4dee`；候选目录 `/Users/zhishi/Documents/Codex/active/mz179-property-followup-grouping-dec15`。
+- 复用 Miranda 已授权的仓外隔离环境 `/Users/zhishi/Documents/Codex/active/mz179-isolated-web-test-env`：Node `v20.19.4 arm64`、npm `10.8.2`；候选和环境 `package.json` SHA-256 均为 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`package-lock.json` 均为 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`。未安装或升级依赖。
+- 浏览器运行使用仓外候选运行副本和 loopback-only 合成 API；无 `.env`、客户数据、数据库或生产访问。固定 Browser skill 在本环境不可用，按前端测试技能的 fallback 使用已存在的 Playwright；没有改变仓库门禁。
+- 回退：撤销本 CRL 所列页面接线、显示 helper、样式、唯一新测试与功能地图 hunk；不涉及数据回滚。
+
+### Validation
+
+- 页面接线负控：`/tmp` 精确基线页面叠加候选 helper 和同一新测试（helper 可用、页面故意保持未接线），真实旧 DOM 仍按交错 API 顺序显示；同一分组顺序断言明确失败，`1/1` 失败、退出码 `1`。这证明回归不是只测 helper。
+- 时间隐藏负控：`/tmp` 精确候选前端副本只给真实 `<time>` 增加 `hidden`，同一测试在 `time.isVisible()` 明确失败，`1/1` 失败、退出码 `1`。这证明回归会拦截时间仍在 DOM 但用户不可见的退化。
+- 候选真实页面专项：同一命令启动候选 `/task-center`，`1/1` 通过、退出码 `0`；DOM 直接验证 `TEST-Melbourne`／`TEST-Docklands`／未分区、三套 `TEST-` 房源、三类来源、同类时间顺序、七条来源集合、六条精确可见提交时间和一条可见缺失时间文案，且 `pageerror=[]`。SSR 与浏览器均固定 `2026-12-16T00:00:00.000Z`（Melbourne 11:00）以隔离已登记的 MZ-161 午夜 ICU 基线差异；仍保留 page error 检查，未关闭或吞掉错误。
+- 相关回归：`propertyFollowupGrouping.test.ts`、`propertyFollowupDetail.test.ts`、`taskCenterDisplay.test.ts` 共 `24/24` 通过，退出码 `0`。
+- 完整前端测试：常规 `npm run test` 确实收录并运行完善后的真实页面用例，共 `69` 个文件、`402/402` 测试通过，覆盖率命令退出码 `0`；输出中列出 `propertyFollowupGrouping.test.ts (1 test) 7804ms`。既有 lint 通过证据仍按产品和门禁未变保留。
+- 完整 `tsc --noEmit --pretty false --incremental false` 未全绿，命令记录退出码 `2`：仍仅 `profileDocumentPreview.test.ts:12` 与 `recurringPaymentRules.test.ts:77` 两条 Root Dev 基线错误；没有 MZ-179 文件错误。MZ-181 仅是另一个未提交本地候选，尚未进入本单基线，因此不得据此宣称 MZ-179 整体类型门禁已通。
+- 真实页面入口隔离浏览器：`/task-center` 宽屏和 700px 窄屏均展示 7 条且不重不漏；房源 A 顺序为维修旧／新、深清旧／新、日用品，Docklands 房源 B 和未分区房源 C 均保留；窄屏 `scrollWidth=clientWidth=700`。
+- 详情弹窗显示维修来源、原说明、提交时间和两张隔离合成照片。将维修旧记录改派给合成维修员二只生成一次拦截的 `/api/task-center/save-board`，payload 仅含该真实 `task_id` 的一条 `work_assignment`；刷新后人员和分组均保持。未实际写入后端、数据库或生产。
+- 浏览器结果：页面标题和「任务中心」身份正确，无空白页、框架错误层、page error、外部请求或非预期写入；仅有 Ant Design 既有弃用／静态 message context 警告。首次非特权 loopback 启动的 `EPERM` 及早期证据 harness 定位错误均留在原始日志，最终同一流程退出码 `0`，不当作产品通过证据隐藏。
+- 原产品浏览器结果与宽窄屏截图：`/Users/zhishi/Documents/MZ 验收记录/MZ-179/frontend-candidate-20261215T234113+1100`；固定 QA 退回证据：`/Users/zhishi/Documents/MZ 验收记录/MZ-179/qa-test-revision-20261216T082258+1100/mz179-真实页面回归独立复验.md`；本轮回归补齐原始输出：`/Users/zhishi/Documents/MZ 验收记录/MZ-179/frontend-test-closeout-20261216T083100+1100`。产品源码和原宽窄屏证据指纹未变，完善后的自动回归仍待固定测试岗独立复验；候选不得称可提交、合并或上线通过。
+
+### Candidate Fingerprints
+
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `12c599279cc35c81ac77cf38ad97a216a257f0a036a4b1375354a918bfd1316e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c1ecc4c8c08ebd71316ac798736e4a119b5eea5b8577fa68f857e6eb26da1e35`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `e5c511a7671531b12817a70dd66c0d39550f82a2caf11b6ed67e170fd52efec8`
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts` — SHA-256: `14de574c53ddff0e9123bc4b1d4c42a0de1b82d546eed61db2da8e899a6b55ed`
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `7008eba638c4fe1ae36150621b576032c194c657945233b96bcbea9e7339bbfe`
+- Untracked review: only the declared new regression file; no generated output, dependency tree, secret, `.env`, cache, customer data or unrelated candidate file is in this worktree.
+- 固定 QA 最终增量复验：`/Users/zhishi/Documents/MZ 验收记录/MZ-179/qa-closeout-20261216T084011+1100/mz179-最后增量独立复验.md`；真实页面接线与隐藏时间两个负控均按正确原因红，当前候选绿，常规自动入口 `402/402` 明确执行唯一测试。
+- 2026-12-16 组合候选真实页面仍按 `TEST-Melbourne → TEST-房源 A → 维修旧／维修新／深清／日用品`，并保留未分区房源；四个有效提交时间可见、一个缺失时间文案可见。与 MZ-143／178 并存时，普通清洁卡合成拖放、一次保存及刷新未产生 `work_assignments`，分组与五条来源均不变。组合指纹：样式 `12c599279cc35c81ac77cf38ad97a216a257f0a036a4b1375354a918bfd1316e`；`page.tsx` `e148300f1e2e020e96f9e1564a871327c6ffeb990e688a42e08ac11b44c06d73`；`taskCenterDisplay.ts` `92e5bfa1ddc08ff42adda2ed27ebf53f089b9e670bc006e16a7c1a491cf1614c`；本单唯一测试仍为 `14de574c53ddff0e9123bc4b1d4c42a0de1b82d546eed61db2da8e899a6b55ed`。本单由组合 Release Attempt `RA-20261216-002` 选择，尚未暂存或提交。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `c6290a21abe9501df04b06cf25687cf77a06fceb8eee474c8907cba86b97295e`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `3a54bd0b6f55649e549598cc25dccd1a902701e9be6e2b628923fb021d9d5010`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f0e42c67cd793c3d523a0e000667da04dd508f5a5019596a945aeab4fc7637a5`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `965b964cb4ddd2107fd19df709ce0a185f58be8c2e8f69c135563874451fa841`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2554c9968bffd575d02711c39f2ee2e0a51bba2d2d06a7e46e17c2037f42eb82`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c035b34ed15d9b1acbb9b5c562841b5cb27c01781ca6572353123a05de7ef289`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `8d8c6cd9a29ebe5fc6b519d5ac5bd791bc0c5dbdd189f19ace2a3206eae83290`
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts` — SHA-256: `0333fe12bb8219f3df452e8ffe5af2a700618f7783b017751e172e3f146bf78b`
+
+### Release Attempts
+
+- None yet.
 
 ## CRL-20261209-001 — MZ-156 正式开发规范与换电脑恢复清单
 
