@@ -54,15 +54,35 @@
 - Branch: `codex/mz143-178-179-crl005-formal-dec16`
 - Base: follow-up parent `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2`; fresh `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee` and `origin/codex/mz143-178-179-crl005-formal-dec16@fd7bf469e178e00cf068d2e471ea2ffe73bc36e2` fetched at `2026-12-16T17:08:30+11:00`
 - Candidate patch SHA-256: `c0be5eab2c3f96725bfc339c62c0b2ad2085e53e46834d761752224426617055`; exact staged non-ledger diff against the existing PR head
-- Commit SHA: not committed
+- Commit SHA: `b36662e66fe6a7f6d466edecefcc259512c867e3`
 - Dependencies: existing locked `frontend/package-lock.json` only; no dependency, package or lockfile change
 - Required validation: `PASS` for workflow contract 18/18, risk classification and `git diff --check`; hosted Fast／Property Bills／Full remain `NOT VERIFIED` for this exact candidate until the PR auto-run. Full is deferred on PR and must not be reported as passed.
 - Shared-hunk review: `PASS` for local scope; only `quality.yml` Chromium preparation and this CRL are selected, with no business/test/runner/other-workflow hunk.
 - Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log, credential or production data is selected.
-- Technical state: `verified` for static local checks; hosted execution pending
+- Technical state: `committed`; hosted execution pending
 - User authorization: `approved-for-push`; Miranda at 2026-12-16 17:03:50 AEDT explicitly approved only the Chromium installation follow-up to existing PR #487 in ChatGPT receipt `Sentinel_4e6ea437e5e48191a02f27c37815906a`; no force push, manual dispatch, second PR, merge or deployment.
 - Independent review: `GO`; fixed MZ QA in turn `01a27d7a-cd9e-7682-94f5-0502baaacc37` independently bound parent `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2`, the exact two-path staged patch `2ca68b0cd48302d6f087c11224c9d49f196d47ea519f0df53549bd135ff4e900`, non-ledger patch `c0be5eab2c3f96725bfc339c62c0b2ad2085e53e46834d761752224426617055`, four workflow hunks and a separate independent pre-commit; Property Bills continues to reuse the same Fast Chromium and its isolated database verification is unchanged.
-- Action conclusion: `GO` for this exact local content commit only; after commit, add the required ledger-only receipt, run the exact release report, then update only the existing branch non-force. Hosted Fast／Property Bills and actual Full remain `NOT VERIFIED` until their applicable automatic runs.
+- Action conclusion: `GO; completed` for this exact local content commit. Hosted Fast／Property Bills and actual Full remain `NOT VERIFIED` until their applicable automatic runs.
+
+#### RA-20261216-010
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261216-001`, `CRL-20261215-004`, `CRL-20261215-002`, `CRL-20261215-003`, `CRL-20261216-005`, `CRL-20261216-004`
+- Selected CRL identities: `root/CRL-20261216-001`, `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`, `root/CRL-20261216-005`, `root/CRL-20261216-004`
+- Intended action: non-force update of existing PR #487 branch only; no new PR, manual dispatch, merge or deployment
+- Branch: `codex/mz143-178-179-crl005-formal-dec16`
+- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; freshly fetched with the existing remote branch still at `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2` at `2026-12-16T17:15:56+11:00`
+- Candidate patch SHA-256: `c0943f37425b49dc1591d602129a97e15c554f0ef9d731405afb8f415879c13a`; exact full non-ledger range from fresh `origin/Dev` through content commit `b36662e66fe6a7f6d466edecefcc259512c867e3`
+- Commit SHA: `b36662e66fe6a7f6d466edecefcc259512c867e3`; exact reviewed Chromium content commit, with the final audit head supplied by this later ledger-only receipt commit
+- Dependencies: none beyond the existing locked repository dependencies; no package, lockfile, database, production or deployment dependency change
+- Required validation: `PASS` for the exact CRL-004 pre-commit, workflow contract 18/18, diff checks, risk classification and the previously bound five-CRL content evidence. Hosted Fast and Property Bills remain `NOT VERIFIED` until the existing PR auto-run; actual Full is deferred on PR and remains `NOT VERIFIED`.
+- Shared-hunk review: `PASS`; the prior five-CRL range is unchanged and the only new non-ledger path is `.github/workflows/quality.yml` with four CRL-004 hunks.
+- Generated-file review: `PASS`; the exact outbound range contains no dependency tree, build output, cache, screenshot, raw log, credential, environment file or production data.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Miranda at 2026-12-16 17:03:50 AEDT explicitly approved only this Chromium follow-up on existing PR #487 in `Sentinel_4e6ea437e5e48191a02f27c37815906a`; earlier approval retains the five existing CRLs on the same PR. No force push, second PR, manual dispatch, merge or deployment is authorized.
+- Independent review: `GO`; fixed MZ QA turn `01a27d7a-cd9e-7682-94f5-0502baaacc37` bound the CRL-004 two-path snapshot, four workflow hunks and non-ledger patch `c0be5eab2c3f96725bfc339c62c0b2ad2085e53e46834d761752224426617055`; turns `01a27d02-7556-72ad-adb7-b8d04dc08ec6` and `01a27ce5-cc79-7562-a1ce-e140b75fbdee` retain the unchanged prior five-CRL range. This review does not claim hosted Fast／Property Bills or actual Full passed.
+- Action conclusion: `GO` for this ledger-only receipt commit and the authorized non-force update of the existing PR branch, conditional on the exact post-receipt release report and one final fresh remote-head check.
+- Remote／PR evidence: PR #487 remains open against unchanged `Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; remote head remains `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2`. Its prior Fast failed only after the three real browser tests reached missing Chromium and then skipped required Property Bills; this receipt does not relabel that run as passing.
 
 ### Risks / Release Notes
 
@@ -161,6 +181,8 @@
 - Action conclusion: `GO for push`; blockers: none. This ledger-only receipt must still pass its exact pre-commit and the committed range must pass release-report before the authorized branch push and one `Dev` PR; no direct Dev push, merge, deployment or manual workflow dispatch is authorized.
 - Remote／PR evidence: fresh public GitHub inspection found no existing PR or remote branch for this head name; `quality.yml` automatically runs Fast on a `Dev` PR, defers actual Full until a resulting `Dev`／`main` push, and may coexist with an external non-production preview without authorizing any manual or production deployment.
 
+- `RA-20261216-010` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
+
 ### Risks / Release Notes
 
 - An abnormal owner exit or process group that does not disappear intentionally leaves the hashed lock in place; later target tests fail at the bounded deadline instead of deleting an unverified lock or running concurrently.
@@ -237,6 +259,7 @@
 - Remote actions: `not pushed`; PR `not created`; merge `not performed`; deployment/OTA `not run`; device/production verification `not applicable` for this test-only syntax change.
 
 - `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
+- `RA-20261216-010` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
 
 ## CRL-20261215-004 — MZ-143 检查员组内清洁员卡相邻显示
 
@@ -317,6 +340,7 @@
 - Action conclusion: `BLOCKED`; blockers: the standalone three-unit snapshot omits the required CRL-005 serialization fix and has no exact formal-snapshot independent release review. Its temporary-index scope is prepared only to establish identity; no commit is authorized from this snapshot.
 
 - `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
+- `RA-20261216-010` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
 
 ### Risks / Release Notes
 
@@ -403,6 +427,7 @@
 ### Release Attempts
 
 - `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
+- `RA-20261216-010` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
 
 ## CRL-20261215-003 — MZ-179 房源待修待维护显示分组候选
 
@@ -476,6 +501,7 @@
 ### Release Attempts
 
 - `RA-20261216-008` is recorded under `root/CRL-20261216-005` and selects this CRL; no duplicate attempt block is recorded here.
+- `RA-20261216-010` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
 
 ## CRL-20261209-001 — MZ-156 正式开发规范与换电脑恢复清单
 
