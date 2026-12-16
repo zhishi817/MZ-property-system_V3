@@ -54,15 +54,15 @@
 - Branch: `codex/test-mz143-178-179-mz124-ci-dec16`
 - Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; fetched at 2026-12-16 11:52:43 AEDT
 - Candidate patch SHA-256: `e66be7924d210f1e347fc323ef1b2eb783ea1bcd2fc00dff0bcb159a68ebec57`; exact staged non-ledger diff
-- Commit SHA: not committed
+- Commit SHA: `b8112bc209ccbbcaeb7cf29b8a4cb5078522e9dd`
 - Dependencies: none
 - Required validation: `PASS` for the exact local commit gate: fixed QA bound 9 staged files, 47 matching non-ledger hunks and candidate patch `e66be7924d210f1e347fc323ef1b2eb783ea1bcd2fc00dff0bcb159a68ebec57`; exact pre-commit and diff check pass. Product browser, hosted Fast／Full and actual preview remain `NOT VERIFIED`. The earlier RA-002 combined browser attempt stopped at Chromium launch with 0/3 page assertions, so neither that attempt nor this public combination has combined-browser green evidence.
 - Shared-hunk review: `PASS`; the exact staged scopes assign the combined `page.tsx`, `taskCenterDisplay.ts`, M05／M06 function map and ledger to the selected units, and the pre-commit gate reports no unexpected or missing hunks. Fixed-QA behavioral review remains separate and pending.
 - Generated-file review: `PASS`; the candidate contains no build output, cache, screenshot, recording, raw log or dependency tree
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `approved-for-push`; Miranda selected one public test-only branch snapshot and accepted a possible non-production preview, limited to these four units; this preflight intentionally does not push or dispatch
-- Independent review: `NOT VERIFIED` for the replacement ledger structure. Fixed QA turn `01a27c6c-2c8d-772c-8df1-78efc4980084` and receipt SHA-256 `84abd02b4f9662bc9282605f0ce06dfb3c513c20e95dc516a6d2519d67aa415c` bind the unchanged non-ledger candidate and prior ledger structure only.
-- Action conclusion: `GO` for the authorized local replacement content commit; push remains `NOT VERIFIED` until the replacement structure is independently rebound and a committed ledger-only receipt passes the exact `base...head` audit. The manual Root Quality Gate has not run.
+- Independent review: `GO` for `RA-20261216-006` public-test snapshot only; fixed MZ QA independently rebound `b8112bc209ccbbcaeb7cf29b8a4cb5078522e9dd` and the ledger-only receipt scope in turn `01a27c7b-f80b-76c4-b935-ce11994a304c`.
+- Action conclusion: `GO` for the exact RA-20261216-006 public-test branch push only; blockers: none, contingent on a passing committed exact `base...head` audit before push. This is not browser or release proof; the manual Root Quality Gate has not run.
 
 ### Risks / Release Notes
 
