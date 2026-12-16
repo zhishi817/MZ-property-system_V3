@@ -1,5 +1,75 @@
 # Change Release Ledger
 
+## CRL-20261216-004 — MZ-124 Fast 与 Full 前置匹配 Chromium
+
+- **Repository:** `root`
+- **Status:** exact staged follow-up candidate for existing Dev PR #487; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-16 AEDT
+- **Request:** 普通 Fast／Full 的完整前端 Vitest 会自动发现真实 task-center 页面用例，须在套件运行前准备与锁定 Playwright 匹配的 Chromium；只补现有 PR 的 CI 浏览器准备，不改变业务、测试断言、门禁判断、其他工作流或 runner。
+- **Outcome:** Fast 和实际运行 Full 的 job 在各自前端依赖安装后、回归命令前准备由现有 `frontend/package-lock.json` 锁定的 Playwright Chromium；MZ-124 Property Bills 专项继续在同一 Fast job 复用浏览器，并保留原 PostgreSQL 准备、精确 SHA 与失败关闭检查。
+
+### Implementation
+
+- Fast 仍只在 `RUN_FAST=true` 时安装依赖和运行 `check:ci`；匹配 Chromium 的准备移到 `check:ci` 前，ledger-only PR 不安装浏览器。
+- Full 仍只在 `RUN_FULL=true` 时运行，在 `check:full` 前执行同一锁定 Playwright 的 Chromium 准备；PR 中被延后的 Full 不安装浏览器，也不计为 Full 通过。
+- Property Bills 的后置准备只保留既有 PostgreSQL binary 路径；专项命令、条件、结果校验、Fast runner 和 PostgreSQL 行为不变。
+
+### Files / Areas
+
+- `.github/workflows/quality.yml` — 前置 Fast／Full 的匹配 Chromium 准备，并移除 Property Bills 的重复浏览器安装。
+- `docs/change-release-ledger.md` — 记录本独立 CI-only 单元、精确候选和现有 PR 跟进边界。
+
+### Impact / Dependencies
+
+- CI-only；不改前端、后端、App 业务代码、测试断言、package／lockfile、数据库、权限、分支保护、runner、部署或 OTA。功能地图影响：无。
+- 现有 PR 基线为 `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`，跟进父提交为 `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2`；Playwright `1.58.2` 仍由现有 `frontend/package-lock.json` 锁定，无本机依赖安装。
+- 回退仅撤销本 CRL 与 `quality.yml` 的前置浏览器准备，恢复 Property Bills 后置浏览器安装；不涉及数据回滚。
+
+### Validation
+
+- `PYTHONDONTWRITEBYTECODE=1 python3 scripts/tests/test_root_quality_workflow_contract.py`：18/18 通过，exit 0；`git diff --check`：exit 0。
+- 风险分类静态结果：`quality.yml` 为 `ledger_only=false`、`full_required=true`、`property_bills_required=true`、`guest_site_required=true`；门禁判断本身未改。
+- PR #487 失败回执 `49715375354`：Fast 的真实三项 task-center 页面用例均在 `chromium.launch()` 报缺少锁定浏览器，汇总为 401/404、3 项失败；Property Bills 因 Fast 前项失败而 `skipped`。这证明当前阻塞，不是新候选通过证据。
+- 当前 PR 的 Full 仅执行 deferred 分支，`RUN_FULL=false`；本候选不会把它记为通过。Full 保持现有 `ubuntu-latest` runner；如将来实际 `--with-deps` 明确要求 runner 变更，须另报并获批，本单不先行变更。
+- 未启动浏览器、监听、服务、数据库、手动工作流或生产连接；未安装本机依赖。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `.github/workflows/quality.yml` — SHA-256: `5d7f8713fdf9e7d387d8a4cfec697d437d9c032fe8be86f3f0b1e2961bcf8b6d`
+- `.github/workflows/quality.yml` — SHA-256: `bb068ba94b8c06ad59c66493c381e12723c57a851ae760b5f16992935621f080`
+- `.github/workflows/quality.yml` — SHA-256: `bec50fb24834fb33aaefb2cfafc5a0960c28f7afc578022838080942e797d186`
+- `.github/workflows/quality.yml` — SHA-256: `f154f71643df95a09a44192ed9cd71c79057a0886615ba39b41519a2520bff79`
+
+### Release Attempts
+
+#### RA-20261216-009
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261216-004`
+- Selected CRL identities: `root/CRL-20261216-004`
+- Intended action: local content commit followed by a ledger-only receipt and non-force update of existing PR #487 branch; no manual dispatch
+- Branch: `codex/mz143-178-179-crl005-formal-dec16`
+- Base: follow-up parent `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2`; fresh `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee` and `origin/codex/mz143-178-179-crl005-formal-dec16@fd7bf469e178e00cf068d2e471ea2ffe73bc36e2` fetched at `2026-12-16T17:08:30+11:00`
+- Candidate patch SHA-256: `c0be5eab2c3f96725bfc339c62c0b2ad2085e53e46834d761752224426617055`; exact staged non-ledger diff against the existing PR head
+- Commit SHA: not committed
+- Dependencies: existing locked `frontend/package-lock.json` only; no dependency, package or lockfile change
+- Required validation: `PASS` for workflow contract 18/18, risk classification and `git diff --check`; hosted Fast／Property Bills／Full remain `NOT VERIFIED` for this exact candidate until the PR auto-run. Full is deferred on PR and must not be reported as passed.
+- Shared-hunk review: `PASS` for local scope; only `quality.yml` Chromium preparation and this CRL are selected, with no business/test/runner/other-workflow hunk.
+- Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log, credential or production data is selected.
+- Technical state: `verified` for static local checks; hosted execution pending
+- User authorization: `approved-for-push`; Miranda at 2026-12-16 17:03:50 AEDT explicitly approved only the Chromium installation follow-up to existing PR #487 in ChatGPT receipt `Sentinel_4e6ea437e5e48191a02f27c37815906a`; no force push, manual dispatch, second PR, merge or deployment.
+- Independent review: `GO`; fixed MZ QA in turn `01a27d7a-cd9e-7682-94f5-0502baaacc37` independently bound parent `fd7bf469e178e00cf068d2e471ea2ffe73bc36e2`, the exact two-path staged patch `2ca68b0cd48302d6f087c11224c9d49f196d47ea519f0df53549bd135ff4e900`, non-ledger patch `c0be5eab2c3f96725bfc339c62c0b2ad2085e53e46834d761752224426617055`, four workflow hunks and a separate independent pre-commit; Property Bills continues to reuse the same Fast Chromium and its isolated database verification is unchanged.
+- Action conclusion: `GO` for this exact local content commit only; after commit, add the required ledger-only receipt, run the exact release report, then update only the existing branch non-force. Hosted Fast／Property Bills and actual Full remain `NOT VERIFIED` until their applicable automatic runs.
+
+### Risks / Release Notes
+
+- The PR auto-run must show all three real Task Center browser tests execute and the required Property Bills focused regression complete on the same checked-out merge revision; a skipped focused run or only 401/404 is not GO.
+- Full is intentionally deferred on PR. Its deferred success is not an actual Full pass; the first integration run is the only proof for the unchanged `ubuntu-latest` path.
+- No production secret, database, deployment command or manual workflow dispatch is added or authorized.
+
 ## CRL-20261216-005 — Serialize the three Task Center browser regressions with a workspace lease
 
 - **Repository:** `root`
