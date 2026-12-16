@@ -358,6 +358,153 @@ export function resolveTaskCenterColumns(containerWidth: number) {
   return Math.max(1, Math.min(TASK_CENTER_MAX_COLUMNS, columns))
 }
 
+/** Display-only projection used by the task board; source task objects stay authoritative. */
+export function taskCenterSelfCompleteDisplayProjection<T>(
+  tasks: readonly T[],
+  isSelfComplete: (task: T) => boolean,
+  taskKey: (task: T) => string,
+) {
+  const seen = new Set<string>()
+  const projected: T[] = []
+  for (const task of tasks) {
+    if (!isSelfComplete(task)) continue
+    const key = String(taskKey(task) || '').trim()
+    if (key && seen.has(key)) continue
+    if (key) seen.add(key)
+    projected.push(task)
+  }
+  return {
+    tasks: projected,
+    acceptsDrop: false as const,
+    offersRowAssignment: false as const,
+  }
+}
+
+export type PropertyFollowupDisplayGroup<T> = {
+  regionKey: string
+  regionLabel: string
+  taskCount: number
+  properties: Array<{
+    propertyKey: string
+    propertyLabel: string
+    tasks: T[]
+  }>
+}
+
+type PropertyFollowupDisplaySelectors<T> = {
+  region: (task: T) => unknown
+  propertyId: (task: T) => unknown
+  propertyCode: (task: T) => unknown
+  propertyLabel: (task: T) => unknown
+  sourceType: (task: T) => unknown
+  submittedAt: (task: T) => unknown
+}
+
+function propertyFollowupKindRank(value: unknown) {
+  const sourceType = lower(String(value || ''))
+  if (sourceType === 'property_maintenance' || sourceType === 'maintenance') return 0
+  if (sourceType === 'property_deep_cleaning' || sourceType === 'deep_cleaning') return 1
+  if (sourceType === 'property_daily_necessities' || sourceType === 'daily_necessities') return 2
+  return 3
+}
+
+function propertyFollowupSubmittedAt(value: unknown) {
+  const timestamp = Date.parse(String(value || '').trim())
+  return Number.isFinite(timestamp) ? timestamp : null
+}
+
+/** Display-only grouping; source tasks and their persisted order remain authoritative. */
+export function groupPropertyFollowupsForDisplay<T>(
+  tasks: readonly T[],
+  selectors: PropertyFollowupDisplaySelectors<T>,
+): PropertyFollowupDisplayGroup<T>[] {
+  type IndexedTask = { task: T; index: number }
+  type MutableProperty = { propertyKey: string; propertyLabel: string; tasks: IndexedTask[] }
+  type MutableRegion = {
+    regionKey: string
+    regionLabel: string
+    properties: MutableProperty[]
+    propertyByKey: Map<string, MutableProperty>
+  }
+
+  const regions: MutableRegion[] = []
+  const regionByKey = new Map<string, MutableRegion>()
+  tasks.forEach((task, index) => {
+    const regionLabel = String(selectors.region(task) || '').trim() || '未分区'
+    const regionKey = `region:${regionLabel}`
+    let region = regionByKey.get(regionKey)
+    if (!region) {
+      region = { regionKey, regionLabel, properties: [], propertyByKey: new Map() }
+      regionByKey.set(regionKey, region)
+      regions.push(region)
+    }
+
+    const propertyId = String(selectors.propertyId(task) || '').trim()
+    const propertyCode = String(selectors.propertyCode(task) || '').trim()
+    const propertyLabel = String(selectors.propertyLabel(task) || '').trim() || propertyCode || '未命名房源'
+    const propertyKey = propertyId
+      ? `id:${propertyId}`
+      : propertyCode
+        ? `code:${propertyCode}`
+        : propertyLabel !== '未命名房源'
+          ? `label:${propertyLabel}`
+          : `task:${index}`
+    let property = region.propertyByKey.get(propertyKey)
+    if (!property) {
+      property = { propertyKey, propertyLabel, tasks: [] }
+      region.propertyByKey.set(propertyKey, property)
+      region.properties.push(property)
+    }
+    property.tasks.push({ task, index })
+  })
+
+  return regions.map((region) => ({
+    regionKey: region.regionKey,
+    regionLabel: region.regionLabel,
+    taskCount: region.properties.reduce((count, property) => count + property.tasks.length, 0),
+    properties: region.properties.map((property) => ({
+      propertyKey: property.propertyKey,
+      propertyLabel: property.propertyLabel,
+      tasks: [...property.tasks]
+        .sort((a, b) => {
+          const kindOrder = propertyFollowupKindRank(selectors.sourceType(a.task))
+            - propertyFollowupKindRank(selectors.sourceType(b.task))
+          if (kindOrder) return kindOrder
+          const aSubmittedAt = propertyFollowupSubmittedAt(selectors.submittedAt(a.task))
+          const bSubmittedAt = propertyFollowupSubmittedAt(selectors.submittedAt(b.task))
+          if (aSubmittedAt != null && bSubmittedAt != null && aSubmittedAt !== bSubmittedAt) {
+            return aSubmittedAt - bSubmittedAt
+          }
+          if (aSubmittedAt != null && bSubmittedAt == null) return -1
+          if (aSubmittedAt == null && bSubmittedAt != null) return 1
+          return a.index - b.index
+        })
+        .map(({ task }) => task),
+    })),
+  }))
+}
+
+/** Stable display-only projection across inspector-row subrows and visual priority segments. */
+export function projectInspectorRowByCleaner<T>(
+  tasks: readonly T[],
+  cleanerKey: (task: T) => string,
+): T[] {
+  const groups = new Map<string, T[]>()
+  const groupOrder: string[] = []
+  tasks.forEach((task, index) => {
+    const cleaner = String(cleanerKey(task) || '').trim()
+    const groupKey = cleaner ? `cleaner:${cleaner}` : `ungrouped:${index}`
+    const group = groups.get(groupKey)
+    if (group) {
+      group.push(task)
+      return
+    }
+    groups.set(groupKey, [task])
+    groupOrder.push(groupKey)
+  })
+  return groupOrder.flatMap((groupKey) => groups.get(groupKey) || [])
+}
+
 /** Stable display-only clustering. Unassigned/priority cards split compatible runs. */
 export function groupInspectorRowByCleaner<T>(
   tasks: readonly T[],

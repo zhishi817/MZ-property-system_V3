@@ -1,5 +1,271 @@
 # Change Release Ledger
 
+## CRL-20261216-004 — MZ-124 Fast 与 Full 前置匹配 Chromium
+
+- **Repository:** `root`
+- **Status:** staged public test-only candidate; not committed, pushed, dispatched, merged or deployed
+- **Request:** 普通 Fast／Full 的完整前端 Vitest 会自动发现真实 task-center 页面用例，须在套件运行前准备与锁定 Playwright 匹配的 Chromium；只准备 CI 修正，不改变业务、测试断言或发布配置。
+- **Outcome:** Fast 和实际运行 Full 的 job 在各自前端依赖安装后、回归命令前准备锁定 Playwright 的 Chromium；MZ-124 Property Bills 专项继续复用同一浏览器，并保留原 PostgreSQL 准备、精确 SHA 与失败关闭检查。
+
+### Implementation
+
+- Fast 仍只在 `RUN_FAST=true` 时安装依赖和运行 `check:ci`；匹配 Chromium 的准备放到 `check:ci` 前，ledger-only PR 不安装浏览器。
+- Full 在 `RUN_FULL=true` 时运行同一前端 Vitest 套件，因此使用 Playwright 1.58.2 支持的 `ubuntu-24.04` 并在 `check:full` 前准备匹配 Chromium；被延后执行的 PR Full 不安装浏览器。
+- Property Bills 的后置准备只保留既有 PostgreSQL binary 路径；浏览器已由同一 Fast job 前置准备，不重复安装。专项命令、条件、结果校验与 PostgreSQL 行为不变。
+
+### Files / Areas
+
+- `.github/workflows/quality.yml` — 前置 Fast／Full 的匹配 Chromium 准备，固定实际运行浏览器的 Full runner，并移除 Property Bills 的重复浏览器安装。
+- `docs/change-release-ledger.md` — 记录独立 CI-only 单元与公开测试候选边界。
+
+### Impact / Dependencies
+
+- CI-only；不改前端、后端、App 业务代码、测试断言、package／lockfile、数据库、权限、分支保护、部署或 OTA。功能地图影响：无。
+- 基线为只读核实的 `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`。Playwright 版本仍由现有 `frontend/package-lock.json` 锁定；无本机安装或依赖借用。
+- 回退仅撤销本 CRL 与 `quality.yml` 的前置浏览器准备／Full runner 固定，恢复原 MZ-124 专项结构。
+
+### Validation
+
+- `PYTHONDONTWRITEBYTECODE=1 python3 scripts/tests/test_root_quality_workflow_contract.py`：18/18 通过，exit 0；`git diff --check`：exit 0；当前工作区 ledger audit：9/9 路径覆盖，exit 0。
+- 风险分类静态矩阵均 exit 0：仅 ledger 为 `ledger_only=true` 且不跑 Fast；普通 task-center 代码为非 ledger／Full required 且不误触 Property Bills；`quality.yml` 为非 ledger／Full required，并触发 Property Bills 与 guest-site 高风险路径。
+- `.github/workflows/quality.yml` SHA-256 为 `f071dfe82ca0c53f2048c27fa8642018b3cbbf09de9dd994368b2f56a424d2cf`，与已审 MZ-124 来源候选逐字节一致。
+- 本地静态检查不能证明 GitHub runner 下载、Fast、Full 或 Property Bills 专项实际成功；唯一远端证明应来自本候选精确提交的单次手动 Root Quality Gate。
+- 未启动浏览器、监听、服务、GitHub Actions、数据库或生产连接。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `.github/workflows/quality.yml` — SHA-256: `5d7f8713fdf9e7d387d8a4cfec697d437d9c032fe8be86f3f0b1e2961bcf8b6d`
+- `.github/workflows/quality.yml` — SHA-256: `a4a9e3b50ecb15eff2a3afbaa3a8cf97f704c19e0daca1ae27dd74cd30d2a7ea`
+- `.github/workflows/quality.yml` — SHA-256: `bb068ba94b8c06ad59c66493c381e12723c57a851ae760b5f16992935621f080`
+- `.github/workflows/quality.yml` — SHA-256: `bec50fb24834fb33aaefb2cfafc5a0960c28f7afc578022838080942e797d186`
+- `.github/workflows/quality.yml` — SHA-256: `ea23f8d3b001a7ce48bf71d009110dc651cf15714d1dcaa83cd5e60a82d6c222`
+
+### Release Attempts
+
+#### RA-20261216-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261215-004`, `CRL-20261215-002`, `CRL-20261215-003`, `CRL-20261216-004`
+- Selected CRL identities: `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`, `root/CRL-20261216-004`
+- Intended action: push
+- Branch: `codex/test-mz143-178-179-mz124-ci-dec16`
+- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; fetched at 2026-12-16 11:52:43 AEDT
+- Candidate patch SHA-256: `e66be7924d210f1e347fc323ef1b2eb783ea1bcd2fc00dff0bcb159a68ebec57`; exact staged non-ledger diff
+- Commit SHA: not committed
+- Dependencies: none
+- Required validation: `PASS` for the exact local commit gate: fixed QA bound 9 staged files, 47 matching non-ledger hunks and candidate patch `e66be7924d210f1e347fc323ef1b2eb783ea1bcd2fc00dff0bcb159a68ebec57`; exact pre-commit and diff check pass. Product browser, hosted Fast／Full and actual preview remain `NOT VERIFIED`. The earlier RA-002 combined browser attempt stopped at Chromium launch with 0/3 page assertions, so neither that attempt nor this public combination has combined-browser green evidence.
+- Shared-hunk review: `PASS`; the exact staged scopes assign the combined `page.tsx`, `taskCenterDisplay.ts`, M05／M06 function map and ledger to the selected units, and the pre-commit gate reports no unexpected or missing hunks. Fixed-QA behavioral review remains separate and pending.
+- Generated-file review: `PASS`; the candidate contains no build output, cache, screenshot, recording, raw log or dependency tree
+- Technical state: `verified`
+- User authorization: `approved-for-push`; Miranda selected one public test-only branch snapshot and accepted a possible non-production preview, limited to these four units; this preflight intentionally does not push or dispatch
+- Independent review: `NOT VERIFIED` for the replacement ledger structure. Fixed QA turn `01a27c6c-2c8d-772c-8df1-78efc4980084` and receipt SHA-256 `84abd02b4f9662bc9282605f0ce06dfb3c513c20e95dc516a6d2519d67aa415c` bind the unchanged non-ledger candidate and prior ledger structure only.
+- Action conclusion: `GO` for the authorized local replacement content commit; push remains `NOT VERIFIED` until the replacement structure is independently rebound and a committed ledger-only receipt passes the exact `base...head` audit. The manual Root Quality Gate has not run.
+
+### Risks / Release Notes
+
+- A push of this temporary public branch may create a non-production preview; the approved scope accepts that possibility but does not authorize live or production deployment.
+- The manual workflow must use only repository synthetic fixtures and ephemeral CI PostgreSQL. It must not receive production secrets, production database access or a deployment action.
+- Current `workflow_dispatch` classification sets `property_bills_required=false`; the one manual test-branch run is expected to exercise the general Fast／Full Chromium preparation but skip the focused Property Bills browser pilot. Its result must not be reported as focused MZ-124 Property Bills browser evidence.
+- A successful temporary-branch workflow is evidence for this exact snapshot only. It is not branch-protection acceptance and does not authorize a PR, merge, `Dev`／`main`, production release or database write.
+- GitHub read-only metadata at preflight: repository visibility `PUBLIC`, workflow `Root Quality Gate` active at `.github/workflows/quality.yml`, Actions enabled, default branch `main`, and the active default-branch workflow exposes `workflow_dispatch`. The test branch does not yet exist remotely, so an exact-ref dispatch cannot yet be performed.
+- The earlier unstaged preflight fingerprint `782f3cd1c376e952cb56bd83ed0bce66de5c0d74fbab76a076dc7f71fcecfe7b` was superseded by the approved TEST- prefix edits. The official staged non-ledger candidate patch SHA-256 is `e66be7924d210f1e347fc323ef1b2eb783ea1bcd2fc00dff0bcb159a68ebec57`.
+- Sensitive-information review must cover the tracked outbound diff only and fail closed on credentials, personal data, internal machine paths, private notes, screenshots or raw evidence.
+- P2 naming correction: Miranda approved prefix-only fixture edits. MZ-143 now has 28 `TEST-` strings and SHA-256 `b4c4308ef3c5494080fa93591041b19676b90b6c9bd38cbba0c9d48444a17466`; MZ-178 has 6 and SHA-256 `a6bb5284918f68d0708b86f2579264af1e3e037ae18451269e652c581312237f`. Reverse substitution matched the pre-edit tests; behavior and assertion counts remain unchanged, but fixed QA must rebind the exact staged files.
+- Git state: staged and uncommitted; not pushed, not dispatched, not merged and not deployed; product browser, production and device verification not run.
+
+## CRL-20261215-004 — MZ-143 检查员组内清洁员卡相邻显示
+
+- **Repository:** `root`
+- **Status:** included in the staged public test-only candidate; not committed, pushed, dispatched, merged or deployed
+- **Request:** 网页任务安排先保留检查员分组，再让同一检查员组内同一清洁员的任务集中相邻，包括原先分属不同子行或优先显示段的卡；急单继续醒目标记，不改变真实清洁顺序号、派工、任务 ID、保存、拖动、日期或其他业务规则。
+- **Outcome:** 两个检查员组各自按清洁员首次出现顺序做纯显示投影；同一清洁员卡相邻且不跨检查员。急单、清洁／检查顺序号、派工与任务 ID 仍使用原任务对象，保存继续基于底层真实行。
+
+### Implementation
+
+- `projectInspectorRowByCleaner` 对同一检查员行的扁平可见任务按清洁员稳定聚合；无清洁员或不适用的卡保留独立显示组，且不修改任务对象或来源数组。
+- 任务安排页只在有检查员指派的 `final_group` 显示行使用该投影；不改变底层行、拖放处理、保存序列化、顺序号、派工或任务 ID。急单仍由既有卡片组件显示原 `urgency` 标记。
+- 保留既有排序、拖放和测试；本单唯一新增回归通过真实 `/task-center` 合成页面覆盖两个检查员、交错清洁员、跨子行／显示段及急单标记。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx`
+- `frontend/src/app/task-center/taskCenterDisplay.ts`
+- `frontend/src/app/task-center/taskCenterCleanerAdjacencyDisplay.test.ts`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 功能地图 M05 记录同一检查员组内清洁员卡相邻、急单标记保留及不跨检查员、不迁移真实任务／派工／顺序号／保存对象；仍是测试候选，未合并、未上线。
+- API、后端、数据库、权限、业务状态、日期、派工、配置、package 和 lockfile 均无变化。依赖仅由后续 GitHub 工作流按现有 lockfile 安装。
+- 回退为撤销本 CRL 的页面、显示 helper、唯一新回归与 M05 hunk；不涉及数据回滚。
+
+### Validation
+
+- 固定 QA 只在原 MZ-143 独立候选验证过检查员分组、组内清洁员相邻、急单标记、顺序号、拖放保存和刷新；该快照指纹为 `page.tsx` `0bbcc0bbffaef9c42200dcd9ee6000fc2e38b1bb72e7642adbe3a088409140e2`、`taskCenterDisplay.ts` `d8a71115bf9445e017e91cebb397d914f657ccd2055f5a60eee3389d16a0b186`。这项证据不绑定本公开组合页面指纹，生产、真实排班及正式数据库未验。
+- 固定 QA 在同一原独立候选确认唯一新增回归 `63c26e1a8baad23eeafb1184a17e7a6064830d7d0230a9663838b660d4e4a186` 于断开页面接线时变红、原独立候选变绿并进入完整前端测试入口；本公开组合仍需重新取得页面断言证据和固定 QA 身份绑定。
+- 本公开候选文件 SHA-256：`page.tsx` `e148300f1e2e020e96f9e1564a871327c6ffeb990e688a42e08ac11b44c06d73`；`taskCenterDisplay.ts` `92e5bfa1ddc08ff42adda2ed27ebf53f089b9e670bc006e16a7c1a491cf1614c`；唯一新回归 `b4c4308ef3c5494080fa93591041b19676b90b6c9bd38cbba0c9d48444a17466`（Miranda 批准的 TEST- 前缀-only 调整；行为与断言不变）。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `10e6e1ff90543e4aa8ad5875bb5f8d5a341d105f8942a839dc98c5c5ee5174ee`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f0e42c67cd793c3d523a0e000667da04dd508f5a5019596a945aeab4fc7637a5`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `284402c1b93f45339a39942cea0ab71df5629a96f84bc9d897b056ee9deea44e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `abc3eceb62369386012843bb1a34ed2aa196282fcd1ea3a96ee6eb504ad5cac7`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `d5d7f85161e216046c787d3bb85640e30a32fb97c93ebf30d3f7d3aefdd6eeeb`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `19114bc42e595d799680b5844364fc76d89013c3c0ce8aee933d9ab3a3ce7cd8`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `6abe2a762dd8cffdcca0aaa50377c782be842e64594b9b85937b34f9d38766f1`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `98a00e0c931f137ea976042f9875e6736b020f62dc7e690a12fe5fbf498c2ae7`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f137cbe7bb012876215d8d3ecc9d76a527f359a94d8f7493318374a3af654978`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `8d8c6cd9a29ebe5fc6b519d5ac5bd791bc0c5dbdd189f19ace2a3206eae83290`
+- `frontend/src/app/task-center/taskCenterCleanerAdjacencyDisplay.test.ts` — SHA-256: `0167f3c9e11aef9b196b2a1b269a060d4801d8aec39744480945ddc95a889ede`
+
+### Release Attempts
+
+- `RA-20261216-006` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
+
+### Risks / Release Notes
+
+- 本候选只使用合成检查员、清洁员与任务。公开前仍须检查合成显示名的公开安全性；不得发布真实客户、锁码、凭据或生产配置。
+
+## CRL-20261215-002 — MZ-178 任务安排自完成专行
+
+- **Repository:** `root`
+- **Status:** included in the staged public test-only candidate; not committed, pushed, dispatched, merged or deployed
+- **Request:** 后台任务安排把所有当前可见的自完成模式卡片集中到同一专行且只显示一次；专行不得成为拖拽目的地或提供批量行头指派，并保持真实行、派工、模式、状态、顺序、混合任务及保存语义不变。
+- **Outcome:** 未派／已派、未完成、原本可见的已完成以及来源为「后续处理」的自完成卡统一显示在「自完成」专行且各只出现一次；普通卡与普通已完成卡仍在原行。混合退房自完成＋入住检查仍为一张合卡并保留两阶段详情。
+
+### Implementation
+
+- 从当前筛选后的可见任务中按 `item_key` 去重投影自完成清洁卡并保留原任务对象；真实底层行、任务来源 ID、模式、状态、顺序和保存 payload 继续作为权威数据。
+- 专行复用既有任务卡和语义标签样式，并关闭行拖入与行头批量指派；真实行的显示列表排除已投影卡，但保存时不序列化显示专行。
+- `deferred:holding` 分支使用既有过滤后的显示数组，避免后续处理行与自完成专行重复显示，不改变真实后续状态或保存对象。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx`
+- `frontend/src/app/task-center/taskCenterDisplay.ts`
+- `frontend/src/app/task-center/taskCenterSelfCompleteDisplay.test.ts`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 仅后台网页任务安排显示分组；无 API、后端、数据库、权限、日期、状态、派工规则、package、lockfile 或配置改动。
+- 功能地图 M05 记录自完成显示专行只显示一次、禁拖入、禁行头批量指派，以及真实行、派工、状态不迁移；仍是测试候选，未合并、未上线。
+- 回退为撤销本 CRL 的页面、显示 helper、唯一新回归与 M05 hunk；不涉及数据回滚。
+
+### Validation
+
+- 固定 QA 只在原 MZ-178 独立候选验证过专行不重不漏、后续处理来源、自完成混合卡、禁拖入、禁批量指派及真实行保存刷新边界；该快照指纹为 `page.tsx` `1ea257475599d30137f2c55827762f2bdb4a46a4aeed73715ae6c45c0c661119`、`taskCenterDisplay.ts` `6cb99f2fdb52e7184dc833c9899aad1744fc1615e48b84fc851745fd9993dc9f`。这项证据不绑定本公开组合页面指纹，生产、真实排班及正式数据库未验。
+- 固定 QA 在同一原独立候选确认唯一新增回归 `1be6129f5855a57501a8728f28a94c04d9692336f7ae22cf7e40850fa24ff201` 于旧装桶页面真实 DOM 显示两次、原独立候选显示一次，并进入完整前端测试入口；本公开组合仍需重新取得页面断言证据和固定 QA 身份绑定。
+- 本公开候选文件 SHA-256：`page.tsx` `e148300f1e2e020e96f9e1564a871327c6ffeb990e688a42e08ac11b44c06d73`；`taskCenterDisplay.ts` `92e5bfa1ddc08ff42adda2ed27ebf53f089b9e670bc006e16a7c1a491cf1614c`；唯一新回归 `a6bb5284918f68d0708b86f2579264af1e3e037ae18451269e652c581312237f`（Miranda 批准的 TEST- 前缀-only 调整；行为与断言不变）。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `10e6e1ff90543e4aa8ad5875bb5f8d5a341d105f8942a839dc98c5c5ee5174ee`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `0072dec2d617887d46d21f21460163912f9ed591152fca6c1bf64974b332819e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `970309299713c1cbfbd9fb26fb220cb9a88fc0022c95f457b5c4cf550c3925d3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2c969e4447faec1ea1494bfd9205b8c54ab752eb11bcff4a03a35d42cfbd8d85`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `16d843b6fe379a9aefadab50e094713c0c0da18c0f4c10beb35f1775a3cdb08d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `942ee684ae94f41780d3192619e53b00626727e92fb21d1db24de266f0ad4118`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2ef11d12e53585b60741e00b97f714794e5663205576737514d0a96e19efa06a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `19114bc42e595d799680b5844364fc76d89013c3c0ce8aee933d9ab3a3ce7cd8`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e3ab73f7d2ec884aa184dc0e43bb0e0dab43b51d4611089a790145c61769455d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `98a00e0c931f137ea976042f9875e6736b020f62dc7e690a12fe5fbf498c2ae7`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `823c3ecc84452d00f8037d7bc442704555341ea1d7e67431dfc11b1402bdde4a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `106c4a2f8d7d358d9ebd20208c8300e1cc645af163cf09816d2588b09c0fdca6`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2ce094aa81d870042550d44f36da6fce8110f9a54dfb3f40ebb8d808671e20ad`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2ec9fe5e59feffd36133bb2748d56957bb0affdf74be08f7571d47b71a0b02a4`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c75d00dfcb32bd9b19af9dfed4c65387a5990c5147acb4aee5994afa6fbfa098`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `aa34619e53c527fac760ce538280eb64c24886ab08b990b89b25832e43440fdc`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `7896b686ec892f8ce9565af7acb4df94ee138e0d081d49609231262934857329`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `a58ac68f250d9de16b0f0b96c35478842c331e8baba6e60c7886ab8b98c3c607`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `72194b8ec7975bcac5b3eb99f3070f362ac9a38d5c80a1762572763ac20448a4`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `21041a47b8ef926540a7c9e8d613cf37ad24c7bb985026a9a5aaaf33ffb09455`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f783e98bac6a485cc906ceaa78d1012b7b59f3066a3b36dea6164de30007959d`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `e7afe61b3daace65db742f60ae7a6c1a7e6202b7d636b1eb5c0a62c0557eaaa6`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `9308660bfd378a59a8032a61a376a81ae736673606e167181de24a39a0274b1e`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `7b8d47e8f75ac96016937f108a3106e64298ecd511e4e8ec56a1a08ca349d590`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `887c98927016f5bf000d63e4a4e116f7857c9dd11f0dbb00b178592914b6a176`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `41e7f27332470ce584cefb25865ccc75ad345534905ae4b381ad49b320559f57`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `ad7ac6f2634ecbc129320e5b6466a78007c3d9aa47fd09d324c3488e66e1b2a9`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `8d8c6cd9a29ebe5fc6b519d5ac5bd791bc0c5dbdd189f19ace2a3206eae83290`
+- `frontend/src/app/task-center/taskCenterSelfCompleteDisplay.test.ts` — SHA-256: `ea1ee8e3235cbc45c532960ba191ae03f2a9bed25740abeba103992c01e92e6e`
+
+### Release Attempts
+
+- `RA-20261216-006` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
+
+### Risks / Release Notes
+
+- 本候选只使用合成任务、房源和人员。公开前仍须检查合成显示名的公开安全性；不得发布真实客户、锁码、凭据或生产配置。
+
+## CRL-20261215-003 — MZ-179 房源待修待维护显示分组候选
+
+- **Repository:** `root`
+- **Status:** included in the staged public test-only candidate; not committed, pushed, dispatched, merged or deployed
+- **Request:** 网页「任务安排」的房源待修／待维护仅调整显示投影：区域→房源→维修、深度清洁、日用品，同类保留原提交时间并按旧事在前；无区域记录不得丢失，详情、照片、条数、来源标识与分配操作保持。
+- **Outcome:** 隔离合成记录按具名区域及「未分区」展示；同一房源按维修、深清、日用品分组，同类有效提交时间从旧到新，缺失提交时间的条目仍保留。卡片继续使用原任务对象、原详情和原保存 payload。
+
+### Implementation
+
+- 新增稳定显示投影 helper：区域和房源按首次出现顺序分组，房源内按维修→深清→日用品分类，同类有效时间升序；无有效时间排在同类有效时间之后，输入数组与任务对象不变。
+- 页面只在「退房日房源待办」显示区消费投影；原卡片、详情、人员选择和保存处理复用，稳定 `data-*` 身份仅供验证，不改变任务 ID、来源 ID 或保存协议。
+- 结构样式复用现有设计令牌；未改 API、数据、派工、日期范围、业务生命周期、权限、package 或 lockfile。
+
+### Files / Areas
+
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss`
+- `frontend/src/app/task-center/page.tsx`
+- `frontend/src/app/task-center/taskCenterDisplay.ts`
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts`
+- `docs/business/11-MZ 功能地图.md`
+- `docs/change-release-ledger.md`
+
+### Impact / Dependencies
+
+- 功能地图 M06 记录待修待维护的区域→房源→类别显示及同类旧事在前；不改变既有角色、业务步骤、状态、缺口或 App 范围。
+- 无 API、后端、数据库、权限、派工、package、lockfile 或配置变化。依赖仅由后续 GitHub 工作流按现有 lockfile 安装。
+- 回退为撤销本 CRL 的页面、显示 helper、样式、唯一新回归与 M06 hunk；不涉及数据回滚。
+
+### Validation
+
+- 固定 QA 只在原 MZ-179 独立候选验证过区域→房源→类别顺序、同类时间、未分区、可见提交时间、缺失时间文案、详情、改派保存和刷新；该快照指纹为 `page.tsx` `c1ecc4c8c08ebd71316ac798736e4a119b5eea5b8577fa68f857e6eb26da1e35`、`taskCenterDisplay.ts` `e5c511a7671531b12817a70dd66c0d39550f82a2caf11b6ed67e170fd52efec8`。这项证据不绑定本公开组合页面指纹，生产、真实排班及正式数据库未验。
+- 固定 QA 在同一原独立候选确认唯一新增回归 `14de574c53ddff0e9123bc4b1d4c42a0de1b82d546eed61db2da8e899a6b55ed` 于页面未接线和可见时间被隐藏时变红、原独立候选变绿并进入完整前端测试入口；本公开组合仍需重新取得页面断言证据和固定 QA 身份绑定。
+- 本公开候选文件 SHA-256：样式 `12c599279cc35c81ac77cf38ad97a216a257f0a036a4b1375354a918bfd1316e`；`page.tsx` `e148300f1e2e020e96f9e1564a871327c6ffeb990e688a42e08ac11b44c06d73`；`taskCenterDisplay.ts` `92e5bfa1ddc08ff42adda2ed27ebf53f089b9e670bc006e16a7c1a491cf1614c`；唯一新回归 `14de574c53ddff0e9123bc4b1d4c42a0de1b82d546eed61db2da8e899a6b55ed`；功能地图 `5dadad3d1130896c25335ec8a45464bf5e38cfec9450bc727c2fad2481583cb6`。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `c6290a21abe9501df04b06cf25687cf77a06fceb8eee474c8907cba86b97295e`
+- `frontend/src/app/cleaning/cleaningSchedule.module.scss` — SHA-256: `3a54bd0b6f55649e549598cc25dccd1a902701e9be6e2b628923fb021d9d5010`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f0e42c67cd793c3d523a0e000667da04dd508f5a5019596a945aeab4fc7637a5`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `965b964cb4ddd2107fd19df709ce0a185f58be8c2e8f69c135563874451fa841`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `2554c9968bffd575d02711c39f2ee2e0a51bba2d2d06a7e46e17c2037f42eb82`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c035b34ed15d9b1acbb9b5c562841b5cb27c01781ca6572353123a05de7ef289`
+- `frontend/src/app/task-center/taskCenterDisplay.ts` — SHA-256: `8d8c6cd9a29ebe5fc6b519d5ac5bd791bc0c5dbdd189f19ace2a3206eae83290`
+- `frontend/src/app/task-center/propertyFollowupGrouping.test.ts` — SHA-256: `8198b47c685e9e27aad9277a418dc6c10670f0e9e4d6132d661717b68cc52209`
+
+### Release Attempts
+
+- `RA-20261216-006` is recorded under `root/CRL-20261216-004` and selects this CRL; no duplicate attempt block is recorded here.
+
+### Risks / Release Notes
+
+- 合成账号、区域、房源和记录标签使用 `TEST-` 前缀；公开前仍须检查没有真实照片、客户数据、地址、邮箱、电话、锁码、凭据或生产配置。
+
 ## CRL-20261209-001 — MZ-156 正式开发规范与换电脑恢复清单
 
 - **Repository:** `root`
