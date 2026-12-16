@@ -1736,6 +1736,60 @@
   line-height: 1.5;
 }
 
+.propertyFollowupRegionList,
+.propertyFollowupPropertyList {
+  display: grid;
+  gap: 12px;
+}
+
+.propertyFollowupRegionGroup {
+  display: grid;
+  gap: 10px;
+}
+
+.propertyFollowupRegionHeader,
+.propertyFollowupPropertyHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.propertyFollowupRegionName {
+  min-width: 0;
+  color: var(--clean-schedule-text);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.propertyFollowupPropertyGroup {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--clean-schedule-border);
+  border-radius: var(--daily-task-radius);
+  background: var(--clean-schedule-card-bg);
+}
+
+.propertyFollowupPropertyName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--clean-schedule-text);
+  font-size: 13px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.propertyFollowupPropertyCount {
+  flex: 0 0 auto;
+  color: var(--clean-schedule-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .propertyFollowupGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
