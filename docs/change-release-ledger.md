@@ -78,7 +78,7 @@
 - Selected CRL identities: `root/CRL-20261216-001`, `root/CRL-20261215-004`, `root/CRL-20261215-002`, `root/CRL-20261215-003`, `root/CRL-20261216-005`
 - Intended action: `push`; one pull request to `Dev`, not yet performed
 - Branch: `codex/mz143-178-179-crl005-formal-dec16`
-- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; fetched and verified unchanged at 2026-12-16 14:41:37 AEDT
+- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; fetched at `2026-12-16T04:03:58Z`
 - Candidate patch SHA-256: `0515902049227a7363a290bfe4ba191c9b69326d51a4af06ac548c2f909e3294`; exact `origin/Dev...35cb19a2e8e7c6a70e30efcf5e76213440a3e47a` non-ledger range containing the independent MZ-181 parent and the four-CRL child content commit
 - Commit SHA: `35cb19a2e8e7c6a70e30efcf5e76213440a3e47a`; parent content commit `2cd993a6e6bc83aa8d97a8718b0fd3d7e0d53e88` contains only `root/CRL-20261216-001`
 - Dependencies: none
