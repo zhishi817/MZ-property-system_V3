@@ -194,18 +194,21 @@ jobs:
         if: env.RUN_FAST == 'true'
         run: npm ci --prefix mz-cleaning-app-frontend
 
+      - name: Install matching Chromium for frontend Vitest
+        if: env.RUN_FAST == 'true'
+        run: ./frontend/node_modules/.bin/playwright install --with-deps chromium
+
       - name: Run fast regression
         if: env.RUN_FAST == 'true'
         run: npm run check:ci
 
-      - name: Prepare isolated browser and PostgreSQL binaries
+      - name: Prepare isolated PostgreSQL binaries
         if: env.BILLS_REQUIRED == 'true'
         shell: bash
         run: |
           pg_bin="$(pg_config --bindir)"
           test -x "$pg_bin/initdb"
           echo "$pg_bin" >> "$GITHUB_PATH"
-          ./frontend/node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run Property Bills browser regression on the checked out merge revision
         id: bills-pilot
@@ -320,6 +323,10 @@ jobs:
       - name: Install mobile dependencies
         if: env.RUN_FULL == 'true'
         run: npm ci --prefix mz-cleaning-app-frontend
+
+      - name: Install matching Chromium for frontend Vitest
+        if: env.RUN_FULL == 'true'
+        run: ./frontend/node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run full regression
         if: env.RUN_FULL == 'true'

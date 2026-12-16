@@ -46,6 +46,7 @@
     "test:guest-ready-notification": "ts-node-dev --transpile-only scripts/tests/test_guest_ready_notification.ts",
     "test:guest-ready-notification:sql": "node -r ts-node/register/transpile-only scripts/tests/test_guest_ready_notification_sql_integration.ts",
     "test:guest-ready-notification:http": "node -r ts-node/register/transpile-only scripts/tests/test_guest_ready_notification_http_integration.ts",
+    "test:dev-work-task-listener": "node -r ts-node/register/transpile-only scripts/tests/test_dev_work_task_listener_recovery.ts",
     "test:dev-preview-activity": "ts-node-dev --transpile-only scripts/tests/test_dev_preview_activity.ts",
     "test:maintenance-workflow-schema": "ts-node --transpile-only scripts/tests/test_maintenance_workflow_schema_contract.ts && ts-node --transpile-only scripts/tests/test_work_task_exact_detail.ts",
     "test:maintenance-workflow-actions": "ts-node-dev --transpile-only scripts/tests/test_maintenance_workflow_actions.ts",
