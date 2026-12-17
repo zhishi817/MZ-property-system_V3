@@ -111,15 +111,35 @@
 - Branch: `codex/test-pr488-midnight-full-ubuntu24-dec17`
 - Base: PR #488 merge `51a8aa1489ec02699a318c753dbc92162c8358b4` (parents `main@64d92ed5c99b9c9b3ca9506c4d96fff60f830890` and `Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701`, tree `6d3490d3aa66c0904097f1fa6edc44bf00d2fd7f`); fetched at `2026-12-17T22:51:59+11:00`.
 - Candidate patch SHA-256: `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`
-- Commit SHA: `not committed`
+- Commit SHA: `cee479ac324e6c2c345845ac28a9edff41bb6429`
 - Dependencies: existing locked frontend dependencies only; package and lockfile unchanged.
 - Required validation: `PASS` for the fixed QA exact midnight five-file manifest, old-red/new-green date regression, boundary comparison, TypeScript, inherited full frontend Vitest 405/405, one-line workflow application check and diff check; hosted browser pages, Fast and Full remain `NOT VERIFIED` until the exact pushed SHA runs.
 - Shared-hunk review: `PASS`; selected scope is only the midnight source/test/map unit, one Full runner line and their shared ledger; historical `root/CRL-20261216-004` remains unchanged.
 - Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log, environment file, credential or production data is selected.
-- Technical state: `verified`
+- Technical state: `committed`
 - User authorization: `approved-for-push`; Miranda explicitly selected “同意，推测试分支并跑检查” for these two units only. This does not authorize Dev/main push, PR, merge, deployment or production access.
 - Independent review: `GO for commit`; fixed MZ QA independently bound exact full staged SHA-256 `9215ce0a5f7994b4e7609c5b6f4e42985e9e83e5af93d84548e169157ed72d9a` and unchanged non-ledger candidate `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`, confirmed `Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701` and PR merge `51a8aa1489ec02699a318c753dbc92162c8358b4` share the exact tree, and approved the exact test-only commit scope. Hosted page/Fast/Full gaps remain explicit and are the purpose of the authorized dispatch.
-- Action conclusion: `GO`; blockers: none for the exact local content commit and approved test-only continuation.
+- Action conclusion: `GO; completed`; blockers: none for the exact local content commit.
+
+#### RA-20261217-002
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261217-001`, `CRL-20261217-002`
+- Selected CRL identities: `root/CRL-20261217-001`, `root/CRL-20261217-002`
+- Intended action: `push`
+- Branch: `codex/test-pr488-midnight-full-ubuntu24-dec17`
+- Base: `origin/Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701`; fresh remote check at `2026-12-17T23:03:24+11:00`. PR #488 merge parent `51a8aa1489ec02699a318c753dbc92162c8358b4` and this Dev base share tree `6d3490d3aa66c0904097f1fa6edc44bf00d2fd7f`.
+- Candidate patch SHA-256: `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`
+- Commit SHA: `cee479ac324e6c2c345845ac28a9edff41bb6429`; exact content commit, followed only by this ledger receipt.
+- Dependencies: existing locked frontend dependencies only; package and lockfile unchanged.
+- Required validation: `PASS`; exact pre-commit gate GO for 6 paths and 7 non-ledger hunks, workflow contract 18/18, diff check, fixed QA exact staged binding and unchanged candidate fingerprint. The exact `origin/Dev...receipt-head` release report remains mandatory immediately before push; hosted page/Fast/Full are intentionally pending the authorized dispatch.
+- Shared-hunk review: `PASS`; content commit contains only the selected two CRLs, with one shared ledger and no historical CRL-004 modification.
+- Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log, environment file, credential or production data is selected.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Miranda explicitly selected “同意，推测试分支并跑检查” for this exact test branch and two units, accepting a possible non-production preview. No Dev/main, PR, merge or deployment is authorized.
+- Independent review: `GO for push`; fixed MZ QA bound full staged SHA-256 `9215ce0a5f7994b4e7609c5b6f4e42985e9e83e5af93d84548e169157ed72d9a`, non-ledger fingerprint `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`, identical Dev/merge trees and the exact six-path scope; DQM relayed continuation for the approved non-force push and same-SHA dispatch.
+- Action conclusion: `GO`; blockers: none, conditional on the final exact release report and fresh remote branch absence check.
+- Remote / workflow evidence: not pushed and not dispatched at receipt preparation time.
 
 ### Risks / Release Notes
 
