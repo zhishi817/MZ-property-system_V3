@@ -128,10 +128,10 @@
 - Selected CRL identities: `root/CRL-20261217-001`, `root/CRL-20261217-002`
 - Intended action: `push`
 - Branch: `codex/test-pr488-midnight-full-ubuntu24-dec17`
-- Base: `origin/Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701`; fresh remote check at `2026-12-17T23:03:24+11:00`. PR #488 merge parent `51a8aa1489ec02699a318c753dbc92162c8358b4` and this Dev base share tree `6d3490d3aa66c0904097f1fa6edc44bf00d2fd7f`.
+- Base: `origin/Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701`; fetched at `2026-12-17T23:06:39+11:00`.
 - Candidate patch SHA-256: `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`
 - Commit SHA: `cee479ac324e6c2c345845ac28a9edff41bb6429`; exact content commit, followed only by this ledger receipt.
-- Dependencies: existing locked frontend dependencies only; package and lockfile unchanged.
+- Dependencies: none
 - Required validation: `PASS`; exact pre-commit gate GO for 6 paths and 7 non-ledger hunks, workflow contract 18/18, diff check, fixed QA exact staged binding and unchanged candidate fingerprint. The exact `origin/Dev...receipt-head` release report remains mandatory immediately before push; hosted page/Fast/Full are intentionally pending the authorized dispatch.
 - Shared-hunk review: `PASS`; content commit contains only the selected two CRLs, with one shared ledger and no historical CRL-004 modification.
 - Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log, environment file, credential or production data is selected.
