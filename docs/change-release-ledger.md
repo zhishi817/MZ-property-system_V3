@@ -1,5 +1,134 @@
 # Change Release Ledger
 
+## CRL-20261217-002 — MZ-124 Full Regression 固定 Ubuntu 24.04 runner
+
+- **Repository:** `root`
+- **Status:** exact test-branch candidate; local scope prepared, hosted Full not yet run; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-17 22:52 AEDT
+- **Request:** 在不改变触发器、门禁、测试、依赖安装或其他 job 的前提下，仅把实际执行 Full Regression 的 runner 从浮动的 `ubuntu-latest` 固定为与现有 Fast 一致且受 Playwright 1.58.2 支持的 `ubuntu-24.04`，用于 PR #488 当前合并树的单次测试分支验证。
+- **Outcome:** `workflow_dispatch` 或 Dev/main push 中实际运行的 Full 使用 `ubuntu-24.04`；Fast、Risk、Ledger、Registry、MZ-034/035 SQL、Root Quality Check、Chromium 安装及 `npm run check:full` 均保持原条件和命令。
+
+### Implementation
+
+- Previous behavior: Fast 已固定 `ubuntu-24.04`，Full 仍使用会随 GitHub 调整的 `ubuntu-latest`；Dev push `49805775470` 的 Full 在匹配 Chromium 安装阶段失败，未形成实际 Full 通过证据。
+- New behavior: 只改 `full.runs-on` 一行到 `ubuntu-24.04`。不改 `RUN_FULL`、workflow triggers、依赖安装、测试命令、timeout、断言、数据库、业务代码或部署设置。
+- Historical boundary: 不改写 `root/CRL-20261216-004` 已确认的“runner 不变”历史范围；本条是独立后续 release unit。
+
+### Files / Areas
+
+- `.github/workflows/quality.yml` — `full.runs-on: ubuntu-24.04`，其余内容保持精确合并基线。
+- `docs/change-release-ledger.md` — 记录本独立 runner 单元、未验项及 test-only Release Attempt。
+
+### Impact / Dependencies
+
+- CI-only。无前端、后端、App 业务行为、测试断言、package／lockfile、数据库、权限、触发器、分支保护、部署或 OTA 变化。功能地图影响：无。
+- 依赖仍由现有 `frontend/package-lock.json` 锁定 Playwright `1.58.2`；不新增或升级依赖。
+- 回退仅恢复 `full.runs-on: ubuntu-latest`；无数据回滚。
+
+### Validation
+
+- Exact patch 对 PR #488 测试合并提交 `51a8aa1489ec02699a318c753dbc92162c8358b4` 的 `quality.yml` 应用检查通过；该提交与 `Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701` 同 tree `6d3490d3aa66c0904097f1fa6edc44bf00d2fd7f`。
+- Diff 为一行替换；`git diff --check` 无诊断。现有 workflow contract 只断言 Fast runner，不修改或放宽该 contract。
+- 实际 hosted Full、Chromium 安装、三条 Task Center 页面、Property Bills 与 Root Quality Check 均未在本候选 SHA 运行；必须由单次 `workflow_dispatch` 的 exact `headSha` 证明。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`; whole clean release worktree inspected before staging, and the exact candidate contains only the six selected paths.
+- `.github/workflows/quality.yml` — SHA-256: `ed80cda2a60adb3754accdb5d292b571a0aa731ebaac9393045912dae10870e7`
+
+### Release Attempts
+
+- 见同一 test-only 组合的 `RA-20261217-001`（记录在 `root/CRL-20261217-001`）。
+
+### Risks / Release Notes
+
+- `workflow_dispatch` 是 exact SHA 的补充 hosted 证据，不代替目标分支正常必需检查、固定 QA、独立发布审查、合并或部署批准。
+- 浮动 runner 改为固定 runner 可能改变预装系统包版本；因此实际 Full 结果仍为强制待验项，不能从 Fast 或静态 diff 推断。
+- Sensitive-information review: workflow runner 名和公开提交身份，不含客户资料、密钥、token、`.env`、数据库连接或生产输出。
+
+## CRL-20261217-001 — Task Center Melbourne 午夜默认日期一致性
+
+- **Repository:** `root`
+- **Status:** exact test-branch candidate; fixed QA independently passed the added regression and TypeScript, while real-page Chromium execution remains blocked and not verified; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-17 22:52 AEDT
+- **Request:** 修复 `frontend` 任务安排页在 Melbourne 午夜首屏由 Node SSR 与 Chromium 对同一时刻解析出不同小时而触发 hydration 错误；只显式使用 `hourCycle: 'h23'` 并移除 `hour12: false`，保留 18:00 换日和现有页面断言；仅新增一条覆盖午夜及 18:00 边界的窄回归。
+- **Outcome:** 默认任务日期的 Melbourne 小时固定为 `00`–`23`；午夜不再被 Node 的 `24` 误判成 18:00 后而多加一天，17:59 仍显示当日、18:00 仍切到次日。现有 MZ-143／MZ-178／MZ-179 页面用例及其断言未修改。
+
+### Implementation
+
+- Previous behavior: `Intl.DateTimeFormat('en-CA', { hour12: false })` 在同一 Melbourne `00:22` 时刻由 Node 返回 `hour=24`、Chromium 返回 `hour=00`；`defaultTaskCenterDate` 把 Node 的 `24` 当作 `>=18`，SSR 比客户端多一天并产生 hydration 错误。
+- New behavior: 日期格式显式使用 `hourCycle: 'h23'`，两端按 `00`–`23` 比较；原 `TASK_CENTER_DAY_END_HOUR = 18` 判断不变。
+- Key decisions: 把原页面内日期函数等价移到同目录 helper，避免 Next App Router 页面导出测试函数；测试只新增一个 `it`，同一用例断言 Melbourne 00:22、17:59、18:00 三个时刻。未改任何既有测试、断言、超时、页面权限、派工、日期接口或业务数据。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx` — 改为使用独立日期 helper；其余页面逻辑不变。SHA-256 `32099f4a08b2f4d7d8ebadbb071b55b7e94f500a9cea6c7f4106bd5f3464464c`。
+- `frontend/src/app/task-center/taskCenterDate.ts` — 新增原日期计算 helper，显式 `hourCycle: 'h23'`，保留 18:00 换日。SHA-256 `6d75a9f29346ebb1924f37a805f2227ae86d00fb0f7a866f33a9a9721b50d56a`。
+- `frontend/src/app/task-center/taskCenterDate.test.ts` — 本单唯一新增回归；覆盖午夜旧失败及 17:59／18:00 边界。SHA-256 `a988bc15c32c9f11766ae9303f782a891d5e3df054f5991bc93d9bd2a0190668`。
+- `docs/business/11-MZ 功能地图.md` — 在 M05 记录 Melbourne 默认日期及 18:00 换日边界和本地候选状态。SHA-256 `1e59107f4843a99208fc272e4165a16d77e02a0119a35f160748cb758905bf18`。
+- `docs/change-release-ledger.md` — 登记本独立 Root 候选、验证和未验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、权限、派工、任务状态、保存、配置、环境、package 与 lockfile：无变化。
+- Dependencies: 仅复用逐字节匹配的现有隔离依赖；未安装、升级或修改依赖。候选 `frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`。
+- Function map impact: 更新 11 的 M05「清洁日历、每日清洁、派工」，明确默认日期按 Melbourne 时间且 18:00 换日；未新增入口、角色或权限。
+- Related evidence: Dev Fast run `49805775470` 的 MZ-143／MZ-178 实际页面在 Melbourne 00:22 各记录 6 条 SSR 文本不一致和 1 条 hydration 回退；MZ-179 因固定到白天时刻而通过。
+
+### Validation
+
+- 旧逻辑负控：Node 20.19.4，`vitest run --cache=false src/app/task-center/taskCenterDate.test.ts` — exit 1，1/1 失败；午夜收到 `2026-12-18`，预期 `2026-12-17`。
+- 候选专项：同一命令 — exit 0，1/1 通过；同一用例同时保护 00:22、17:59、18:00。
+- `node_modules/typescript/bin/tsc --noEmit --pretty false`（Node 20.19.4）— exit 0。
+- 现有页面专项：MZ-143／MZ-178 两个真实 task-center Playwright 用例 — exit 0，2/2 通过；断言未修改。
+- 完整 frontend Vitest 覆盖率：`vitest run --coverage`（Node 20.19.4）— exit 0，72/72 文件、405/405 测试通过；包含 MZ-143／178／179 三个现有真实页面用例和本单新增用例。
+- 固定 QA 在五文件清单 `b1734be316cb90d5bd4cbf3cab0c9b280369154d959660acaf627acb80b55681` 上独立复验：旧逻辑 1/1 红、候选 1/1 绿、00:22／17:59／18:00 双边对照和 TypeScript 均 exit 0；回执 `PR-488/qa-midnight-20261217T212917+1100/pr488-午夜日期固定QA复验.md`。
+- 固定 QA 的现成 Chromium 启动被 macOS Mach 服务 `Permission denied (1100)` 阻断；真实页面执行数 0，未启动 Next。强制 Melbourne 午夜的整页 SSR/hydration、三条真实 Task Center 页面、Next production build、CI Node 20.20.2 与线上页面均未验证，不计为通过。
+- `git diff --check` — exit 0。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`; whole clean release worktree inspected before staging, and the exact candidate contains only the six selected paths.
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `79403ed6080d504b2ad7dac8142f04ebb801ba945156b2fdc4a4bfed058bfb76`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `df71f7c944e4fe1e2a19b6c4a576f453a29adbd25f8215c04aec3aaf1e72758c`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f0ec9272a463a06d550636c0455f08c7090d999ad02d3fcfeef4e6c69080952a`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `f9049ce569fffbbf2a28430a92bf5f4c2a86c6100db6c199ee34bddebec05ba3`
+- `frontend/src/app/task-center/taskCenterDate.test.ts` — SHA-256: `e7271becc21fd14e574059c84bc450aa18116415408612606aaabae2bbbb48d2`
+- `frontend/src/app/task-center/taskCenterDate.ts` — SHA-256: `292206296f5b30ec7f6ca55f43201feafdcbfd0d966c0cd7dc16510e6ab4fb00`
+
+### Release Attempts
+
+#### RA-20261217-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261217-001`, `CRL-20261217-002`
+- Selected CRL identities: `root/CRL-20261217-001`, `root/CRL-20261217-002`
+- Intended action: `commit`
+- Branch: `codex/test-pr488-midnight-full-ubuntu24-dec17`
+- Base: PR #488 merge `51a8aa1489ec02699a318c753dbc92162c8358b4` (parents `main@64d92ed5c99b9c9b3ca9506c4d96fff60f830890` and `Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701`, tree `6d3490d3aa66c0904097f1fa6edc44bf00d2fd7f`); fetched at `2026-12-17T22:51:59+11:00`.
+- Candidate patch SHA-256: `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`
+- Commit SHA: `not committed`
+- Dependencies: existing locked frontend dependencies only; package and lockfile unchanged.
+- Required validation: `PASS` for the fixed QA exact midnight five-file manifest, old-red/new-green date regression, boundary comparison, TypeScript, inherited full frontend Vitest 405/405, one-line workflow application check and diff check; hosted browser pages, Fast and Full remain `NOT VERIFIED` until the exact pushed SHA runs.
+- Shared-hunk review: `PASS`; selected scope is only the midnight source/test/map unit, one Full runner line and their shared ledger; historical `root/CRL-20261216-004` remains unchanged.
+- Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw log, environment file, credential or production data is selected.
+- Technical state: `verified`
+- User authorization: `approved-for-push`; Miranda explicitly selected “同意，推测试分支并跑检查” for these two units only. This does not authorize Dev/main push, PR, merge, deployment or production access.
+- Independent review: `GO for commit`; fixed MZ QA independently bound exact full staged SHA-256 `9215ce0a5f7994b4e7609c5b6f4e42985e9e83e5af93d84548e169157ed72d9a` and unchanged non-ledger candidate `a5869e557251a8b9225d3a231020092166efde9c97bfb29d7b84ab9765846c84`, confirmed `Dev@9b73f8d9d2d93a64d566be20f4d34f64d23ff701` and PR merge `51a8aa1489ec02699a318c753dbc92162c8358b4` share the exact tree, and approved the exact test-only commit scope. Hosted page/Fast/Full gaps remain explicit and are the purpose of the authorized dispatch.
+- Action conclusion: `GO`; blockers: none for the exact local content commit and approved test-only continuation.
+
+### Risks / Release Notes
+
+- 本机验证用 Node 20.19.4；CI 失败运行使用 Node 20.20.2。锁文件与 Chromium 版本相符，但仍需固定测试岗在精确候选上独立复验，并由后续 CI 核对精确 SHA。
+- 完整前端套件中的页面用例在当前本机时刻运行，不等于强制 Melbourne 午夜的整页浏览器复现；午夜旧红／新绿目前由直接调用实际日期 helper 的窄回归证明。
+- 回退为恢复页面内原日期 helper、删除新增 helper／测试并撤销本 CRL 的 M05 地图补充；无数据回滚。
+- Sensitive-information review: 仅合成时刻、源码和脱敏 CI 编号；无客户资料、密钥、token、`.env`、数据库连接或生产输出。
+- Git state: detached clean base `9b73f8d9d2d93a64d566be20f4d34f64d23ff701` with an uncommitted five-path local candidate; not pushed, merged or deployed.
+
 ## CRL-20261216-004 — MZ-124 Fast 与 Full 前置匹配 Chromium
 
 - **Repository:** `root`

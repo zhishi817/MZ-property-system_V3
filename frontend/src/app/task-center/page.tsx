@@ -9,6 +9,7 @@ import { upsertAdminNotification } from '../../lib/adminNotifications'
 import { getRole } from '../../lib/auth'
 import PropertyFollowupEvidence from './PropertyFollowupEvidence'
 import { followupDetailErrorText, followupDetailModel, followupSource, formatFollowupSubmittedAt, type FollowupPreview, type FollowupRecord } from './propertyFollowupDetail'
+import { defaultTaskCenterDate } from './taskCenterDate'
 import {
   type TaskSemanticTone,
   inspectionScopeLabel,
@@ -378,8 +379,6 @@ const SELF_COMPLETE_DISPLAY_ROW_KEY = 'display:self-complete'
 const DEFAULT_SUBROW_KEY = 'subrow:default'
 const DEFAULT_SUMMARY_CHECKOUT_TIME = '10am'
 const DEFAULT_SUMMARY_CHECKIN_TIME = '3pm'
-const TASK_CENTER_TIMEZONE = 'Australia/Melbourne'
-const TASK_CENTER_DAY_END_HOUR = 18
 const SAVE_BOARD_TIMEOUT_MS = 120000
 
 function semanticToneClass(tone: TaskSemanticTone) {
@@ -527,30 +526,6 @@ function saveBoardErrorMessage(error: any) {
 
 function propertyFollowupMeta(task: Pick<TaskCenterTask, 'task_kind'>) {
   return propertyFollowupKindMeta(task.task_kind)
-}
-
-function melbourneDateParts(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TASK_CENTER_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hour12: false,
-  }).formatToParts(now)
-  const map = Object.fromEntries(parts.map((item) => [item.type, item.value]))
-  return {
-    year: String(map.year || ''),
-    month: String(map.month || ''),
-    day: String(map.day || ''),
-    hour: Number(map.hour || 0),
-  }
-}
-
-function defaultTaskCenterDate(now = new Date()) {
-  const parts = melbourneDateParts(now)
-  const base = dayjs(`${parts.year}-${parts.month}-${parts.day}`)
-  return parts.hour >= TASK_CENTER_DAY_END_HOUR ? base.add(1, 'day') : base
 }
 
 function displayRowOrder(rowKey: string) {
