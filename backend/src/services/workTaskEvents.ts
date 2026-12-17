@@ -147,6 +147,32 @@ let listenerStarting: Promise<void> | null = null
 let listenerPool: Pool | null = null
 let listenerClient: PoolClient | null = null
 let listenerRetryTimer: NodeJS.Timeout | null = null
+let devListenerParked = false
+let devPoolObserved = false
+
+function isDevDatabaseRuntime() {
+  return process.env.APP_ENV?.trim().toLowerCase() === 'dev'
+    && process.env.DATABASE_ROLE?.trim().toLowerCase() === 'dev'
+}
+
+function parkDevListener() {
+  devListenerParked = true
+  if (listenerRetryTimer) clearTimeout(listenerRetryTimer)
+  listenerRetryTimer = null
+}
+
+function observeDevBusinessPool() {
+  if (!isDevDatabaseRuntime() || !pgPool || devPoolObserved) return
+  devPoolObserved = true
+  // The main pool has already acquired a connection for real database work.
+  // Never use a passive SSE retry, replay, or heartbeat to wake parked Neon.
+  pgPool.on('acquire', () => {
+    if (!devListenerParked || !clients.size) return
+    void startWorkTaskEventListener(true).catch((error: any) => {
+      try { console.error(`[work-task-events] listener_resume_failed message=${String(error?.message || '')}`) } catch {}
+    })
+  })
+}
 
 function buildListenerConnectionString() {
   const direct = String(process.env.DATABASE_DIRECT_URL || '').trim()
@@ -184,7 +210,7 @@ function getListenerPool() {
 }
 
 function scheduleListenerRestart() {
-  if (!clients.size || listenerRetryTimer) return
+  if (!clients.size || listenerRetryTimer || (isDevDatabaseRuntime() && devListenerParked)) return
   const delay = Math.max(1000, Number(process.env.PG_LISTENER_RETRY_MS || 5000))
   listenerRetryTimer = setTimeout(() => {
     listenerRetryTimer = null
@@ -312,14 +338,20 @@ async function startListenerInternal() {
   const pool = getListenerPool()
   if (!pool) return
   const client = await pool.connect()
+  if (isDevDatabaseRuntime() && !clients.size) {
+    client.release()
+    return
+  }
   listenerClient = client
   let released = false
   const release = (error?: Error) => {
     if (released) return
     released = true
-    listenerStarted = false
-    listenerStarting = null
-    if (listenerClient === client) listenerClient = null
+    if (!isDevDatabaseRuntime() || listenerClient === client) {
+      listenerStarted = false
+      listenerStarting = null
+      if (listenerClient === client) listenerClient = null
+    }
     try { client.removeAllListeners('notification') } catch {}
     try { client.removeAllListeners('error') } catch {}
     try { client.removeAllListeners('end') } catch {}
@@ -340,37 +372,60 @@ async function startListenerInternal() {
   })
   client.once('error', (error: any) => {
     try { console.error(`[work-task-events] listener_error message=${String(error?.message || '')}`) } catch {}
+    const active = listenerClient === client
+    if (isDevDatabaseRuntime() && active && String(error?.code || '') === '57P01') parkDevListener()
     release(error instanceof Error ? error : undefined)
-    scheduleListenerRestart()
+    if (!isDevDatabaseRuntime() || active) scheduleListenerRestart()
   })
   client.once('end', () => {
+    const active = listenerClient === client
+    if (isDevDatabaseRuntime() && active) parkDevListener()
     release()
-    scheduleListenerRestart()
+    if (!isDevDatabaseRuntime() || active) scheduleListenerRestart()
   })
   try {
     await listen()
+    if (isDevDatabaseRuntime() && (released || listenerClient !== client)) return
     listenerStarted = true
+    if (isDevDatabaseRuntime() && devListenerParked) {
+      devListenerParked = false
+      // LISTEN cannot replay commits made during hibernation. Use the same
+      // resync event as an oversized replay gap, but only after real traffic.
+      for (const current of clients) {
+        try { writeSSE(current.res, 'resync_required', { reason: 'dev_listener_resumed' }) } catch {}
+      }
+    }
   } catch (error: any) {
+    // A PostgreSQL shutdown can reject the pending LISTEN query without
+    // emitting a client error. Park before release clears the active attempt.
+    if (isDevDatabaseRuntime() && listenerClient === client && String(error?.code || '') === '57P01') {
+      parkDevListener()
+    }
     release(error instanceof Error ? error : undefined)
     throw error
   }
 }
 
-export async function startWorkTaskEventListener() {
+export async function startWorkTaskEventListener(fromActivePool = false) {
   if (!hasPg || !pgPool || !clients.size) return
+  if (isDevDatabaseRuntime() && devListenerParked && !fromActivePool) return
   assertR5TaskRuntimeSchemaReady()
   if (listenerStarted) return
   if (listenerStarting) return listenerStarting
-  listenerStarting = startListenerInternal()
+  const attempt = startListenerInternal()
     .then(() => {
-      listenerStarting = null
+      if (!isDevDatabaseRuntime() || listenerStarting === attempt) listenerStarting = null
     })
     .catch((error) => {
-      listenerStarting = null
-      listenerStarted = false
+      if (!isDevDatabaseRuntime() || listenerStarting === attempt) {
+        listenerStarting = null
+        listenerStarted = false
+        if (isDevDatabaseRuntime() && String(error?.code || '') === '57P01') parkDevListener()
+      }
       throw error
     })
-  return listenerStarting
+  listenerStarting = attempt
+  return attempt
 }
 
 async function stopWorkTaskEventListener() {
@@ -473,6 +528,7 @@ export async function streamWorkTaskEvents(req: Request, res: Response) {
 
   const client: SSEClient = { req, res, user, pingTimer }
   clients.add(client)
+  observeDevBusinessPool()
   void startWorkTaskEventListener().catch((error: any) => {
     try { console.error(`[work-task-events] listener_start_failed message=${String(error?.message || '')}`) } catch {}
     scheduleListenerRestart()
@@ -491,7 +547,7 @@ export async function streamWorkTaskEvents(req: Request, res: Response) {
   const lastEventIdHeader = String(req.headers['last-event-id'] || '').trim()
   const lastEventIdQuery = String((req.query as any)?.last_event_id || '').trim()
   const lastEventId = lastEventIdHeader || lastEventIdQuery
-  if (!lastEventId) return
+  if (!lastEventId || (isDevDatabaseRuntime() && devListenerParked)) return
 
   const previous = await fetchEventById(lastEventId)
   if (!previous) {

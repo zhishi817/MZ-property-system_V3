@@ -9,6 +9,7 @@ import { upsertAdminNotification } from '../../lib/adminNotifications'
 import { getRole } from '../../lib/auth'
 import PropertyFollowupEvidence from './PropertyFollowupEvidence'
 import { followupDetailErrorText, followupDetailModel, followupSource, formatFollowupSubmittedAt, type FollowupPreview, type FollowupRecord } from './propertyFollowupDetail'
+import { defaultTaskCenterDate } from './taskCenterDate'
 import {
   type TaskSemanticTone,
   inspectionScopeLabel,
@@ -34,7 +35,8 @@ import {
   deferredInspectionConflictPresentation,
   deferredInspectionMergePresentation,
   guestReadyOperationId,
-  groupInspectorRowByCleaner,
+  groupPropertyFollowupsForDisplay,
+  projectInspectorRowByCleaner,
   taskCenterProjectedDropIndex,
   guestReadyNotificationPresentation,
   hasTaskCenterRequiredExecutor,
@@ -45,6 +47,7 @@ import {
   taskCenterInspectionAssignmentTaskIds,
   taskCenterInspectionAssignmentPatch,
   taskCenterGuestReadyMutationTarget,
+  taskCenterSelfCompleteDisplayProjection,
   taskCenterTaskMatchesGuestReadyTarget,
 } from './taskCenterDisplay'
 import styles from '../cleaning/cleaningSchedule.module.scss'
@@ -277,6 +280,7 @@ type TaskCenterLine = {
   tasks: TaskCenterTask[]
   start_index: number
   projected_cleaner_order?: boolean
+  accepts_drop?: boolean
   line_index: number
   inspectionIds: string[]
   workIds: string[]
@@ -290,6 +294,7 @@ type TaskCenterDisplayRow = {
   assignments: Record<string, any>
   inspectionIds: string[]
   workIds: string[]
+  offers_row_assignment?: boolean
   lines: TaskCenterLine[]
 }
 
@@ -370,11 +375,10 @@ type TaskDetailDraft = {
 const DEFERRED_ROW_KEY = 'deferred:holding'
 const DEFERRED_INSPECTION_ROW_KEY = 'deferred:inspection'
 const COMPLETED_ROW_KEY = 'group:completed'
+const SELF_COMPLETE_DISPLAY_ROW_KEY = 'display:self-complete'
 const DEFAULT_SUBROW_KEY = 'subrow:default'
 const DEFAULT_SUMMARY_CHECKOUT_TIME = '10am'
 const DEFAULT_SUMMARY_CHECKIN_TIME = '3pm'
-const TASK_CENTER_TIMEZONE = 'Australia/Melbourne'
-const TASK_CENTER_DAY_END_HOUR = 18
 const SAVE_BOARD_TIMEOUT_MS = 120000
 
 function semanticToneClass(tone: TaskSemanticTone) {
@@ -524,36 +528,13 @@ function propertyFollowupMeta(task: Pick<TaskCenterTask, 'task_kind'>) {
   return propertyFollowupKindMeta(task.task_kind)
 }
 
-function melbourneDateParts(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TASK_CENTER_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hour12: false,
-  }).formatToParts(now)
-  const map = Object.fromEntries(parts.map((item) => [item.type, item.value]))
-  return {
-    year: String(map.year || ''),
-    month: String(map.month || ''),
-    day: String(map.day || ''),
-    hour: Number(map.hour || 0),
-  }
-}
-
-function defaultTaskCenterDate(now = new Date()) {
-  const parts = melbourneDateParts(now)
-  const base = dayjs(`${parts.year}-${parts.month}-${parts.day}`)
-  return parts.hour >= TASK_CENTER_DAY_END_HOUR ? base.add(1, 'day') : base
-}
-
 function displayRowOrder(rowKey: string) {
   if (rowKey === 'region:Melbourne') return 10
   if (rowKey === 'region:West Melbourne') return 11
   if (rowKey === 'region:Docklands') return 20
   if (rowKey === 'region:Southbank') return 30
   if (rowKey === 'region:St Kilda') return 40
+  if (rowKey === SELF_COMPLETE_DISPLAY_ROW_KEY) return 75
   if (rowKey === COMPLETED_ROW_KEY) return 80
   if (rowKey === 'work:bottom') return 90
   if (rowKey === DEFERRED_INSPECTION_ROW_KEY) return 95
@@ -844,29 +825,14 @@ function canAutoReassignInspectorOnDrop(task: Pick<TaskCenterTask, 'task_source'
   return !!task.can_configure_inspection || !!task.deferred_inspection_view || isCheckinOnlyCleaningTask(task)
 }
 
-function inspectorRowCleanerKey(task: TaskCenterTask) {
-  // These cards retain their original positions and prevent others crossing them.
+function inspectorRowDisplayCleanerKey(task: TaskCenterTask) {
   if (task.task_source !== 'cleaning'
     || isCheckinOnlyCleaningTask(task)
     || task.deferred_inspection_view
     || task.deferred_inspection_merged
     || task.deferred_checkin_conflict
-    || task.temporarily_skipped
-    || task.urgency === 'urgent'
-    || task.urgency === 'high'
-    || task.scheduled_at
-    || taskDisplayConflictCount(task) > 0
-    || positiveSortIndex(task.sort_index)
-    || positiveSortIndex(task.sort_index_inspector)
-    || positiveSortIndex(task.sort_index_cleaner)
-    || specialTimingTags(task).some((tag) => tag.label !== '退房' && tag.label !== '入住')
   ) return ''
   return String(task.cleaner_id || task.assignee_id || '').trim()
-}
-
-function inspectorRowCleanerPriority(task: TaskCenterTask) {
-  // Keep existing ordering across dates, regions, statuses and inspection modes.
-  return JSON.stringify([task.task_date, task.property_region, task.status, task.inspection_mode])
 }
 
 function preferredStaffIdForTask(task: Pick<TaskCenterTask, 'task_source' | 'task_kind' | 'task_ids' | 'title' | 'detail' | 'deferred_inspection_view' | 'inspection_scope' | 'cleaner_id' | 'assignee_id' | 'inspector_id'>) {
@@ -1251,6 +1217,12 @@ export default function TaskCenterPage() {
       .filter((row) => row.subrows.some((subrow) => subrow.tasks.length > 0))
   }, [allRows, filterQuery])
 
+  const visibleSelfCompleteProjection = useMemo(() => taskCenterSelfCompleteDisplayProjection(
+    filteredRows.flatMap((row) => row.subrows.flatMap((subrow) => subrow.tasks)),
+    (task) => task.task_source === 'cleaning' && resolvedInspectionModeForTask(task) === 'self_complete',
+    (task) => task.item_key,
+  ), [filteredRows])
+
   const filteredPropertyFollowups = useMemo(() => {
     if (!filterQuery) return propertyFollowups
     return propertyFollowups.filter((task) => {
@@ -1258,6 +1230,18 @@ export default function TaskCenterPage() {
       return searchable.includes(filterQuery)
     })
   }, [filterQuery, propertyFollowups])
+
+  const propertyFollowupDisplayGroups = useMemo(() => groupPropertyFollowupsForDisplay(
+    filteredPropertyFollowups,
+    {
+      region: (task) => task.property_region,
+      propertyId: (task) => task.property_id,
+      propertyCode: (task) => task.property_code,
+      propertyLabel: (task) => task.title,
+      sourceType: (task) => task.source_type,
+      submittedAt: (task) => task.followup_submitted_at,
+    },
+  ), [filteredPropertyFollowups])
 
   const visibleUnassignedTasks = useMemo(() => {
     const items: Array<{
@@ -2397,6 +2381,7 @@ export default function TaskCenterPage() {
     return (
       <div
         key={task.item_key}
+        data-task-center-item-key={task.item_key}
         className={`${styles.taskChip} ${styles.taskCenterCompactTask} ${dragDisabled ? styles.taskChipDisabled : styles.taskChipDraggable}`}
         style={cardStyleForTask(task)}
         draggable={!dragDisabled}
@@ -2477,6 +2462,7 @@ export default function TaskCenterPage() {
 
   const displayRows = useMemo(() => {
     const output: TaskCenterDisplayRow[] = []
+    const selfCompleteKeys = new Set(visibleSelfCompleteProjection.tasks.map((task) => task.item_key))
     let globalLineIndex = 0
     for (const row of filteredRows) {
       const fullRow = allRows.find((item) => item.row_key === row.row_key) || row
@@ -2486,14 +2472,20 @@ export default function TaskCenterPage() {
         && fullRow.row_key !== COMPLETED_ROW_KEY
         && !!String(fullRow.assignments?.inspector_id || '').trim()
       const groupedTasks = hasInspectorGroup
-        ? fullRow.subrows.flatMap((subrow) => groupInspectorRowByCleaner(
-          subrow.tasks, inspectorRowCleanerKey, inspectorRowCleanerPriority,
-        ))
+        ? projectInspectorRowByCleaner(fullTasks, inspectorRowDisplayCleanerKey)
         : fullTasks
       const projected = groupedTasks.some((task, index) => task !== fullTasks[index])
       const visibleKeys = new Set(tasks.map((task) => task.item_key))
-      const displayTasks = projected ? groupedTasks.filter((task) => visibleKeys.has(task.item_key)) : tasks
-      const collections = rowTaskCollections(fullRow)
+      const orderedDisplayTasks = projected ? groupedTasks.filter((task) => visibleKeys.has(task.item_key)) : tasks
+      const displayTasks = orderedDisplayTasks.filter((task) => !selfCompleteKeys.has(task.item_key))
+      const sourceProjected = projected || displayTasks.length !== orderedDisplayTasks.length
+      const collections = rowTaskCollections({
+        ...fullRow,
+        subrows: fullRow.subrows.map((subrow) => ({
+          ...subrow,
+          tasks: subrow.tasks.filter((task) => !selfCompleteKeys.has(task.item_key)),
+        })),
+      })
       const rowLines: TaskCenterLine[] = []
       const pushBucket = (bucketTasks: TaskCenterTask[], target: TaskCenterLine[], kind: 'mixed' | 'deferred') => {
         if (!bucketTasks.length) return
@@ -2508,7 +2500,7 @@ export default function TaskCenterPage() {
             assignments: row.assignments || {},
             tasks: lineTasks,
             start_index: Math.max(0, tasks.findIndex((task) => task.item_key === lineTasks[0]?.item_key)),
-            projected_cleaner_order: projected,
+            projected_cleaner_order: sourceProjected,
             line_index: globalLineIndex,
             inspectionIds: kind === 'mixed' ? collections.inspectionIds : [],
             workIds: kind === 'mixed' ? collections.workIds : [],
@@ -2516,7 +2508,7 @@ export default function TaskCenterPage() {
         }
       }
       if (row.row_type === 'deferred') {
-        pushBucket(tasks, rowLines, 'deferred')
+        pushBucket(displayTasks, rowLines, 'deferred')
       } else {
         pushBucket(displayTasks, rowLines, 'mixed')
       }
@@ -2547,16 +2539,47 @@ export default function TaskCenterPage() {
         })
       }
     }
+    if (visibleSelfCompleteProjection.tasks.length) {
+      const lineCount = Math.max(1, Math.ceil(visibleSelfCompleteProjection.tasks.length / taskBoardColumns))
+      const lines: TaskCenterLine[] = []
+      for (let index = 0; index < lineCount; index += 1) {
+        globalLineIndex += 1
+        lines.push({
+          line_key: `${SELF_COMPLETE_DISPLAY_ROW_KEY}:line:${index + 1}`,
+          row_key: SELF_COMPLETE_DISPLAY_ROW_KEY,
+          row_type: 'final_group',
+          assignments: {},
+          tasks: visibleSelfCompleteProjection.tasks.slice(index * taskBoardColumns, (index + 1) * taskBoardColumns),
+          start_index: index * taskBoardColumns,
+          accepts_drop: visibleSelfCompleteProjection.acceptsDrop,
+          line_index: globalLineIndex,
+          inspectionIds: [],
+          workIds: [],
+        })
+      }
+      output.push({
+        row_key: SELF_COMPLETE_DISPLAY_ROW_KEY,
+        row_title: '自完成',
+        row_order: displayRowOrder(SELF_COMPLETE_DISPLAY_ROW_KEY),
+        row_type: 'final_group',
+        assignments: {},
+        inspectionIds: [],
+        workIds: [],
+        offers_row_assignment: visibleSelfCompleteProjection.offersRowAssignment,
+        lines,
+      })
+    }
     output.sort((a, b) => {
       return displayRowOrder(a.row_key) - displayRowOrder(b.row_key)
         || a.row_order - b.row_order
         || a.row_key.localeCompare(b.row_key)
     })
     return output
-  }, [allRows, filteredRows, rowTaskCollections, taskBoardColumns])
+  }, [allRows, filteredRows, rowTaskCollections, taskBoardColumns, visibleSelfCompleteProjection])
 
   const renderLine = useCallback((line: TaskCenterLine) => {
     const dragKey = line.line_key
+    const acceptsDrop = line.accepts_drop !== false
     const row: TaskCenterRow = {
       row_key: line.row_key,
       row_title: '',
@@ -2568,12 +2591,12 @@ export default function TaskCenterPage() {
     }
     const subrow = row.subrows[0]
     const activateDropTarget = (e: any) => {
-      if (filteringActive) return
+      if (!acceptsDrop || filteringActive) return
       e.preventDefault()
       setDragOverKey(dragKey)
     }
     const completeDrop = (e: any) => {
-      if (filteringActive) return
+      if (!acceptsDrop || filteringActive) return
       e.preventDefault()
       e.stopPropagation()
       try {
@@ -2584,21 +2607,30 @@ export default function TaskCenterPage() {
     return (
       <div
         key={line.line_key}
+        data-task-center-row-key={line.row_key}
+        data-task-center-drop-target={acceptsDrop ? 'enabled' : 'disabled'}
         className={`${styles.taskCenterSubrow} ${styles.taskCenterFlatLine} ${styles.taskCenterLineOnly} ${dragOverKey === dragKey ? styles.dropActive : ''}`}
-        onDragOver={activateDropTarget}
+        onDragOver={acceptsDrop ? activateDropTarget : undefined}
         onDragLeave={() => setDragOverKey((prev) => (prev === dragKey ? null : prev))}
-        onDrop={completeDrop}
+        onDrop={acceptsDrop ? completeDrop : undefined}
       >
         <div
           className={styles.taskCenterSubrowGrid}
-          onDragOver={activateDropTarget}
-          onDrop={completeDrop}
+          onDragOver={acceptsDrop ? activateDropTarget : undefined}
+          onDrop={acceptsDrop ? completeDrop : undefined}
         >
-          {subrow.tasks.length ? subrow.tasks.map((task) => renderTaskCard(task, row, subrow, line, activateDropTarget, completeDrop)) : (
+          {subrow.tasks.length ? subrow.tasks.map((task) => renderTaskCard(
+            task,
+            row,
+            subrow,
+            line,
+            acceptsDrop ? activateDropTarget : undefined,
+            acceptsDrop ? completeDrop : undefined,
+          )) : (
             <div
               className={`${styles.dropZone} ${styles.taskCenterSubrowEmpty}`}
-              onDragOver={activateDropTarget}
-              onDrop={completeDrop}
+              onDragOver={acceptsDrop ? activateDropTarget : undefined}
+              onDrop={acceptsDrop ? completeDrop : undefined}
             >
               拖到这里
             </div>
@@ -2618,13 +2650,24 @@ export default function TaskCenterPage() {
     const rowExecutorGate = combinedManagementGate(displayRowTasks.filter((task) => task.task_source === 'work'), 'assign_executor')
     const rowInspectionDisabledReason = disabledReasonText(rowInspectionGate.disabledReason)
     const rowExecutorDisabledReason = disabledReasonText(rowExecutorGate.disabledReason)
+    const offersRowAssignment = displayRow.offers_row_assignment !== false
     return (
-      <div key={displayRow.row_key} className={styles.taskCenterBoardRow}>
+      <div
+        key={displayRow.row_key}
+        data-task-center-row-key={displayRow.row_key}
+        data-task-center-row-assignment={offersRowAssignment ? 'enabled' : 'disabled'}
+        className={styles.taskCenterBoardRow}
+      >
         <div className={styles.taskCenterBoardRowHead}>
           <div className={styles.taskCenterBoardRowActions}>
             {displayRow.row_type === 'final_group' && displayRow.row_key === COMPLETED_ROW_KEY && String(displayRow.row_title || '').trim() ? (
               <span className={`${styles.inlineSemanticPill} ${semanticToneClass('success')}`}>
                 {displayRow.row_title}
+              </span>
+            ) : null}
+            {displayRow.row_key === SELF_COMPLETE_DISPLAY_ROW_KEY ? (
+              <span className={`${styles.inlineSemanticPill} ${semanticToneClass('info')}`}>
+                自完成
               </span>
             ) : null}
             {displayRow.row_type === 'deferred' ? (
@@ -2644,7 +2687,7 @@ export default function TaskCenterPage() {
                 删除行
               </Button>
             ) : null}
-            {displayRow.inspectionIds.length ? (
+            {offersRowAssignment && displayRow.inspectionIds.length ? (
                       <Select
                         allowClear
                 showSearch
@@ -2666,7 +2709,7 @@ export default function TaskCenterPage() {
                 options={allStaffOptions}
               />
             ) : null}
-            {displayRow.workIds.length ? (
+            {offersRowAssignment && displayRow.workIds.length ? (
               <Select
                 allowClear
                 showSearch
@@ -2879,55 +2922,90 @@ export default function TaskCenterPage() {
             {loading ? (
               <Skeleton active paragraph={{ rows: 2 }} />
             ) : filteredPropertyFollowups.length ? (
-              <div className={styles.propertyFollowupGrid}>
-                {filteredPropertyFollowups.map((task) => {
-                  const meta = propertyFollowupMeta(task)
-                  const preview = task.followup_preview
-                  const submittedAt = formatFollowupSubmittedAt(task.followup_submitted_at)
-                  const summaryText = preview ? [preview.area, preview.summary || '未填写具体说明'].filter(Boolean).join(' · ') : (task.detail || task.summary || '暂无详情')
-                  const statusMeta = displayStatusMetaForTask(task)
-                  const executorGate = managementGateForTask(task, 'assign_executor')
-                  const executorDisabledReason = disabledReasonText(executorGate.disabledReason)
-                  return (
-                    <div key={task.item_key} className={styles.propertyFollowupCard}>
-                      <div className={styles.propertyFollowupCardTop}>
-                        <span className={`${styles.inlineSemanticPill} ${semanticToneClass(meta.tone)}`}>{meta.label}</span>
-                        <div className={styles.propertyFollowupCardActions}>
-                          {followupSource(task.source_type) && task.source_id ? (
-                            <button type="button"
-                              className={styles.propertyFollowupDetailAction}
-                              aria-label={`${task.title} ${summaryText} 详情`}
-                              onClick={() => { void openFollowupDetail(task) }}
-                            >
-                              <EyeOutlined aria-hidden="true" />
-                              <span>详情</span>
-                            </button>
-                          ) : null}
-                          <span className={`${styles.statusChip} ${semanticToneClass(statusMeta.tone)}`}>{statusMeta.label}</span>
-                        </div>
-                      </div>
-                      <div className={styles.propertyFollowupProperty}>{task.title}</div>
-                      <div className={styles.propertyFollowupDetail} title={summaryText}>{summaryText}</div>
-                      <div className={styles.propertyFollowupPhotoHint}>
-                        <ClockCircleOutlined aria-hidden="true" />
-                        {submittedAt ? <time dateTime={task.followup_submitted_at || undefined}>提交于 {submittedAt}</time> : '提交时间未记录'}
-                      </div>
-                      {preview && <div className={styles.propertyFollowupPhotoHint}><PictureOutlined /> {preview.photo_count ? `${preview.photo_count} 张照片` : '暂无照片'}</div>}
-	                      <Select
-	                        allowClear={task.source_type !== 'property_maintenance'}
-	                        showSearch
-	                        optionFilterProp="label"
-	                        value={task.assignee_id || undefined}
-	                        disabled={boardSaving || !executorGate.enabled}
-	                        title={executorDisabledReason || undefined}
-	                        onChange={(value) => updatePropertyFollowupAssignee(task.task_id, value ? String(value) : null)}
-                        placeholder={task.source_type === 'property_maintenance' ? '选择执行人（不安排则保持待分配）' : '选择执行人（可不安排）'}
-                        options={task.source_type === 'property_maintenance' ? maintenanceStaffOptions : allStaffOptions}
-                        style={{ width: '100%' }}
-                      />
+              <div className={styles.propertyFollowupRegionList}>
+                {propertyFollowupDisplayGroups.map((region) => (
+                  <section
+                    key={region.regionKey}
+                    className={styles.propertyFollowupRegionGroup}
+                    data-property-followup-region={region.regionLabel}
+                    aria-label={`${region.regionLabel}房源待办`}
+                  >
+                    <div className={styles.propertyFollowupRegionHeader}>
+                      <span className={styles.propertyFollowupRegionName}>{region.regionLabel}</span>
+                      <span className={`${styles.inlineSemanticPill} ${semanticToneClass('neutral')}`}>{region.taskCount} 项</span>
                     </div>
-                  )
-                })}
+                    <div className={styles.propertyFollowupPropertyList}>
+                      {region.properties.map((property) => (
+                        <section
+                          key={property.propertyKey}
+                          className={styles.propertyFollowupPropertyGroup}
+                          data-property-followup-property={property.propertyKey}
+                          aria-label={`${property.propertyLabel}待办`}
+                        >
+                          <div className={styles.propertyFollowupPropertyHeader}>
+                            <span className={styles.propertyFollowupPropertyName}>{property.propertyLabel}</span>
+                            <span className={styles.propertyFollowupPropertyCount}>{property.tasks.length} 项</span>
+                          </div>
+                          <div className={styles.propertyFollowupGrid}>
+                            {property.tasks.map((task) => {
+                              const meta = propertyFollowupMeta(task)
+                              const preview = task.followup_preview
+                              const submittedAt = formatFollowupSubmittedAt(task.followup_submitted_at)
+                              const summaryText = preview ? [preview.area, preview.summary || '未填写具体说明'].filter(Boolean).join(' · ') : (task.detail || task.summary || '暂无详情')
+                              const statusMeta = displayStatusMetaForTask(task)
+                              const executorGate = managementGateForTask(task, 'assign_executor')
+                              const executorDisabledReason = disabledReasonText(executorGate.disabledReason)
+                              return (
+                                <div
+                                  key={task.item_key}
+                                  className={styles.propertyFollowupCard}
+                                  data-property-followup-item-key={task.item_key}
+                                  data-property-followup-source={task.source_type || undefined}
+                                >
+                                  <div className={styles.propertyFollowupCardTop}>
+                                    <span className={`${styles.inlineSemanticPill} ${semanticToneClass(meta.tone)}`}>{meta.label}</span>
+                                    <div className={styles.propertyFollowupCardActions}>
+                                      {followupSource(task.source_type) && task.source_id ? (
+                                        <button type="button"
+                                          className={styles.propertyFollowupDetailAction}
+                                          aria-label={`${task.title} ${summaryText} 详情`}
+                                          onClick={() => { void openFollowupDetail(task) }}
+                                        >
+                                          <EyeOutlined aria-hidden="true" />
+                                          <span>详情</span>
+                                        </button>
+                                      ) : null}
+                                      <span className={`${styles.statusChip} ${semanticToneClass(statusMeta.tone)}`}>{statusMeta.label}</span>
+                                    </div>
+                                  </div>
+                                  <div className={styles.propertyFollowupProperty}>{task.title}</div>
+                                  <div className={styles.propertyFollowupDetail} title={summaryText}>{summaryText}</div>
+                                  <div className={styles.propertyFollowupPhotoHint}>
+                                    <ClockCircleOutlined aria-hidden="true" />
+                                    {submittedAt ? <time dateTime={task.followup_submitted_at || undefined}>提交于 {submittedAt}</time> : '提交时间未记录'}
+                                  </div>
+                                  {preview && <div className={styles.propertyFollowupPhotoHint}><PictureOutlined /> {preview.photo_count ? `${preview.photo_count} 张照片` : '暂无照片'}</div>}
+                                  <Select
+                                    allowClear={task.source_type !== 'property_maintenance'}
+                                    showSearch
+                                    optionFilterProp="label"
+                                    value={task.assignee_id || undefined}
+                                    disabled={boardSaving || !executorGate.enabled}
+                                    title={executorDisabledReason || undefined}
+                                    onChange={(value) => updatePropertyFollowupAssignee(task.task_id, value ? String(value) : null)}
+                                    placeholder={task.source_type === 'property_maintenance' ? '选择执行人（不安排则保持待分配）' : '选择执行人（可不安排）'}
+                                    options={task.source_type === 'property_maintenance' ? maintenanceStaffOptions : allStaffOptions}
+                                    style={{ width: '100%' }}
+                                  />
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </div>
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={filteringActive ? '没有匹配的房源待办' : '当天无待处理房源待办'} />

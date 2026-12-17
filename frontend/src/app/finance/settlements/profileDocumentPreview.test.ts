@@ -9,7 +9,9 @@ import {
 vi.mock('../../../lib/api', () => ({ getBlob: vi.fn() }))
 
 describe('profile document preview', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('loads through the authenticated relative endpoint and creates an object URL', async () => {
     const blob = new Blob(['identity-document'], { type: 'image/jpeg' })

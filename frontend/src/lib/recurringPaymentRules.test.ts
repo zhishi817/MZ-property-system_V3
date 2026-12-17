@@ -57,6 +57,10 @@ describe('recurringPaymentRules', () => {
       start_month_key: '2026-01',
       frequency_months: 1,
     }
+    const zeroAmountFixedConsumables: typeof fixedConsumables = {
+      ...fixedConsumables,
+      amount: 0,
+    }
     const fixedIncome = {
       status: 'active',
       cashflow_type: 'income',
@@ -74,7 +78,7 @@ describe('recurringPaymentRules', () => {
     }
 
     expect(shouldEnsureRecurringTemplateSnapshot(fixedConsumables, monthKey)).toBe(true)
-    expect(shouldEnsureRecurringTemplateSnapshot({ ...fixedConsumables, amount: 0 }, monthKey)).toBe(true)
+    expect(shouldEnsureRecurringTemplateSnapshot(zeroAmountFixedConsumables, monthKey)).toBe(true)
     expect(shouldEnsureRecurringTemplateSnapshot(fixedIncome, monthKey)).toBe(true)
     expect(shouldEnsureRecurringTemplateSnapshot(referral, monthKey, { status: 'unpaid' })).toBe(true)
     expect(shouldEnsureRecurringTemplateSnapshot(referral, monthKey, { status: 'paid' })).toBe(false)
