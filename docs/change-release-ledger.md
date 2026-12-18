@@ -1,5 +1,64 @@
 # Change Release Ledger
 
+## CRL-20261218-008 — 快速通道与岗位派单规则
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Updated:** 2026-12-18 Australia/Melbourne
+- **Request:** Miranda 于 2026-12-18 15:55:40 AEDT 明确批准将 07、17 与 AGENTS 快速通道入口纳入本地规范并本地提交。不得推送、合并或上线。Miranda 于同日 16:27:33 AEDT 批准先在最新 Dev 上单独重建 MZ-154，再另行做本地快通道提交。
+- **Outcome:** 固化适用范围、前置环境核对、开发自查、固定测试岗独立验收、运维并行预检与独立候选，以及站点时间、阻塞归属。保留现有审批和测试门禁。
+
+### Files / Areas
+
+- `AGENTS.md` — 开工入口，链接 07 和 17。
+- `docs/business/07-开发合并与发布流程.md` — 运维可并行静态预检；实际放行仍绑定同版门禁和证据。
+- `docs/business/17-MZ DQM 执行规范.md` — 纳入快速通道分流、派单、计时及超时规则。另有暂存范围外的按风险派岗条款，保留在工作区，不纳入本次。保留现有岗位分工。
+- `docs/change-release-ledger.md` — 记录本次文档范围。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。仅调整内部研发与验收协作，不改变产品功能、流程、页面入口、业务权限或缺口。
+- 不改业务代码、数据库、依赖、CI 或门禁脚本。直接父版本为在最新 Dev 上单独重建的 MZ-154 本地提交 `613ec586e0307af23005fc7ae598908f8787c5e5`；本次只含快通道增量，不授权推送父提交。
+
+### Validation
+
+- 三单试跑 MZ-182／183／184 已验证同机依赖复用、同单预检并行和票间互不阻塞；未声称有可比较的整体提速比例或线上零漏检。
+- 核对 AGENTS 两条相对链接、全部暂存路径及文字差异。未运行产品、真机、Hosted CI 或生产测试；本单为文档范围。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `AGENTS.md` — SHA-256: `80cdc30de9804d409448a8359c3885f2dc8f9c510d5d83b35c9af291b026b2a5`
+- `docs/business/07-开发合并与发布流程.md` — SHA-256: `fc191821f840f9891b94b3c15d3142f8a92619d567fb5f41a1e91c6a9f9e4831`
+- `docs/business/17-MZ DQM 执行规范.md` — SHA-256: `bf110dcea6154f6d46a0b51f6763c812f844171d3aada7ea31adff3276b4e82b`
+
+### Release Attempts
+
+#### RA-20261218-008
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-008`
+- Selected CRL identities: `root/CRL-20261218-008`
+- Intended action: `commit`，只限本地
+- Branch: `docs/mz154-fast-lane-dev-dec18`
+- Base: `613ec586e0307af23005fc7ae598908f8787c5e5`；已认可的 MZ-154 本地重建，底层为 `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`。
+- Candidate patch SHA-256: `a269afdca30457a6f09b2c7d78e0c0a18f0dadb09e95fa53cd6206e029d50183`
+- Commit SHA: `not committed` at preparation
+- Dependencies: none
+- Required validation: 文档链接、差异与本地暂存门禁，最终执行结果见同版外部回执。
+- Shared-hunk review: 仅三个规范内容文件和本台账；既有岗位内容留在前一笔，不夹带业务代码或其他规范增量。
+- Generated-file review: 无生成文件。
+- Technical state: `candidate` at preparation
+- User authorization: `selected-for-commit`；Miranda 2026-12-18 15:55:40 AEDT 明确同意。
+- Independent review: 旧基线首轮 NO-GO；已在最新 Dev 上重建父版本、保留全部 Dev 沿革，并排除另行批准才可纳入的按风险派岗段落。本次同版独立复核以仓外回执为准。
+- Action conclusion: 仅当同版独立审查和本地暂存门禁均为 GO 才执行本地提交；推送、合并、上线未授权。
+
+### Risks / Release Notes
+
+- 敏感信息检查：按本次三个规范文件和台账段落核对，无凭据、令牌、数据库地址或客户数据。回退仅撤销本次三份规范增量和台账，不删除既有 17。
+
 ## CRL-20261216-002 — MZ-154 岗位规范确认与本地提交候选
 
 - **Repository:** `root`
