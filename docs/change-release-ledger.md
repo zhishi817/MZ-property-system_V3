@@ -1,5 +1,333 @@
 # Change Release Ledger
 
+## CRL-20261216-002 — MZ-154 岗位规范确认与本地提交候选
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Updated:** 2026-12-16 10:43 Australia/Melbourne
+- **Request:** 将 Miranda 已逐组确认的 MZ-154 岗位规范条款整理为独立 docs-only 本地提交候选；只更新对应待审标记、必要的时间性状态说明和 CRL，不提交、不推送。
+- **Outcome:** 00、13 保留现有索引／恢复映射；12、14–18 的 G1–G7 条款保留原新增日期并标明 2026-12-16 已确认；14、15、16 的切换前条款按 G1 明确重复同一套全工作区检查；2026-12-12 的真机包描述改为有日期的历史状态，当前是否可交付仍须按最新候选与环境回执核对。
+
+### Implementation
+
+- G1–G7 的「待 Miranda 审阅」状态改为 2026-12-16 已确认；其中 G1 依据用户选择的「开工和切换前都必查」，在 14、15、16 的切换前条款明确交叉引用同一套全工作区检查，并要求记录完整路径、基线、全目录状态实际输出、改动清单、原分支和占用；不扩展到其它规则或审批边界。
+- 17 的审阅对照同步反映本批条款已确认；G6 只确认交接／平台分工和 TestFlight 只读边界，不把「当时未核实到真机包」误写成当前事实。
+- 既有未提交 MZ-154 CRL 保留原记录；本条汇总最终候选和精确 Release Attempt，不改旧历史 CRL 的 Request、Outcome 或既有事实。
+
+### Files / Areas
+
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — 保留已审阅的岗位索引。
+- `docs/business/12-MZ 测试岗岗位规范.md` — G2、G5、G6 的确认标记及有日期的真机包状态说明。
+- `docs/business/13-换电脑恢复清单.md` — 保留已审阅的岗位恢复映射。
+- `docs/business/14-MZ 前端岗岗位规范.md` — G1 全工作区切换检查、G2、G3、G5、G6 的确认标记及有日期的真机包状态说明。
+- `docs/business/15-MZ 后端岗岗位规范.md` — G1 全工作区切换检查及 G2、G3、G5 的确认标记。
+- `docs/business/16-MZ 运维岗岗位规范.md` — G1 全工作区切换检查及 G5 的确认标记。
+- `docs/business/17-MZ DQM 执行规范.md` — G2、G4–G7 的确认标记及审阅对照状态。
+- `docs/business/18-MZ 设计岗岗位规范.md` — G5 的确认标记。
+- `docs/change-release-ledger.md` — 保留历史 MZ-154 记录并登记本次汇总候选和 Release Attempt。
+
+### Impact / Dependencies
+
+- 功能地图影响：无。只归档岗位规范确认状态和内部交接模板，不改变产品功能、流程、入口、角色权限或闭环缺口；11 不改。
+- API、数据库／迁移、配置、依赖、业务代码、自动化门禁：无改动。
+- Related units: `root/CRL-20261209-003`、`root/CRL-20261210-001`、`root/CRL-20261210-002`、`root/CRL-20261210-003`、`root/CRL-20261211-001`、`root/CRL-20261211-004`、`root/CRL-20261212-001`；它们是同一未提交文档候选的历史记录，本次精确选择一并保留。
+
+### Validation
+
+- `~/Documents/MZ 验收记录/MZ-154/standards-release-review-20261216T090440+1100/mz154-岗位规范发布候选逐条审阅单.md` — 297 行，SHA-256 `e2aa803eb21aebf1da6586a45ec6a6e14361fd62715172b4f297fce429297a44`，已核对。
+- `rg` 检查 12、14–18：本批对应的「待 Miranda 审阅」标记及 17 的旧待审对照已清零；G6 当前可交付状态未被宣称。
+- `git diff --check` — PASS（2026-12-16 10:07 AEDT）。
+- `git fetch --no-tags origin Dev` — PASS（2026-12-16 10:42:40 AEDT）；官方 `FETCH_HEAD`、本地 `origin/Dev` 与候选 HEAD 均为 `d054405eab173b185009a99c7dd3beea6f4c4dee`，批准基线未前进、差异为空。
+- `PYTHONDONTWRITEBYTECODE=1 python3 scripts/audit_change_release_ledger.py --pre-commit --repo root --crl CRL-20261209-003 --crl CRL-20261210-001 --crl CRL-20261210-002 --crl CRL-20261210-003 --crl CRL-20261211-001 --crl CRL-20261211-004 --crl CRL-20261212-001 --crl CRL-20261216-002 --format json` — GO；修正后候选 9 个暂存文件、16 个非台账 hunk 精确匹配，无未跟踪或越界文件（2026-12-16 10:44 AEDT）。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — SHA-256: `b6ecbcc00a05c154dae4e05fa9678bf1f077660faa37717ec0f75eb0f926c443`
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — SHA-256: `cad88d3cfeb8b8f53db620448f487035abc9b38b3a0f4dad02721be3c89259c3`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `139fb375291915e9e210f0cc6ab1eeb3b0dc974a0024f3e23c02ea186df440dc`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `5b3b9c26e25e36fdcce5b5236ecb63c5be3a4c1b8dc3ac9b24c5e2c77ca1dd0e`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `8d3cbc25a36cb368e99729efac08892b60f0011ce4486eb342d43d608cee51c4`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `933eb1ee50e51791d6d788dad25f3f3d19105f16e051a1f3c23054f7d2a81eb0`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `b77b03c25a4dc3c2ad6e8f50990479d58ac1bcb2a0adb67f05acca257c71c6f5`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `bddf79a7ed789b880a90386b6bb603ee49dd2d1d9b8f97b8cacc7e30776b52c3`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `e830d258a4188dd8134fad931ef867f5e036f2b23dab427d859d798d918cbec3`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `f8310f5ce07c28796cf39ca805c8a87a5812f3a52ee3e82c95b501d98391c482`
+- `docs/business/13-换电脑恢复清单.md` — SHA-256: `88029430a03daa9d948cea51aeaa2f99d328e8a69e9e6a6f996f105692d19a28`
+- `docs/business/14-MZ 前端岗岗位规范.md` — SHA-256: `09e3148e58396a490510c8ace197fc1b1ba62fc5cb026b522d128ed7e3af500c`
+- `docs/business/15-MZ 后端岗岗位规范.md` — SHA-256: `764da8838e6f1c3d3b6dfd562dd2a7b64dc2b4eeec1e4cef49c6cfdd702d0600`
+- `docs/business/16-MZ 运维岗岗位规范.md` — SHA-256: `04e1142b82c1cacd67aae8ba5b89bc54efc956f4a9588d2c3a22fc0006440c6d`
+- `docs/business/17-MZ DQM 执行规范.md` — SHA-256: `1f02388bbaf90c883c09336b37f2858e83fb3c473b526429b9ed543066ef8b19`
+- `docs/business/18-MZ 设计岗岗位规范.md` — SHA-256: `f7ec434f6c6c13810bde9af7b4edb665d90e4a03eb1fd5d37ed5532b5ac467b9`
+
+### Release Attempts
+
+#### RA-20261216-003
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261209-003`, `CRL-20261210-001`, `CRL-20261210-002`, `CRL-20261210-003`, `CRL-20261211-001`, `CRL-20261211-004`, `CRL-20261212-001`, `CRL-20261216-002`
+- Selected CRL identities: `root/CRL-20261209-003`, `root/CRL-20261210-001`, `root/CRL-20261210-002`, `root/CRL-20261210-003`, `root/CRL-20261211-001`, `root/CRL-20261211-004`, `root/CRL-20261212-001`, `root/CRL-20261216-002`
+- Intended action: `commit`
+- Branch: `docs/frontend-role`
+- Base: `origin/Dev@d054405eab173b185009a99c7dd3beea6f4c4dee`; fetched at `2026-12-16 10:42:40 +1100`
+- Candidate patch SHA-256: `7527535d94fe985783ecd64bd436e5da14b16726b52c864fe831c0cdb63525f5`
+- Commit SHA: `not committed`
+- Dependencies: none outside the selected MZ-154 documentation units
+- Required validation: PASS; evidence: fresh fetch confirmed unchanged Dev and exact local pre-commit gate GO on corrected candidate `7527535d…25f5`, 9 paths / 16 non-ledger hunks, no untracked or unselected path (2026-12-16 10:44 AEDT)
+- Shared-hunk review: PASS; evidence: all non-ledger changes belong to the single MZ-154 documentation batch; 00、13 and ledger history are selected explicitly
+- Generated-file review: PASS; evidence: selected paths are Markdown only
+- Technical state: `verified`
+- User authorization: `selected-for-commit`; evidence: Miranda 2026-12-16 09:59 AEDT chose local commit without push (`Sentinel_ffd462e8635c8191bf5d0ecda9d976c0`)
+- Independent review: GO for local commit; evidence: fixed QA exact re-review turn `01a27c1a-8d97-7740-bdab-d932d64bae10`, receipt `~/Documents/MZ 验收记录/MZ-154/standards-ra003-rereview-20261216T104907+1100/mz154-RA003-修正后独立发布复审.md` (SHA-256 `4e2b36d19119f7257998a0ec47f03fe82c6c26f76ad7fb6575e3c3304d4aa65d`) found no P0/P1/P2 on exact non-ledger fingerprint `7527535d…25f5`; prior NO-GO remains historical for `d91ec296…fa8c0`
+- Action conclusion: `GO`; blockers: none for the exact local commit; push, PR, merge, deploy, OTA and production actions remain unauthorized
+
+### Risks / Release Notes
+
+- 文档规则风险：只允许 G1–G7 对应状态变更；G6 不证明当前真机包存在或可交付。
+- 敏感信息：只记录 Sentinel 引用、文件哈希和仓库相对路径；不写账号、设备标识、凭据、Token、数据库 URL 或正式数据。
+- 回退：提交前仅解除本次九路径暂存；提交后如获另行授权，只回退本候选相对基线的九路径，不删除历史 CRL 或本机文稿副本。
+- Git state: uncommitted; not pushed; PR not created; not merged; not deployed; OTA not published; device／production verification not run.
+
+## CRL-20261212-001 — MZ-154 五岗交接证据模板（待审）
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Updated:** 2026-12-12 Australia/Melbourne
+- **Request / Outcome:** 12、14、15、16、18 岗位证据格及 17 收单退回、iPhone 统一验收、三行收尾、试跑对照表。仅本地修改并同步副本；新条款待 Miranda 审阅生效。
+- **功能地图影响：无影响。** 仅改岗位文档和内部验收回执，不改产品功能、流程、入口、权限或闭环缺口。
+- 未暂存、未提交、未推送；未修改业务代码或数据库。
+
+### Files / Areas
+
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `013df764baacc617b05541fc11310e21f3174e122ad0012d9007a05e4342b929`
+- `docs/business/14-MZ 前端岗岗位规范.md` — SHA-256: `fd2c4f894ca84191f4d7079d3f5561bf3cdaa8ce7ae2476da8715b2b98b8ce8b`
+- `docs/business/15-MZ 后端岗岗位规范.md` — SHA-256: `38be4396f8b4fe2157294f24a04c4ed895c0bb8b5ed5342e8b65ad4bfcaa1734`
+- `docs/business/16-MZ 运维岗岗位规范.md` — SHA-256: `1d0f0af2edf09f8e8544bb664619082aa0a9e3fa5694dc8d5e8059f5d8ff3c8c`
+- `docs/business/17-MZ DQM 执行规范.md` — SHA-256: `66b270624a2796c1afed4d7bf0acd4f70d863903630deb84eae4611de471c168`
+- `docs/business/18-MZ 设计岗岗位规范.md` — SHA-256: `01b947d633c3800d25f54d59b7cc8ce30bfb8fda671ae9c5f81815bfdad0bcd0`
+
+### Validation
+
+- 仓库与文稿副本逐字节核对 6 份；差异检查通过。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
+## CRL-20261211-004 — MZ-154 夜间试岗规范待审改动与版本确认
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Updated:** 2026-12-11 Australia/Melbourne
+- **Request:** Miranda 确认 14、17 原版；按本轮合并范围新增试岗改进条款待审。只改本地文档，不提交、不推送、不部署、不发 OTA。
+- **Outcome:** 14、17 原版改为已确认，00/13 收录 17；12、14、15、16、17、18 本轮新增条款分别标「2026-12-11 根据夜间试岗复盘新增，待 Miranda 审阅改动」。
+
+### Files / Areas
+
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — SHA-256: `f019ae7ee1bf07e0ff0c754cfb44fde9833331fa8b2e36dbeb3002ab183579b2`
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `2c7cbeb3a72787c2ae443ed557f2eea1d702d57b524ca8e65f4a9128cc79004b`
+- `docs/business/13-换电脑恢复清单.md` — SHA-256: `c807676ccae515a3851ba20d2f8fca52a74e96f08b09ac5eec1d55d630df1eaa`
+- `docs/business/14-MZ 前端岗岗位规范.md` — SHA-256: `a3c7de94c28dedb6f79a50ac77ddb7281416ba1d3a9e770a5cef3a5e7b7fbcf2`
+- `docs/business/15-MZ 后端岗岗位规范.md` — SHA-256: `a85b86498c074beb9caace447509a9faaf5ffd4aef8b1aafdeff36ec944d9372`
+- `docs/business/16-MZ 运维岗岗位规范.md` — SHA-256: `4c4b5fba0184af86f71ef33cec86f9a07366488f27a82fd798718f23b05373b4`
+- `docs/business/17-MZ DQM 执行规范.md` — SHA-256: `34fe7d54b444d9b27f0b856de43d508fa95fcd1c90c72acff9b24cea4c8d4e79`
+- `docs/business/18-MZ 设计岗岗位规范.md` — SHA-256: `f26fc6b7d84207c40c2fb13755be6fc3fa793de34cf8c41885fd92c3e0fecb39`
+- `docs/change-release-ledger.md` — 本次记录。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。仅改内部岗位规范、索引和本机文档副本，不改系统功能、流程、入口、权限或闭环缺口。
+- 分支 `docs/frontend-role`。不改业务代码、数据库、设置或自动化；未暂存、未提交、未推送、未部署、未发 OTA。
+- 回退仅撤回本条所列文档的本次增量和本条台账，保留此前本地改动；随后同步副本。
+
+### Validation
+
+- 核对 14 与 17 的确认标识、逐条待审标注及 00/13 对 17 的索引与恢复指引；8 份文档与本机副本逐字节一致。
+- 保留之前所有 CRL，仅在台账顶端新增本条；无暂存或提交。本次不运行应用。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
+
+## CRL-20261211-001 — MZ-154 新增岗位条款确认与本机同步
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Updated:** 2026-12-11 Australia/Melbourne
+- **Request:** Miranda 于 2026-12-11 00:00 确认 2026-12-10 23:57 新增的根因修复、临时止血、残留代码与追加自动测试相关条款。仅补确认说明、同步副本和记录台账；未提交、未推送。
+- **Outcome:** 12、15、16、18 补确认说明；14 只确认新增条款，全文仍待审阅；17 只在第 8 节补各岗位条款确认日期，全文仍是审阅草稿，原追加测试确认引用保留。
+
+### Files / Areas
+
+- `docs/business/12-MZ 测试岗岗位规范.md` — SHA-256: `873011cdd90cef8d799be66d7d40f528ceea5c9761e2a6e56261b63bbbbdbb20`
+- `docs/business/14-MZ 前端岗岗位规范.md` — SHA-256: `b6b39c33b594acbf05ea200e02280770ef56d42893478482052e6e6e3c6f1883`
+- `docs/business/15-MZ 后端岗岗位规范.md` — SHA-256: `e4e2471270e925c4dfd0773262c82783c167a212c950e1501475d6fb1d44fba3`
+- `docs/business/16-MZ 运维岗岗位规范.md` — SHA-256: `ecf158ce59246264c0db2eaedb45eb6574ca9d7a28e4d039fd6d51578f334741`
+- `docs/business/17-MZ DQM 执行规范.md` — SHA-256: `e82739c44f8b4aa6d81f4a0f50693d2af3cc498b134e580e7d08070999736c93`
+- `docs/business/18-MZ 设计岗岗位规范.md` — SHA-256: `668afa4ba8e18a2872ff53d29433926839677ade59a424c5febca4c669ab58ce`
+- `docs/change-release-ledger.md` — 本次确认与同步记录。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。仅更新确认说明、同步文档，不改变系统功能、流程、入口、权限或闭环缺口。00、13 不改。
+- 不改代码、数据库、配置或自动化；不暂存、不提交、不推送。回退仅移除本次确认说明与新增台账，再同步对应副本。
+
+### Validation
+
+- 核对 14、17 草稿标识及 17 原确认引用；逐字节校验 12、14、15、16、17、18 文稿副本与仓库一致。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
+
+## CRL-20261210-003 — MZ-154 固定设计岗岗位规范
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-10 Australia/Melbourne
+- **Request:** Miranda 确认 18，在 `docs/frontend-role` 本地工作区归档，更新 00、13，并同步文稿副本；不提交、不推送。17 仍是审阅草稿，不纳入索引或恢复清单。
+- **Outcome:** 收录设计岗职责、三端设计依据、预览确认和前端交接；仅更新 18 的版本说明，其余正文不变。
+
+### Files / Areas
+
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — 新增 18 的职责说明和索引。
+- `docs/business/13-换电脑恢复清单.md` — 新增设计岗阅读 18 的换机指引。
+- `docs/business/18-MZ 设计岗岗位规范.md` — 归档 v1.0 已确认版。
+- `docs/change-release-ledger.md` — 本次文档归档的独立记录。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。只归档岗位规范并更新索引与换机指引，不改变系统功能、业务流程、入口、权限或闭环缺口。
+- 不改代码、数据库、配置或发布门禁。回退只撤回 18 及 00、13 对 18 的增量，保留其他本地改动。
+
+### Validation
+
+- 核对 00 的 18 相对链接和 13 的岗位指引，逐字节验证 00、13、18 文稿副本与原件一致。17 保持不变。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
+
+## CRL-20261210-002 — MZ-154 固定运维岗岗位规范
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-10 Australia/Melbourne
+- **Request:** Miranda 确认 16，归档到 `docs/frontend-role`，同步文稿副本；不提交、不推送。
+- **Outcome:** 新增已确认版运维岗岗位规范，在 00 索引和 13 恢复清单中加入 16。归档不代表已开通岗位窗口或授予操作权限。
+
+### Files / Areas
+
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — 增加 16 的职责说明和索引链接。
+- `docs/business/13-换电脑恢复清单.md` — 增加运维岗阅读 16 的指引。
+- `docs/business/16-MZ 运维岗岗位规范.md` — 归档 v1.0 已确认版。
+- `docs/change-release-ledger.md` — 独立记录 16 的文档归档。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。只归档岗位规范并更新文档索引与换机指引，不改变现有系统功能、业务流程、操作入口、权限或闭环缺口。
+- 不修改代码、数据库、环境配置或发布门禁。回退只撤回 16 及 00、13 对 16 的增量，保留 14、15 和此前台账。
+
+### Validation
+
+- 核对 00 中 16 的相对链接；归档前逐字节核对 16，更新版本后逐字节核对 00、13、16 的文稿副本与仓库原件。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
+
+## CRL-20261210-001 — MZ-154 固定后端岗岗位规范
+
+- **Repository:** `root`
+- **Status:** ready
+- **Updated:** 2026-12-10 Australia/Melbourne
+- **Request:** Miranda 确认 15 后更新仓库索引、恢复清单和版本说明，并同步四份文档至本机文稿；不提交、不推送。
+- **Outcome:** 15 收录后端岗位职责、接口与数据边界、迁移、回归与固定测试岗交接。确认规范不代表已开通岗位窗口。
+
+### Implementation
+
+- 00 开头和索引新增 15，13 新增后端岗阅读 15 的恢复指引。
+- 15 版本标为 Miranda 已确认；本次不改已审阅的正文。14 仓库原件不改，仅同步到文稿。
+
+### Files / Areas
+
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — 增加 15 的说明和索引。
+- `docs/business/13-换电脑恢复清单.md` — 增加后端岗阅读 15 的指引。
+- `docs/business/15-MZ 后端岗岗位规范.md` — 加入已确认版后端岗岗位规范。
+- `docs/change-release-ledger.md` — 记录本次文档变更。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。只增加岗位规范文档、索引和恢复指引，不改变系统功能、流程、入口、权限或闭环缺口。
+- API、数据库／迁移、配置、依赖、发布：无改动。只在 `docs/frontend-role` 本地工作区；未提交、未推送。与前端规范共用 00、13，后续提交时按选定范围核对各自改动。
+- 回退：只撤回 15 及 00、13 对 15 的新增内容，保留 14 和此前版本的修改，再同步文稿副本。
+
+### Validation
+
+- 核对 00 的 15 链接目标，并逐字节比较四份文稿副本与仓库原件。仅文档变更，不运行应用、不连接数据库。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
+### 2026-12-10 试岗措辞补记
+
+- 2026-12-10（墨尔本），按 Miranda 确认的 MZ-120 试岗反馈修订 15 的第 29、34、41、42、43 行：明确只读定位／复现样本的负控与专项交接、复用依赖须完整比对锁文件，补充模板逐项填写及不适用理由、自建登录或鉴权与样本状态码说明、未跑检查逐项列明，以及无本单 CRL 时写「无」。仅规范措辞调整，功能地图无影响；本条仍为 MZ-154 的岗位规范记录，不是 MZ-120 的样本台账。
+
+
+## CRL-20261209-003 — MZ-154 固定前端岗位规范
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Request:** 开设固定前端岗位，起草与固定测试岗分工明确的前端规范。
+- **Outcome:** 14 说明后台、直订网站及员工 App 的责任、回归测试、交接和审批边界，00 可查到入口，13 补上前端岗恢复指引。
+
+### Implementation
+
+- 固定岗位用同一个独立窗口接 DQM／Miranda 交接。没有派发真实业务修复，没有新增技能。
+- 新文档以已合入 Dev 的 00–13 和 AGENTS 为准，不调整现有业务、权限或发布规则。
+
+### Files / Areas
+
+- `docs/business/00-MZ 已确认业务规则与文档索引.md` — 新增 14 索引。
+- `docs/business/13-换电脑恢复清单.md` — 补上前端岗恢复指引。
+- `docs/business/14-MZ 前端岗岗位规范.md` — 前端岗位草案。
+- `docs/change-release-ledger.md` — 本次记录。
+
+### Impact / Dependencies
+
+- Root Dev `d054405eab173b185009a99c7dd3beea6f4c4dee` 本地文档分支；无业务代码、数据库、配置、正式部署。无 commit、推送或 PR。
+- 功能地图影响：无影响。只更新岗位规范、索引和恢复指引，不影响系统功能、流程、入口、权限或闭环缺口。
+- 回退：撤回本规范草案、索引及 13 的前端恢复指引增量，不删除原已合并的内容。
+
+### Validation
+
+- 检查 00 新链接、差异范围、台账覆盖与敏感内容。岗位窗口加载以固定窗口的回执为准，不把草案当成已推送规范。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+
 ## CRL-20261217-002 — MZ-124 Full Regression 固定 Ubuntu 24.04 runner
 
 - **Repository:** `root`
