@@ -118,6 +118,25 @@
 - Independent review: 同版独立复查另记。
 - Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
 
+#### RA-20261220-MZ184-sanitized-local-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `commit`，只完成本地脱敏候选和台账收据。推送未授权。
+- Branch: `codex/mz184-order-details-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: `ea884802a68f52603860f006680d7f5c4caa08fe`
+- Dependencies: none
+- Required validation: PASS；原已验源码、测试及回归登记非台账二进制差异完全相同，正式预提交通过；只复核已存隔离测试证据，本轮未重跑浏览器、远端 CI 或生产。
+- Shared-hunk review: PASS；候选范围仅原工单四路径，不含其他工单。
+- Generated-file review: PASS；不含生成文件、环境配置、缓存或日志。
+- Technical state: `committed`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 只批准准备本地脱敏分支，未授权推送。
+- Independent review: GO；固定测试岗同版脱敏候选审查 `01a29322-6844-7296-a22d-865f6b717f71`，非台账指纹不变，暂存范围与公开路径检查符合本地准备要求。
+- Action conclusion: GO；blockers: none for local receipt. 尚未推送，不开 PR，不合并，不发布，不删除原分支。
+
 ### Risks / Release Notes
 
 - 固定 QA 已独立通过本单桌面网页核心请求顺序与关闭重开；真实后端响应、账号权限、编辑／日历跳转、窄屏、Hosted CI 和生产均未验证，不能称整体通过或上线。
