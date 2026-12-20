@@ -131,6 +131,25 @@
 - Independent review: 同版独立复查另记。
 - Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
 
+#### RA-20261220-MZ183-sanitized-local-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `commit`，只完成本地脱敏候选和台账收据。推送未授权。
+- Branch: `codex/mz183-maintenance-records-503-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: `ae3138b3df408be55b96c3d5eaa8ffa427f8e9d0`
+- Dependencies: none
+- Required validation: PASS；原已验源码、测试及回归登记非台账二进制差异完全相同，正式预提交通过；只复核已存隔离测试证据，本轮未重跑浏览器、远端 CI 或生产。
+- Shared-hunk review: PASS；候选范围仅原工单四路径，不含其他工单。
+- Generated-file review: PASS；不含生成文件、环境配置、缓存或日志。
+- Technical state: `committed`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 只批准准备本地脱敏分支，未授权推送。
+- Independent review: GO；固定测试岗同版脱敏候选审查 `01a29322-6844-7296-a22d-865f6b717f71`，非台账指纹不变，暂存范围与公开路径检查符合本地准备要求。
+- Action conclusion: GO；blockers: none for local receipt. 尚未推送，不开 PR，不合并，不发布，不删除原分支。
+
 ### Risks / Release Notes
 
 - 固定 QA 已独立复验桌面网页 503、无效成功载荷、已有数据保留、原筛选／页码重试、重试到真空态及正文取消所有权。编辑保存后的静默刷新接管为未实测 P2；移动／窄屏、真实账号、真实后端、401 权限矩阵、生产和部署均未验证，不能标记整体通过或上线。
