@@ -1,5 +1,58 @@
 # Change Release Ledger
 
+## CRL-20261220-001 — MZ-117 三端固定环境规范纳入 MZ-154 文档分支
+
+- **Repository:** `root`
+- **Status:** in-progress
+- **Updated:** 2026-12-20 Australia/Melbourne
+- **Request:** Miranda 于 2026-12-20 21:50 AEDT 批准将 MZ-117 的 09 环境规范纳入 MZ-154 文档分支，推送该文档分支并只开指向 Dev 的 PR，不合并或发布；不纳入自检脚本。
+- **Outcome:** 09 记录后台网页、直订网站和员工 App 固定测试环境的隔离、换单、验收及收尾要求，不改变任何运行配置或业务行为。
+
+### Files / Areas
+
+- `docs/business/09-环境配置与隔离规范.md` — 与获批的 MZ-117 09 来源文件逐字节相同。
+- `docs/change-release-ledger.md` — 本次范围与发布尝试。
+
+### Impact / Dependencies
+
+- 功能地图影响：无影响。只补内部测试环境规范，不改变功能、流程、页面入口、业务权限或闭环缺口。
+- 不纳入 MZ-117 自检脚本、08 或其 AGENTS 增量；保留 MZ-154 已有的岗位与快通道规范。
+
+### Validation
+
+- `cmp`：批准的 09 来源和候选完全相同；逐路径检查为纯文档。
+- 产品、真实设备、生产、数据库操作不适用；文档变动不代表真机或环境重新验证。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `docs/business/09-环境配置与隔离规范.md` — SHA-256: `94a3c499bde1372a5fe321dc2ac2b9f6ff8dfe65b89bc19e19ea015704e8ba05`
+
+### Release Attempts
+
+#### RA-20261220-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261220-001`
+- Selected CRL identities: `root/CRL-20261220-001`
+- Intended action: `commit`，仅 09 与本台账
+- Branch: `docs/mz154-fast-lane-dev-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:52:39+11:00`；本地父版本 `4b35542da86f05b4a8fdc93dd00317196dd3829e`。
+- Candidate patch SHA-256: `4f063f7239a7f1b5619531e8ab3138625d216d1fb87c7add90dc591718883644`（相对本地父版本）
+- Commit SHA: `not committed` at preparation
+- Dependencies: 已有 MZ-154 文档候选，快通道层 `4b35542da86f05b4a8fdc93dd00317196dd3829e`。
+- Required validation: 文档同源核对、精准路径、提交门禁和独立审查。
+- Technical state: `candidate` at preparation
+- User authorization: `selected-for-commit`；Miranda 批准纳入所指定的文档分支，不授权合并或部署。
+- Independent review: 同版证据另记，不以候选准备代替。
+- Action conclusion: 同版独立审查和提交门禁通过才提交；推送前另做完整分支范围核对。
+
+### Risks / Release Notes
+
+- 回退可单独撤回 09 的文本改动或关闭文档 PR；不影响测试脚本或运行服务。
+
 ## CRL-20261218-008 — 快速通道与岗位派单规则
 
 - **Repository:** `root`
