@@ -49,6 +49,43 @@
 - Independent review: 同版证据另记，不以候选准备代替。
 - Action conclusion: 同版独立审查和提交门禁通过才提交；推送前另做完整分支范围核对。
 
+#### RA-20261220-001-09-receipt
+
+- Repository: `root`
+- Selected CRLs: CRL-20261220-001
+- Selected CRL identities: root/CRL-20261220-001
+- Intended action: `commit`；仅记录已验证 09 增量的提交凭据
+- Branch: `docs/mz154-fast-lane-dev-dec18`
+- Base: `4b35542da86f05b4a8fdc93dd00317196dd3829e`（09 增量的直接父版本；完整 Dev 基线另见下条）。
+- Candidate patch SHA-256: `4f063f7239a7f1b5619531e8ab3138625d216d1fb87c7add90dc591718883644`
+- Commit SHA: `4d22193713f3b4aa1feb3a05be0d54cebd7040ef`
+- Dependencies: none
+- Required validation: PASS；两路径提交门禁、源文本逐字节比较及差异检查通过。
+- Technical state: `committed`
+- User authorization: `selected-for-commit`；Miranda 批准把 09 纳入指定分支。
+- Independent review: GO；固定测试岗只读提交审查回执 `01a29315-da68-7751-beea-3d0a6f226ece`。
+- Action conclusion: GO；blockers: none for the local documentation content commit.
+
+#### RA-20261220-001-docs-dev-pr
+
+- Repository: `root`
+- Selected CRLs: CRL-20261209-003, CRL-20261210-001, CRL-20261210-002, CRL-20261210-003, CRL-20261211-001, CRL-20261211-004, CRL-20261212-001, CRL-20261216-002, CRL-20261218-008, CRL-20261220-001
+- Selected CRL identities: root/CRL-20261209-003, root/CRL-20261210-001, root/CRL-20261210-002, root/CRL-20261210-003, root/CRL-20261211-001, root/CRL-20261211-004, root/CRL-20261212-001, root/CRL-20261216-002, root/CRL-20261218-008, root/CRL-20261220-001
+- Intended action: `push` 到已批准的文档分支并开 Dev PR，不合并
+- Branch: `docs/mz154-fast-lane-dev-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:52:39+11:00`。
+- Candidate patch SHA-256: `327ef1d900d3894fac46c3db1ed12e08ab30eeaf5c2737b242424bfe37faaf90`
+- Commit SHA: `4d22193713f3b4aa1feb3a05be0d54cebd7040ef`
+- Hunk layers: [{"end":"613ec586e0307af23005fc7ae598908f8787c5e5","crls":["root/CRL-20261209-003","root/CRL-20261210-001","root/CRL-20261210-002","root/CRL-20261210-003","root/CRL-20261211-001","root/CRL-20261211-004","root/CRL-20261212-001","root/CRL-20261216-002"],"patch_sha256":"7527535d94fe985783ecd64bd436e5da14b16726b52c864fe831c0cdb63525f5"},{"end":"4b35542da86f05b4a8fdc93dd00317196dd3829e","crls":["root/CRL-20261218-008"],"patch_sha256":"a269afdca30457a6f09b2c7d78e0c0a18f0dadb09e95fa53cd6206e029d50183"},{"end":"4d22193713f3b4aa1feb3a05be0d54cebd7040ef","crls":["root/CRL-20261220-001"],"patch_sha256":"4f063f7239a7f1b5619531e8ab3138625d216d1fb87c7add90dc591718883644"}]
+- Dependencies: none
+- Required validation: PASS；核对三个已选文档层、源文档一致性、正式提交门禁、完整范围与敏感信息；未进行不适用于文档改动的产品、真机或生产测试。
+- Shared-hunk review: PASS；每个文档层独立绑定已选 CRL 和 hunk，未修改 Dev 历史台账。
+- Generated-file review: PASS；没有生成物、业务代码或 MZ-117 自检脚本。
+- Technical state: `committed`
+- User authorization: `approved-for-push`；Miranda 2026-12-20 21:50 AEDT 明确批准将 MZ-117 的 09 纳入此 MZ-154 分支并推送开 Dev PR。
+- Independent review: GO；固定测试岗对完整已提交内容范围的只读审查 `01a29318-3048-77ab-888e-9c98b649dfab`。
+- Action conclusion: GO；blockers: none for the documented candidate scope. 必须通过精确最终收据范围检查才推送；不授权合并、发布或删分支。
+
 ### Risks / Release Notes
 
 - 回退可单独撤回 09 的文本改动或关闭文档 PR；不影响测试脚本或运行服务。
