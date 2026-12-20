@@ -1,7 +1,7 @@
 "use client"
 import { Table, Card, Button, Modal, Form, Input, InputNumber, Select, message, Space, Row, Col, Tag, Divider, Switch, AutoComplete, Drawer, Descriptions } from 'antd'
 import dayjs from 'dayjs'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { API_BASE } from '../../lib/api'
 import { hasPerm } from '../../lib/auth'
 import PropertyPayableTemplatesForm from '../../components/PropertyPayableTemplatesForm'
@@ -38,6 +38,7 @@ export default function PropertiesPage() {
   const [addrOptions, setAddrOptions] = useState<{ value: string; label: string }[]>([])
   const [addrTimer, setAddrTimer] = useState<any>(null)
   const [showArchived, setShowArchived] = useState(false)
+  const latestPropertiesRequest = useRef(0)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
   const [batchOpen, setBatchOpen] = useState(false)
   const [batchForm] = Form.useForm()
@@ -65,9 +66,12 @@ export default function PropertiesPage() {
   }
 
   async function load() {
-    const rows = await getJson(`${API_BASE}/properties?include_archived=${showArchived ? 'true' : 'false'}`)
+    const requestId = ++latestPropertiesRequest.current
+    const includeArchived = showArchived
+    const rows = await getJson(`${API_BASE}/properties?include_archived=${includeArchived ? 'true' : 'false'}`)
+    if (requestId !== latestPropertiesRequest.current) return
     const arr = Array.isArray(rows) ? rows : []
-    setData(showArchived ? arr : arr.filter((p: any) => !p.archived))
+    setData(includeArchived ? arr : arr.filter((p: any) => !p.archived))
   }
   useEffect(() => {
     load()

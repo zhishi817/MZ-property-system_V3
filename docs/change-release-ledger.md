@@ -1,5 +1,125 @@
 # Change Release Ledger
 
+## CRL-20261218-004 — MZ-182 房源列表归档筛选迟到响应隔离
+
+- **Repository:** `root`
+- **Status:** exact four-path staged candidate passed fixed-QA behavior validation and independent release review; technically ready for a separately authorized local commit; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-18 13:04 AEDT
+- **Request:** 修复后台 `/properties` 在用户关闭「显示归档」后，被更早发出且更晚返回的开启请求重新带回归档房源的问题；只接受最新筛选结果，保留既有正常关／开／关行为，不改变归档业务、权限、接口、官网或数据库。
+- **Outcome:** 页面为每次房源读取分配单调请求编号，只有当前最新请求可以写入列表；旧开启响应迟到时被忽略，当前关闭状态仍只显示非归档房源。
+
+### Implementation
+
+- Previous behavior: `load()` 捕获发起时的 `showArchived`，每个响应完成后都会调用 `setData`；旧 `include_archived=true` 请求在新 `false` 请求之后返回时，会用含归档房源的旧结果覆盖当前关闭筛选。
+- New behavior: 页面用 `useRef` 保存最新房源请求编号；请求发起时固定本次筛选值，响应返回后先核对编号，仅最新请求可以更新列表。
+- Key decisions: 不取消或重写后端请求，不改变正常筛选或客户端的非归档兜底过滤；只隔离过期响应。唯一新增回归执行真实 Next 页面与 Chromium，所有 API 均为 loopback 合成 GET/HEAD，非 loopback 和写请求会被阻断并计入断言。
+
+### Files / Areas
+
+- `frontend/src/app/properties/page.tsx` — 最新请求编号与过期响应拒收；SHA-256 `5aaa54f265687733b2906f753ce2dcbb5c9b82a2c977db053ba52504361c6ee6`。
+- `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` — 本单唯一新增真实网页回归，覆盖正常关／开／关、旧开启响应迟到及可审计的外部请求尝试次数；SHA-256 `fdaf67c136c187cad2a4f0e81abc6e317da7b55aa7f92eaff2394ad4a0491f87`。
+- `docs/feature-regression-registry.md` — 新增 FR-055，绑定最新筛选响应不变量、专项和默认 frontend 测试入口。
+- `docs/change-release-ledger.md` — 记录本地候选范围、验证、证据与独立待验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、归档写入、权限、房源资料、官网、配置、package 与 lockfile：无变化。后端 `/properties?include_archived=` 仍为既有只读接口。
+- Function map impact: 无。仍是 11 第 3 节既有 M02「房源、上新与装修用品价目」中的房源列表入口、角色与显示筛选，不新增页面、操作、数据源或权限。
+- Dependencies: 未安装或升级依赖；候选逐字节匹配的 `frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`。测试复用已核对锁一致的仓外依赖目录。
+- Candidate: `~/Documents/Codex/active/mz182-properties-archived-race-dec18/root`，基线 `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`，创建于 2026-12-18 12:15:51 AEDT；初始 1237 个 tracked 文件，所有者 `zhishi:staff`。
+
+### Validation
+
+- 固定 QA 原始复现（基线 Dev `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`）：关闭后延迟约 850ms 的旧开启 GET 在 2/2 循环重新带回 `TEST-ARCHIVED`；正常关／开／关对照通过。回执：`~/Documents/MZ 验收记录/快速通道试跑/qa-properties-archived-20261218T121035+1100/房源列表显示归档旧响应独立复现回执.md`。
+- 开发首次专项在受限执行中启动 Chromium 被 macOS Mach `Permission denied (1100)` 阻断，12:18:46 AEDT，exit 1，未形成行为结论；随后使用同一已批准本机环境重跑。
+- 旧版专项：`npm run test --prefix frontend -- --run src/app/properties/propertiesArchivedDisplay.test.ts --coverage.enabled=false` — 12:19:10 AEDT，exit 1，1/1 失败；释放旧开启响应后归档行数量为 1，预期 0。
+- 候选首次专项：12:19:46 AEDT，产品行为断言已通过；唯一失败是本单新测试把 React Strict Mode 的初始读取误写为恰好一次。只调整本单新增测试的请求序列判据为「一个或以上初始关闭读取 + 精确末尾关／开／关竞态序列」，未改产品修复、旧测试或门禁。
+- 候选专项：同一命令 — 12:20:16 AEDT，exit 0，1 file、1/1 test 通过。
+- 固定 QA 在原四路径指纹上独立执行同一测试：旧版 1/1 如期失败、候选 1/1 通过，实际登录页和房源列表通过；回执 `~/Documents/MZ 验收记录/MZ-182/qa-independent-20261218T123244+1100/mz182-房源列表归档筛选独立验收回执.md`。其后运维指出原测试只阻断、未计数外部尝试；本轮在同一新增测试内补 `external_attempts` 计数、零断言与脱敏计数输出，不新增用例、不改产品源码或旧测试。
+- 固定 QA 增量复验：最终测试指纹 `fdaf67c136c187cad2a4f0e81abc6e317da7b55aa7f92eaff2394ad4a0491f87` 已重新绑定，锁匹配的临时副本中 1/1、exit 0，输出 `external_attempts=0 blocked_api_writes=0 page_errors=0`；CRL 已正确引用 11 第 3 节 M02，页面与 FR-055 字节不变。回执 `~/Documents/MZ 验收记录/MZ-182/qa-followup-20261218T125831+1100/mz182-外部请求断言与地图引用增量复验.md`，SHA-256 `f1365831e8eb4e59cbcb9ae66c34cc5e4c1820c2180ff340d2b698d56c5952ad`。
+- 运维本次正式暂存准备实际发生于 2026-12-18 13:03:51–13:04:02 AEDT；先确认完整四路径、精确 Dev 基线、指纹、RA-004 未占用和无额外工作区改动，再显式暂存。未占用浏览器或端口，也未重复网页专项。
+- TypeScript：`frontend/node_modules/typescript/bin/tsc --noEmit --pretty false` — exit 0。
+- Lint：`npm run lint --prefix frontend` — exit 0；只有现存警告，无新增错误。
+- 默认 frontend 全套：`npm run test --prefix frontend` — exit 0，73/73 files、406/406 tests，41.40s；coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%，本单用例被实际发现并通过；现有三条 Task Center 浏览器用例也在既有串行机制下通过。未改 CI 或 MZ-124。
+- Production build：`npm run build --prefix frontend` — exit 0，编译、类型和 96/96 静态页面通过，`/properties` 在路由清单；只有既有警告。
+- `python3 scripts/audit_feature_regression_registry.py` — exit 0，PASS（49 FRs、372 test mappings、97 mobile mappings deferred）；`python3 scripts/audit_change_release_ledger.py` — exit 0，Changed files 4、Recorded changed files 4、Coverage PASS；其 65 项单元测试通过；`git diff --check` — exit 0。
+- 本地页面由仓库 Playwright 驱动；Browser 插件在本岗位会话不可用。QA 已保留正常与两轮竞态截图，本候选不以模拟组件替代真实页面。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`; exact four-path staged candidate for independent release review only; no commit authorization or commit action.
+- **Untracked review:** `none`; whole-worktree status contains only the four explicitly staged paths. Ignored `.next`、coverage 与锁匹配 `node_modules` symlink 不是提交范围。
+- `docs/feature-regression-registry.md` — SHA-256: `1ec9d081c586aa6a0d282ce8d30fb49534792362678ae1f4ab4192072f6857f8`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `3182357affc12b7e4dab412ad0cf2c2ee074952537562ce1bc9a53ff7b3ada35`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `4619bd73a31109cf2ca8dfeb80ca913854c548b61e8c89658a350d2f7871dc67`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `64ca7568c763713ad3850c1c53bd5385f39f1fd1a1ec174af44242cbf93668e1`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `686d0752877f2dd9739833ff406e9b32dfefa191cfe054c3e04e600f2eeed346`
+- `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` — SHA-256: `7f057525c137e3d4bf980cbde3f30d71e8530b0184c7aa1da571f1c5d4d5ba71`
+
+### Release Attempts
+
+#### RA-20261218-004
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: local commit only; not performed and not authorized in this preparation turn
+- Branch: detached `HEAD` in the original local candidate worktree
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`; exact staged patch excluding this ledger
+- Commit SHA: not committed
+- Dependencies: existing byte-matched frontend dependencies only; manifest and lockfile unchanged
+- Required validation: `PASS` for fixed-QA old-red/new-green browser regression, final 1/1 external-attempt-count rebound, TypeScript, lint, 406/406 frontend suite, 96/96 build, registry／ledger audits and diff check; Hosted Fast／Full, real backend／account and production remain `NOT VERIFIED`
+- Shared-hunk review: `PASS`; one page source, its only new regression, FR-055 and this CRL; no other product, test, gate or feature-map file is selected
+- Generated-file review: `PASS`; no build output, coverage, cache, dependency tree, screenshot, raw log, environment file, credential or production data is staged
+- Technical state: `staged candidate`
+- User authorization: `not selected`; this turn authorizes preparation through local submit-ready review, not the commit itself
+- Independent review: `GO for local commit technical eligibility`; exact staged read-only review reproduced `HEAD=origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`, four selected paths, six non-ledger hunks, candidate fingerprint `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`, fixed-QA receipt and file fingerprints, pre-commit／diff-check exits 0, and no sensitive or generated artifact. P0/P1 none. P2: FR-055 still conservatively says fixed-QA review is pending; the CRL and two QA receipts record the completed validation, so this does not overstate coverage or block the technical GO.
+- Action conclusion: `GO for local commit technical eligibility`; Miranda has not selected or authorized the commit in this turn, so no commit may be executed from this snapshot until that separate authorization is received. Push、PR、merge、deployment remain unauthorized.
+
+#### RA-20261220-MZ182-local-ledger-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: `commit`，仅追加本地台账收据，不改历史提交或已验源码／测试。
+- Branch: `codex/mz182-properties-archived-race-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:59:08+11:00`。
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`
+- Commit SHA: `0c1c3d02e5cd8c8e9da0ad537864f315b3046847`
+- Dependencies: none
+- Required validation: PASS；同版已有本地测试证据：归档筛选迟到响应，独立旧红／新绿，并复验最终外部请求计数；前端套件 406/406。 本次仅复核既有证据和正式台账门禁，不重新运行浏览器、远端 CI、真实账号或生产。
+- Shared-hunk review: PASS；以上基线到内容提交的原四路径，正式 hunk 指纹相符；唯一后续提交只允许本 CRL 的台账收据。
+- Generated-file review: PASS；没有新纳入生成文件。
+- Technical state: `committed`；指以上已存在的内容提交。
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 21:58 AEDT 只同意本地补台账并复跑门禁；新分支头待另行批准才可推送。
+- Independent review: GO；固定测试岗在 `01a2931b-2a12-722d-b262-d37038737d68` 按原内容提交、同版验证证据和独立工作区重新核对，仅允许现在的本地台账收据提交，不追认历史审批或批准远端操作。
+- Action conclusion: GO；blockers: none for the local ledger-only receipt commit. 旧内容台账含本机绝对路径；是否公开须另行处理，不在本次本地授权内。
+
+#### RA-20261220-MZ182-sanitized-local-content
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: `commit`，只准备脱敏候选，不能推送。
+- Branch: `codex/mz182-properties-archived-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`
+- Commit SHA: not committed at preparation.
+- Dependencies: none
+- Required validation: 对比原已验源码、测试和回归登记，档案路径脱敏，正式提交门禁与独立审核。
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 同意准备三个脱敏分支，明确不推送，原分支保留。
+- Independent review: 同版独立复查另记。
+- Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
+
+### Risks / Release Notes
+
+- 固定 QA 已独立通过产品行为旧红／新绿，并重新绑定补入外部请求尝试计数后的最终测试指纹；生产、真实账号、真实后端响应和部署均未验证，不能标记上线或整体通过。
+- 回退为删除请求编号 guard 与本单唯一新增测试/FR/CRL；无数据回滚。
+- Sensitive-information review: 只使用 `TEST-` 合成房源、loopback 地址和本地候选身份；不含客户资料、密钥、token、`.env`、数据库连接或生产输出。
+
 ## CRL-20261217-002 — MZ-124 Full Regression 固定 Ubuntu 24.04 runner
 
 - **Repository:** `root`
