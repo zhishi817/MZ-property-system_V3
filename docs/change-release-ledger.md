@@ -1,5 +1,129 @@
 # Change Release Ledger
 
+## CRL-20261218-006 — MZ-184 订单详情抽屉迟到响应隔离
+
+- **Repository:** `root`
+- **Status:** fixed QA independently verified the exact four-path behavior candidate; exact staged scope prepared for formal release review; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-18 13:15 AEDT
+- **Request:** 修复后台 `/orders` 详情在打开 A、关闭后打开 B 时，被晚到的旧 A 响应覆盖 B 内容或提前结束 B 加载的问题；覆盖关闭重开和同一订单重新载入，只处理前端读取归属，不改变金额、扣减、写入、接口、权限或真实订单。
+- **Outcome:** 每次打开详情建立单调请求代次；只有当前代次可以写入详情、扣减、晚退收入和结束 loading。关闭抽屉会使在途代次失效，因此旧响应不能覆盖当前抽屉或冒充当前请求完成。
+
+### Implementation
+
+- Previous behavior: `openDetail` 的每一轮 `Promise.all` 完成后都会无条件更新详情相关状态，并在 `finally` 无条件清除 `detailLoading`；关闭抽屉不取消或失效请求，所以较早的 A 可以在 B 之后覆盖当前抽屉，也可在 B 尚未完成时先结束 loading。
+- New behavior: 页面用 `useRef` 保存详情请求代次。打开时递增并捕获本次代次；只在仍为当前代次时接收整组结果或结束 loading。所有详情关闭入口统一失效当前代次并关闭 loading，随后重开（包括同一订单）会取得新代次。
+- Key decisions: 不通过延时、公开 URL、取消金额读取或重写后端来规避竞态；保留正常详情、关闭、查看日历和编辑入口。唯一新增回归执行真实 Next 页面与 Chromium，所有业务数据为 `TEST-` 合成 GET，非 loopback 和写请求被阻断并计数。
+
+### Files / Areas
+
+- `frontend/src/app/orders/page.tsx` — 当前详情请求代次、迟到结果拒收及统一关闭失效；SHA-256 `167255f2f0c61971cba54a4b3e1e91315060fa8493834e83eed1e0ed1fd6f0e6`。
+- `frontend/src/app/orders/orderDetailsRequestOrdering.test.ts` — 本单唯一新增真实网页回归；SHA-256 `1e725db24c4b8c0880636e9ae30742c3e454587c887b6f59c32f628aff336439`。
+- `docs/feature-regression-registry.md` — 新增 FR-057，绑定订单详情当前请求、关闭／重开及 loading 不变量。
+- `docs/change-release-ledger.md` — 记录本地候选范围、验证、风险和未验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、订单金额、扣减、到账、订单写入、权限、后端、官网、App、配置、package 与 lockfile：无变化。既有只读 `GET /orders/:id`、扣减、finance 与 audits 合同不变。
+- Function map impact: 无。仍是 11 第 3 节既有 M03「订单录入、改期、取消、到账」中的订单管理详情读取；不新增入口、角色、操作、数据源或闭环，也不改变订单业务状态。
+- Dependencies: 未安装或升级依赖；候选 `frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`，与复用仓外依赖来源逐字节一致。
+- Candidate: `~/Documents/Codex/active/mz184-order-details-race-dec18/root`，基线 `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`，创建于 2026-12-18 12:54:13 AEDT；初始 1237 个 tracked 文件、1238 个常规文件，所有者 `zhishi:staff`，开工状态干净且未混入 MZ-182／183 或运维候选。
+
+### Validation
+
+- 固定 QA 原始复现（精确 Dev `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`）：真实 `/orders` 合成 A／B 交错两轮均在 B 已显示后被旧 A 覆盖四个字段，复现 2/2；正常依次 A／B 通过。回执：`~/Documents/MZ 验收记录/快速通道试跑/qa-order-details-ab-20261218T122034+1100/订单详情AB旧响应覆盖独立复现回执.md`。
+- 合成 API 合同：loopback normal `A,B`、edge `B,A`、业务写拒绝，SHA-256 `9103756e31f4b311cc387b1d3f2f29e9c660be71faf80dcb629d71a8bd1f88f7`；交接：`~/Documents/MZ 验收记录/网页订单详情竞态待复现/backend-fixture-20261218T121203+1100/mz-订单详情竞态-后端隔离样本交接.md`。
+- 首次专项在受限执行中启动 Chromium 被 macOS Mach `Permission denied (1100)` 阻断，exit 1，未形成行为结论；使用同一受控本机环境重跑。开发中的前三次实际页面尝试分别暴露新测试对操作按钮、详情字段和关闭控件的定位不稳，均只修本单新增测试定位，不改业务源码或旧测试；随后取得业务旧红。
+- 旧版专项：同一新增测试在未修 `page.tsx` 上 exit 1；B 已显示后释放旧 A，抽屉实际变为 `TEST-A / TEST-ROOM-A / 20/12/2026 / 22/12/2026`，断言预期仍含 `TEST-B`。
+- 候选专项：`node node_modules/vitest/vitest.mjs run --cache=false src/app/orders/orderDetailsRequestOrdering.test.ts --coverage.enabled=false --reporter=verbose` — exit 0，1/1；8 次详情请求覆盖正常、两种交错、关闭／重开同单，`external_attempts=0`、`blocked_api_writes=0`、`page_errors=0`。
+- TypeScript：`node node_modules/typescript/bin/tsc --noEmit` — exit 0，无诊断。
+- Lint：`node node_modules/next/dist/bin/next lint` — exit 0；只有仓库既有 warning，没有本单 error。
+- 默认 frontend 测试：`node node_modules/vitest/vitest.mjs run --coverage` — exit 0，73/73 files、406/406 tests；日志实际列出 `orderDetailsRequestOrdering.test.ts` 1/1，证明现有 `npm run test --prefix frontend`（Fast／Full 前端链）自动发现本单用例。
+- Production build：`node node_modules/next/dist/bin/next build` — exit 0，96/96 静态页，`/orders` 编译成功；只有既有 lint 与图表静态生成 warning。
+- 环境：Node 20.19.4 arm64、Vitest 1.6.1、Playwright 1.58.2；全程仅 loopback 与合成数据，无生产、数据库、真实订单或业务写入。测试进程关闭后未留下本单监听；本机既有 3108／3109／3111 不属于本单且未操作。
+- 固定 QA 独立复验：同一最终测试在旧 Dev 页面 1/1 红、候选 1/1 绿；随后使用合成 TEST-ORDERS-READONLY 实际登录回环页面，从真实订单列表打开详情，验证正常 A/B、B 先完成后旧 A 迟到、A 先完成而 B 仍加载、关闭后同单重开，五个观察点、exit 0，外部请求尝试／业务写入／页面错误均为 0。四路径前后指纹不变；回执 `~/Documents/MZ 验收记录/MZ-184/qa-independent-20261218T131033+1100/mz184-订单详情请求顺序独立验收回执.md`，SHA-256 `f2cb06472359046d0c1b33a2960a3e170803046006512d9a34a06861c2f086a2`。
+- 运维同票静态预检实际发生于 2026-12-18 13:11:19–13:11:37 AEDT；确认精确基线、四路径、FR-057、CRL-006、M03 地图判断、回退、依赖与 Fast／Full 接线，没有占用 QA 浏览器或端口。该预检不冒充正式 staged release review。
+- 真实账号权限、真实后端／订单、编辑与日历跳转、窄屏、Hosted Fast／Full、生产和部署未运行，不得记为通过。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`; exact four-path staged candidate for fixed-QA snapshot binding and formal release review only; no commit authorization or commit action.
+- **Untracked review:** `none`; whole-worktree status contains only the four explicitly staged paths. `.next`、coverage、`tsconfig.tsbuildinfo` 和锁匹配 `node_modules` symlink 均为忽略的本地验证产物，不属于提交范围。
+- `docs/feature-regression-registry.md` — SHA-256: `d1f382043a05095d353a54c606f844ef06f58f25bc16ef97d43fc8c9c1d78ca6`
+- `frontend/src/app/orders/orderDetailsRequestOrdering.test.ts` — SHA-256: `7fdb6100d9e7332a0c6591a4ff8e1b080bc0ffbf91c692da4a083886fc4471cd`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `01406c1ceb4681d30f493e1cb93979a9216a06848ebe22641fa007e903a58af6`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `032eb7ef2f8189809cc8acb29a1cee1f9064e532e58cb844a49ec8e2493a202b`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `0dfa45c1335fd1f3238f722d69d32b69bd9ef0c53e4cfe797ece073a99935b6c`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `111e3304f20eae229a9338f62370fc4e6de21aac3ccc407a48d73481609147b8`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `4fdc8996e261abca214f79e75c6447079f7cbe1a1112dd5baa088eba54e0f08c`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `660868cf7c00305931b8c9aa4a043605692135866a3c92dd63cfc12072c11632`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `b2ce24f1d4758754e1e5e22261553143143ea533c39089c56b5e2d29730cfa11`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `b6449920f2b3b6a2a1de2e9c18e35715ac2dd61a630a517a4d1d352cf8e06b8d`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `fac3b106bebe331302a931962c7372bc26343a6e9ff6118b8136cb44f872686c`
+
+### Release Attempts
+
+#### RA-20261218-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: local commit only; not performed and not authorized in this preparation turn
+- Branch: detached `HEAD` in the original local candidate worktree
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`; exact staged patch excluding this ledger
+- Commit SHA: not committed
+- Dependencies: existing byte-matched frontend dependencies only; manifest and lockfile unchanged
+- Required validation: `PASS` for fixed-QA old-red/new-green focused regression, actual synthetic login and five observed request-order／reopen states, TypeScript, lint, 406/406 frontend suite, 96/96 build, registry／ledger coverage and diff check; Hosted Fast／Full, real backend／account, narrow screen and production remain `NOT VERIFIED`
+- Shared-hunk review: `PASS`; one page source, its only new regression, FR-057 and this CRL; no other product, test, gate or feature-map file is selected
+- Generated-file review: `PASS`; no build output, coverage, cache, dependency tree, screenshot, raw log, environment file, credential or production data is staged
+- Technical state: `staged candidate`
+- User authorization: `not selected`; this turn authorizes preparation through the formal staged gate, not the commit itself
+- Independent review: `NOT VERIFIED` for the exact staged ledger identity; fixed QA independently binds the unchanged four file contents before staging, but this ledger receipt and full staged fingerprint still require exact independent release-review binding
+- Action conclusion: `NOT VERIFIED`; hand off this exact staged snapshot for fixed-QA／release-review binding before any local commit decision
+
+#### RA-20261220-MZ184-local-ledger-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `commit`，仅追加本地台账收据，不改历史提交或已验源码／测试。
+- Branch: `codex/mz184-order-details-race-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:59:08+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: `d088110edde5f4f5572f6605a08b44932f0c24ec`
+- Dependencies: none
+- Required validation: PASS；同版已有本地测试证据：真实订单列表的隔离合成 A/B 详情竞态，独立旧红／新绿与五项观察；前端套件 406/406。 本次仅复核既有证据和正式台账门禁，不重新运行浏览器、远端 CI、真实账号或生产。
+- Shared-hunk review: PASS；以上基线到内容提交的原四路径，正式 hunk 指纹相符；唯一后续提交只允许本 CRL 的台账收据。
+- Generated-file review: PASS；没有新纳入生成文件。
+- Technical state: `committed`；指以上已存在的内容提交。
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 21:58 AEDT 只同意本地补台账并复跑门禁；新分支头待另行批准才可推送。
+- Independent review: GO；固定测试岗在 `01a2931b-2a12-722d-b262-d37038737d68` 按原内容提交、同版验证证据和独立工作区重新核对，仅允许现在的本地台账收据提交，不追认历史审批或批准远端操作。
+- Action conclusion: GO；blockers: none for the local ledger-only receipt commit. 旧内容台账含本机绝对路径；是否公开须另行处理，不在本次本地授权内。
+
+#### RA-20261220-MZ184-sanitized-local-content
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `commit`，只准备脱敏候选，不能推送。
+- Branch: `codex/mz184-order-details-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: not committed at preparation.
+- Dependencies: none
+- Required validation: 对比原已验源码、测试和回归登记，档案路径脱敏，正式提交门禁与独立审核。
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 同意准备三个脱敏分支，明确不推送，原分支保留。
+- Independent review: 同版独立复查另记。
+- Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
+
+### Risks / Release Notes
+
+- 固定 QA 已独立通过本单桌面网页核心请求顺序与关闭重开；真实后端响应、账号权限、编辑／日历跳转、窄屏、Hosted CI 和生产均未验证，不能称整体通过或上线。
+- 回退为移除页面请求代次／统一关闭失效、本单唯一新增测试、FR-057 和本 CRL；无数据、配置、依赖、接口或后端回退。
+- Sensitive-information review: 只有 `TEST-` 合成订单、loopback 地址、公开提交身份及脱敏计数；不含客户资料、真实订单、凭据、token、`.env`、数据库连接或生产输出。
+
 ## CRL-20261217-002 — MZ-124 Full Regression 固定 Ubuntu 24.04 runner
 
 - **Repository:** `root`
