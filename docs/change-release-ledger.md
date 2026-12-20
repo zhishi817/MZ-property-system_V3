@@ -1,5 +1,142 @@
 # Change Release Ledger
 
+## CRL-20261218-005 — MZ-183 维修记录读取失败与正常空态分离
+
+- **Repository:** `root`
+- **Status:** cancellation-ownership behavior independently verified; latest four-path candidate prepared for exact staged release-review binding; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-18 13:53 AEDT
+- **Request:** 修复后台 `/maintenance/records` 把维修记录 GET 503 与成功 200 空数组都显示成 `No data` 的问题；只改变该页读取失败展示与重试恢复，保持正常记录、真正空态、401、业务数据、PDF 和财务行为不变。
+- **Outcome:** 非 401 的非成功读取、HTTP 200 JSON 解析失败及 HTTP 200 非数组载荷均显示「维修记录加载失败，请重试」及重试按钮；首次失败不显示正常空态，已有成功记录在刷新失败时保留。重试保持原筛选和失败页，列表、页码与请求 offset 一致；成功后恢复原页记录或真正空态。
+
+### Implementation
+
+- Previous behavior: `loadMaintenance()` 只特判 401；其余响应不论 HTTP 状态都尝试解析，503 字典被归为 `[]`，异常分支也清空列表和总数，因此服务不可用与正常空数组都显示 `No data`。
+- New behavior: 401 继续原登录跳转；其他 `!res.ok`、JSON 解析失败和非数组载荷进入读取失败状态。正文读取阶段保留原生 AbortError，且 controller 所有权贯穿响应、数据、错误与 loading 更新；被新筛选／分页取消的旧请求不显示失败、不清除新 loading、不覆盖新结果。失败用既有 Ant Design `Alert` 显示明确错误和单一重试入口。没有既有数据时隐藏普通空态，有既有成功数据时保留数据并显示失败提示；新读取开始或成功后清除提示。重试使用当前筛选和失败时页码，不再固定读取 page 1。
+- Key decisions: 不解析或展示后端内部错误字典，不改变 API、权限或自动重试策略；重试只重新调用既有列表读取。唯一新增回归执行实际 Next 页面和 Chromium，所有数据均为 loopback `TEST-` 合成 GET，非 loopback 与业务写请求继续阻断并计数。
+
+### Files / Areas
+
+- `frontend/src/app/maintenance/records/page.tsx` — 区分 HTTP 失败、无效成功载荷、正常空态及 AbortError，以当前 controller 约束响应、错误和 loading 所有权，添加既有 Alert／原页重试交互；最新候选 SHA-256 `af90a64de878a70c1ec0a49ab6a0d9082bcc4eeaf0d85063fdcdc70484854b80`。
+- `frontend/src/app/maintenance/records/maintenanceRecordsFailureDisplay.test.ts` — 本单唯一新增真实网页回归，在同一用例补齐无效载荷、已有数据、原筛选／分页重试、真空态及旧筛选正文取消／新筛选所有权对照；最新候选 SHA-256 `1b343641f0b6b36d798cfe6201d97425b9d971e915160f19249a53a054ea2912`。
+- `docs/feature-regression-registry.md` — 新增 FR-056，绑定错误／空态／重试不变量和现有自动命令链。
+- `docs/change-release-ledger.md` — 记录本地候选、验证、风险与未验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、维修状态、记录写入、权限、401、PDF、媒体、财务、配置、package 与 lockfile：无变化。只消费既有只读 `GET /crud/property_maintenance` HTTP 状态。
+- Function map impact: 无。仍是 11 既有 M08「内部维修、派工和更正」的维修记录入口；未新增入口、角色、权限、流程或数据源。
+- Dependencies: 未安装或升级依赖；`frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`，均与批准仓外依赖逐字节一致。
+- Candidate: `~/Documents/Codex/active/mz183-maintenance-records-503-dec18/root`，基线 `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`，创建于 2026-12-18 12:32:36 AEDT；初始 1237 tracked／1238 普通文件，所有者 `zhishi:staff`，与 MZ-182／124／171／143 分离。
+
+### Validation
+
+- 固定 QA 原始复现：当前 Dev 用实际 `/maintenance/records` 页面与只读 loopback fixture，200 一条记录和 200 空数组对照正确，503 两轮 2/2 均显示 `No data`、没有失败提示或重试；回执 `~/Documents/MZ 验收记录/快速通道试跑/qa-maintenance-records-503-20261218T121559+1100/维修记录503与正常空态一致独立复现回执.md`。
+- 12:35:20 AEDT 首次专项在受限执行中启动 Chromium 被 macOS Mach `Permission denied (1100)` 阻断，exit 1，不作为产品红灯。12:35:43 获准重跑后，新测试因 `No data` 同时命中 SVG `<title>` 和可见空态而 exit 1；只修本单新测试的可见空态定位器。
+- 旧版真实页面负控：同一最终测试逻辑在基线产品页运行，12:39:19 AEDT，exit 1，1/1 失败；200 记录、200 空数组已通过，503 后等待「维修记录加载失败，请重试」30 秒超时，准确证明旧页缺少失败反馈。
+- 候选前两次运行已通过错误提示和空态分离，但新测试把 Ant Design 中文双字按钮按错误的无障碍名称／父节点定位，分别 exit 1；只改本单新增测试的重试控件定位，未改产品行为、旧测试或门禁。
+- 候选专项：Node 20.19.4、Vitest 1.6.1、Playwright 1.58.2，12:42:51 AEDT，exit 0，1 file、1/1 test 通过。
+- 最终精确专项（含外部请求计数）：12:48:10 AEDT，exit 0，1 file、1/1 test；脱敏输出 `maintenance_responses=200:record,200:empty,503:schema_not_ready,200:record external_attempts=0 blocked_api_writes=0 page_errors=0`。
+- TypeScript：`node_modules/typescript/bin/tsc --noEmit --pretty false` — exit 0。
+- Lint：`next lint` — exit 0；只有既有 warnings，无新增 error。
+- 默认 frontend 全套：`vitest run --coverage` — exit 0，73/73 files、406/406 tests，coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%。本单真实网页测试被默认入口发现，输出 `maintenance_responses=200:record,200:empty,503:schema_not_ready,200:record external_attempts=0 blocked_api_writes=0 page_errors=0`。
+- Production build：`next build` — exit 0，编译、lint／类型、96/96 静态页面通过，路由清单含 `/maintenance/records`；只有既有 Browserslist、lint 与无视口图表 warnings。
+- 自动门禁：现行 Root `check:fast` 经 `check:frontend:test` 执行 `npm run test --prefix frontend`；`check:full` 经 `check:frontend` 执行同一测试后再 build。因此新增用例已接入现有 Fast／Full 自动发现；没有修改 CI、MZ-124 或 required context，远端 CI 未运行。
+- `audit_feature_regression_registry.py` — exit 0，PASS（49 FRs、372 mappings、97 mobile deferred）；`audit_change_release_ledger.py` — exit 0，4 changed／4 recorded，Coverage PASS，其 65 项单元测试通过；`git diff --check` — exit 0。
+- 固定 QA 独立复验：旧 Dev 页面与同一最终测试 1/1 红、候选 1/1 绿；随后以合成 TEST-MAINT-READONLY 实际登录回环页面，逐步证明 200 记录、200 空数组、503 错误／重试按钮及重试后 200 恢复，4/4 观察点、exit 0。绑定四路径候选且前后指纹不变；回执 `~/Documents/MZ 验收记录/MZ-183/qa-independent-20261218T125254+1100/mz183-维修记录503独立验收回执.md`，SHA-256 `6d714c4018f10de1c660653620fff06a820f6073352abb1bb75edff5507b9671`。
+- 本地真实页面使用仓库 Playwright；固定 QA 已留首版旧页记录／空态／503／重试恢复证据。返工候选已在本地覆盖无效成功载荷、已有数据、原筛选／页码重试和重试到空数组，但这些新增断言仍待固定 QA 独立复验；窄屏、真实账号权限、真实后端、生产和远端 CI 未验。
+- 运维同票静态预检实际发生于 2026-12-18 12:53:24–12:53:37 AEDT；当时核对基线、完整四路径、FR-056、CRL-005、依赖与自动入口，没有占用 QA 浏览器或端口。该静态预检与 QA 动态执行时段重叠，但不冒充最终验收。
+- Exact staged independent release review: `NO-GO`。`page.tsx` 仍把 HTTP 200 的 JSON 解析失败／非数组折成正常空态；分页 N 失败后的重试固定读取 page 1 却不更新分页状态；FR-056 声明的“已有成功数据失败时保留”和“重试成功到真正空态”没有对应独立断言；FR-056 还保留“固定 QA 待完成”的过期状态。四项均按 P1 处理，须回前端／文档修正并重新绑定 exact candidate；Hosted Fast／Full、真实后端／账号、窄屏与生产继续 `NOT VERIFIED`。
+- 13:14 AEDT 开始 P1 小范围返工；保持运维旧四路径 index 逐字节不变，新修改仅作为 working-tree overlay。旧产品页配同一扩展用例于 13:16 AEDT exit 1，200 非数组后等待错误提示超时，证明旧行为仍把无效成功载荷冒充空态。
+- 返工候选专项：13:19:24 AEDT，exit 0，1 file、1/1 test、10.916 秒。实际 Next／Chromium 脱敏输出为 `200:records:offset=0:q=-,200:empty:offset=0:q=-,200:non_array:offset=0:q=-,200:records:offset=0:q=-,200:records:offset=0:q=TEST-FILTER,503:schema_not_ready:offset=10:q=TEST-FILTER,200:records:offset=10:q=TEST-FILTER,200:invalid_json:offset=0:q=TEST-FILTER-PARSE,200:invalid_json:offset=0:q=TEST-FILTER-PARSE,200:empty:offset=0:q=TEST-FILTER-PARSE`；`external_attempts=0 blocked_api_writes=0 page_errors=0`。扩展范围固定 QA 尚未复验，不把首版回执冒充当前候选绿灯。
+- 返工候选门禁：TypeScript exit 0；`next lint` exit 0（仅既有 warnings）；默认 frontend 全套 exit 0，73/73 files、406/406 tests，coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%，并实际发现上述 MZ-183 用例；production build exit 0，96/96 静态页面并含 `/maintenance/records`。FR audit exit 0（49 FRs／372 mappings／97 mobile deferred），CRL audit exit 0（4 changed／4 recorded），其 65 项单元测试通过，working-tree 与旧 index 的 `git diff --check` 均 exit 0。结束于 13:23 AEDT。
+- 固定 QA 第一轮返工复验：13:28:06–13:30:06 AEDT，同一扩展用例旧 1 失败／新 1 通过，实际合成登录页面指定观察 8/8、exit 0；正常记录、真空态、非数组、无效 JSON、后页 503 保留数据、原筛选／页码重试及重试到真空态均通过。QA 静态发现唯一剩余 P1：`res.json()` 会把 AbortError 包成普通错误；回执 `~/Documents/MZ 验收记录/MZ-183/qa-rework-20261218T132748+1100/mz183-前端返工固定QA独立复验.md`，SHA-256 `63296c3eb7d94ce9544fe8907f19993cb4532ed17f7b963684f9c3dfb098fa41`。
+- 取消所有权负控／候选：同一真实网页用例在旧返工源码上于 13:41:16 AEDT exit 1，旧筛选正文 AbortError 后出现 1 个失败提示；最新候选于 13:42:03 AEDT exit 0，1 file、1/1 test、13.482 秒。新筛选响应保持等待时，旧取消不显示失败且当前 loading 保持；释放新响应后正常显示 `TEST-MR-0001`。脱敏新增序列 `200:aborted_json:offset=0:q=TEST-CANCEL-OLD,200:held_current:offset=0:q=TEST-CANCEL-NEW`；`external_attempts=0 blocked_api_writes=0 page_errors=0`。最新范围固定 QA 尚未复验。
+- 取消夹具直接先返回成功 `Response`（HTTP 200、`x-total-count`），页面进入 pending `res.json()` 后才由新筛选触发 AbortError；不是响应头前 hold。13:33 首个流式 HTTP 夹具在测试 finally 等待连接关闭，120 秒超时，不作为产品红灯；其死亡 PID 2572 遗留的本工作区临时 lease 被可恢复地改名隔离，旧 index 未变。随后改为页面内确定性正文 Promise，未新增用例或改变产品断言。
+- 最新候选门禁：TypeScript exit 0；`next lint` exit 0（仅既有 warnings）；默认 frontend 全套 exit 0，73/73 files、406/406 tests，coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%，本单用例输出含正文取消／新请求序列；production build exit 0，96/96 静态页面并含 `/maintenance/records`。结束于 13:45 AEDT。
+- 固定 QA 最新取消复验：13:50:19–13:51:01 AEDT，同一最终回归在上一返工页面真实 1/1 失败、最新页面真实 1/1 通过；旧正文取消后无失败提示，新请求保持等待时 loading 为 1，当前响应完成后只显示当前筛选结果且 loading／错误归零。绑定完整四路径候选 `201476d17aa9edd5e0288e5d163a0f49ceb9665f5465e0ca9ce59fdf3da7184c`；回执 `~/Documents/MZ 验收记录/MZ-183/qa-abort-followup-20261218T135002+1100/mz183-正文取消与加载归属独立复验.md`，SHA-256 `3a59f0d8aea9f7255f16d602bb775ca0e73a51f045e8fb358e46177e5752a3a5`。该结论只覆盖浏览器内确定性正文取消，不冒充真实传输取消。
+- 非阻断 P2／未实测：若已显示 loading 的普通请求被保存后的 `silent: true` 刷新接管，旧请求失去所有权，新请求也可能不清除旧 loading；现有只读取消用例的两笔请求都显示 loading，没有执行编辑保存或业务写入。保留给 DQM／正式审查判断，不把本轮行为 GO 扩大到静默刷新。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`; latest four-path candidate staged after fixed-QA behavior GO, pending final exact staged release review. The replaced historical blocked index is preserved in this CRL as SHA-256 `4054f5eb4ef9e07692bc60b498d65ee9a017e1c5bb5e8da73b7b6fa22ebda6c6`; no commit authorization or commit action.
+- **Untracked review:** `none`; whole-worktree status contains only the four explicitly staged paths. Ignored `.next`、coverage、`tsconfig.tsbuildinfo` 与锁匹配 `node_modules` symlink 不属于提交范围。
+- `docs/feature-regression-registry.md` — SHA-256: `34d7cf24e48aaf706a7ecddc3325b89f404867b6618c02b8e296df59e4acff9a`
+- `frontend/src/app/maintenance/records/maintenanceRecordsFailureDisplay.test.ts` — SHA-256: `43c021218ae278d4056e9d2f18002f305c998f7e5e88ca2e065dc80c6dd21f14`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `0c9b005156b2aaff951128990828063c35acc2e466fd641d4d8df208a94b02f5`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `2f9a4f9d18ec074dbdc21bfcc30c65193f8c7d54cbc0ab080faa595a452a3807`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `41d2e9dc1f7eca914d3d4e93bfac6845c0333d29531febc8183d2b99807f9df8`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `4e6d229bb21e6bf372a93b833541267b10a01cfbb0f9d3db39af8a97988a61fb`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `5090950f5d2d4203e97918c296fa257459d1015fb4ed27c2e6bf309051fa9dc7`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `b94587fd7248653c82b7127a3780d8d7fe5a2dcc504f65e602637c9dc74b1047`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `d2aec8c0bb19af68837085a68738a7f2aed9598c9c9bf5dcd2573bc13ea1228f`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `e61751d94d8e9c6ac65ba40a8368cb987e4a0506d086ed5cb6d0a5913f91ae69`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `e8bcb6e5f0e99ca0b0f4a223442dfe71125c4a897a7318edeb375b65656128a1`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `f2a0c1adaa6cd01869b12a51580bc1f0fcf875bdb1c0d853ca7189ea04f94fca`
+
+### Release Attempts
+
+#### RA-20261218-005
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: local commit only; not performed and not authorized in this preparation turn
+- Branch: detached `HEAD` in the original local candidate worktree
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`; exact staged patch excluding this ledger
+- Commit SHA: not committed
+- Dependencies: existing byte-matched frontend dependencies only; manifest and lockfile unchanged
+- Required validation: `PASS` for fixed-QA old-red/new-green 503／invalid-payload／retry behavior, actual synthetic page 8/8, and latest cancellation old 1 failure／new 1 pass; TypeScript, lint, 406/406 frontend suite, 96/96 build, registry／ledger audits, diff check and exact four-path pre-commit (12 non-ledger hunks) passed. Silent refresh takeover remains an explicit P2; Hosted Fast／Full, real backend／account, narrow screen and production remain `NOT VERIFIED`
+- Shared-hunk review: `PASS`; one page source, its only new regression, FR-056 and this CRL; no other product, test, gate or feature-map entry is selected
+- Generated-file review: `PASS`; no build output, coverage, cache, dependency tree, screenshot, raw log, environment file, credential or production data is staged
+- Technical state: `prepared exact staged candidate`; not committed
+- User authorization: `not selected`; this turn authorizes preparation through local submit-ready review, not the commit itself
+- Independent review: `GO for latest local behavior only`; fixed QA independently bound full working-tree candidate `201476d17aa9edd5e0288e5d163a0f49ceb9665f5465e0ca9ce59fdf3da7184c` and closed the cancellation P1. Final exact staged release-review binding remains `NOT VERIFIED`.
+- Action conclusion: `NOT VERIFIED`; exact staged pre-commit is GO, but final fixed-QA release review of this staged identity is still required. No commit is authorized from this staged snapshot.
+
+#### RA-20261220-MZ183-local-ledger-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `commit`，仅追加本地台账收据，不改历史提交或已验源码／测试。
+- Branch: `codex/mz183-maintenance-records-503-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:59:08+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: `89ee7303b631a1d98ae8aa8bd140be45835dba68`
+- Dependencies: none
+- Required validation: PASS；同版已有本地测试证据：维修失败、无效 JSON、原页重试及最后的取消归属复验；前端套件 406/406。保存后静默刷新 P2 未实测，待单独判断。 本次仅复核既有证据和正式台账门禁，不重新运行浏览器、远端 CI、真实账号或生产。
+- Shared-hunk review: PASS；以上基线到内容提交的原四路径，正式 hunk 指纹相符；唯一后续提交只允许本 CRL 的台账收据。
+- Generated-file review: PASS；没有新纳入生成文件。
+- Technical state: `committed`；指以上已存在的内容提交。
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 21:58 AEDT 只同意本地补台账并复跑门禁；新分支头待另行批准才可推送。
+- Independent review: GO；固定测试岗在 `01a2931b-2a12-722d-b262-d37038737d68` 按原内容提交、同版验证证据和独立工作区重新核对，仅允许现在的本地台账收据提交，不追认历史审批或批准远端操作。
+- Action conclusion: GO；blockers: none for the local ledger-only receipt commit. 旧内容台账含本机绝对路径；是否公开须另行处理，不在本次本地授权内。
+
+#### RA-20261220-MZ183-sanitized-local-content
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `commit`，只准备脱敏候选，不能推送。
+- Branch: `codex/mz183-maintenance-records-503-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: not committed at preparation.
+- Dependencies: none
+- Required validation: 对比原已验源码、测试和回归登记，档案路径脱敏，正式提交门禁与独立审核。
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 同意准备三个脱敏分支，明确不推送，原分支保留。
+- Independent review: 同版独立复查另记。
+- Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
+
+### Risks / Release Notes
+
+- 固定 QA 已独立复验桌面网页 503、无效成功载荷、已有数据保留、原筛选／页码重试、重试到真空态及正文取消所有权。编辑保存后的静默刷新接管为未实测 P2；移动／窄屏、真实账号、真实后端、401 权限矩阵、生产和部署均未验证，不能标记整体通过或上线。
+- 回退为移除页面失败状态／Alert 分支、本单唯一新增测试、FR-056 和 CRL-005；无数据、配置、依赖或后端回退。
+- Sensitive-information review: 只有 `TEST-` 合成账号／维修记录、loopback 地址、状态计数和本地候选身份；不含客户资料、凭据、token、`.env`、数据库连接或生产输出。
+
 ## CRL-20261217-002 — MZ-124 Full Regression 固定 Ubuntu 24.04 runner
 
 - **Repository:** `root`
