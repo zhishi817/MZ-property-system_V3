@@ -150,6 +150,25 @@
 - Independent review: GO；固定测试岗同版脱敏候选审查 `01a29322-6844-7296-a22d-865f6b717f71`，非台账指纹不变，暂存范围与公开路径检查符合本地准备要求。
 - Action conclusion: GO；blockers: none for local receipt. 尚未推送，不开 PR，不合并，不发布，不删除原分支。
 
+#### RA-20261220-MZ183-sanitized-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `push` 已明确批准的单一脱敏分支并开 Dev PR；不合并，不发布。
+- Branch: `codex/mz183-maintenance-records-503-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:16:16+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: `ae3138b3df408be55b96c3d5eaa8ffa427f8e9d0`
+- Dependencies: none
+- Required validation: PASS；原同版独立隔离行为证据及专项目录复核，远端 CI 及生产未验；脱敏候选差异与已验内容完全一致，已过本地精确范围门禁。
+- Shared-hunk review: PASS；仅原四路径及选定 CRL，附加提交只记录本次发布尝试，不改产品、回归或历史。
+- Generated-file review: PASS；新增历史没有生成物、原始日志或缓存。
+- Technical state: `committed`
+- User authorization: `approved-for-push`；Miranda 2026-12-20 22:16 AEDT 明确确认向远端推此脱敏分支的 `f6945453cad5878522f08fca566ae7c666629fd0` 内容和必要本条台账收据，开 Dev PR。合并、发布、删除分支未授权。
+- Independent review: GO；固定测试岗核对本分支精确已批准内容范围，审核回执 `01a2932a-fb8b-71f5-86cd-22e0aa841a82`；最终头仍须正式范围门禁通过。
+- Action conclusion: GO；blockers: none for this exact push after passing final formal range report. 不授权合并、发布或删分支。
+
 ### Risks / Release Notes
 
 - 固定 QA 已独立复验桌面网页 503、无效成功载荷、已有数据保留、原筛选／页码重试、重试到真空态及正文取消所有权。编辑保存后的静默刷新接管为未实测 P2；移动／窄屏、真实账号、真实后端、401 权限矩阵、生产和部署均未验证，不能标记整体通过或上线。
