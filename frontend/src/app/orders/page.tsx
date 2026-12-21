@@ -87,6 +87,7 @@ export default function OrdersPage() {
   const [editDeductions, setEditDeductions] = useState<any[]>([])
   const [editDeductionEditing, setEditDeductionEditing] = useState<any | null>(null)
   const [detailLoading, setDetailLoading] = useState<boolean>(false)
+  const detailRequestGenerationRef = useRef(0)
   function sumActiveDeductions(rows: any[]): number {
     const arr = Array.isArray(rows) ? rows : []
     const sum = arr.reduce((s, r) => {
@@ -907,7 +908,14 @@ export default function OrdersPage() {
     } catch { message.error('拉取失败记录失败') }
     setFailLoading(false)
   }
+  function closeDetail() {
+    detailRequestGenerationRef.current += 1
+    setDetailOpen(false)
+    setDetailLoading(false)
+  }
+
   async function openDetail(record: Order | string) {
+    const requestGeneration = ++detailRequestGenerationRef.current
     if (typeof record !== 'string') setDetail(record)
     setDetailOpen(true)
     setDetailLoading(true)
@@ -920,11 +928,14 @@ export default function OrdersPage() {
         fetch(`${API_BASE}/orders/${id}/internal-deductions`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).catch(() => []),
         getLinkedIncomeAmount(id, 'late_checkout')
       ])
+      if (detailRequestGenerationRef.current !== requestGeneration) return
       if (o) setDetail(o)
       setDetailLateCheckoutAmount(Number(lateAmount || 0))
       setDetailDeductions(Array.isArray(ds) ? ds : [])
       try { applyDeductionTotalsToLocalOrder(id, Array.isArray(ds) ? ds : []) } catch {}
-    } finally { setDetailLoading(false) }
+    } finally {
+      if (detailRequestGenerationRef.current === requestGeneration) setDetailLoading(false)
+    }
   }
 
   function jumpToCalendarByConfirmationCode(raw: string) {
@@ -949,7 +960,7 @@ export default function OrdersPage() {
     if (!checkin.isValid()) { message.warning('订单缺少有效入住日期，无法跳转日历'); return }
     setCalPid(pid)
     setCalMonth(checkin.startOf('month'))
-    setDetailOpen(false)
+    closeDetail()
     setView('calendar')
   }
 
@@ -2448,15 +2459,15 @@ export default function OrdersPage() {
     </Drawer>
     <Drawer
       open={detailOpen}
-      onClose={() => setDetailOpen(false)}
+      onClose={closeDetail}
       title="订单详情"
       width={520}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           {detail ? <Button onClick={() => jumpToCalendarForOrder(detail)}>查看日历</Button> : null}
-          <Button onClick={() => setDetailOpen(false)}>关闭</Button>
+          <Button onClick={closeDetail}>关闭</Button>
           {detail && hasPerm('order.write') ? (
-            <Button type="primary" onClick={() => { setDetailOpen(false); openEdit(detail) }}>编辑记录</Button>
+            <Button type="primary" onClick={() => { closeDetail(); openEdit(detail) }}>编辑记录</Button>
           ) : null}
         </div>
       }
