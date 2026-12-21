@@ -1,5 +1,585 @@
 # Change Release Ledger
 
+## CRL-20261218-006 — MZ-184 订单详情抽屉迟到响应隔离
+
+- **Repository:** `root`
+- **Status:** fixed QA independently verified the exact four-path behavior candidate; exact staged scope prepared for formal release review; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-18 13:15 AEDT
+- **Request:** 修复后台 `/orders` 详情在打开 A、关闭后打开 B 时，被晚到的旧 A 响应覆盖 B 内容或提前结束 B 加载的问题；覆盖关闭重开和同一订单重新载入，只处理前端读取归属，不改变金额、扣减、写入、接口、权限或真实订单。
+- **Outcome:** 每次打开详情建立单调请求代次；只有当前代次可以写入详情、扣减、晚退收入和结束 loading。关闭抽屉会使在途代次失效，因此旧响应不能覆盖当前抽屉或冒充当前请求完成。
+
+### Implementation
+
+- Previous behavior: `openDetail` 的每一轮 `Promise.all` 完成后都会无条件更新详情相关状态，并在 `finally` 无条件清除 `detailLoading`；关闭抽屉不取消或失效请求，所以较早的 A 可以在 B 之后覆盖当前抽屉，也可在 B 尚未完成时先结束 loading。
+- New behavior: 页面用 `useRef` 保存详情请求代次。打开时递增并捕获本次代次；只在仍为当前代次时接收整组结果或结束 loading。所有详情关闭入口统一失效当前代次并关闭 loading，随后重开（包括同一订单）会取得新代次。
+- Key decisions: 不通过延时、公开 URL、取消金额读取或重写后端来规避竞态；保留正常详情、关闭、查看日历和编辑入口。唯一新增回归执行真实 Next 页面与 Chromium，所有业务数据为 `TEST-` 合成 GET，非 loopback 和写请求被阻断并计数。
+
+### Files / Areas
+
+- `frontend/src/app/orders/page.tsx` — 当前详情请求代次、迟到结果拒收及统一关闭失效；SHA-256 `167255f2f0c61971cba54a4b3e1e91315060fa8493834e83eed1e0ed1fd6f0e6`。
+- `frontend/src/app/orders/orderDetailsRequestOrdering.test.ts` — 本单唯一新增真实网页回归；SHA-256 `1e725db24c4b8c0880636e9ae30742c3e454587c887b6f59c32f628aff336439`。
+- `docs/feature-regression-registry.md` — 新增 FR-057，绑定订单详情当前请求、关闭／重开及 loading 不变量。
+- `docs/change-release-ledger.md` — 记录本地候选范围、验证、风险和未验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、订单金额、扣减、到账、订单写入、权限、后端、官网、App、配置、package 与 lockfile：无变化。既有只读 `GET /orders/:id`、扣减、finance 与 audits 合同不变。
+- Function map impact: 无。仍是 11 第 3 节既有 M03「订单录入、改期、取消、到账」中的订单管理详情读取；不新增入口、角色、操作、数据源或闭环，也不改变订单业务状态。
+- Dependencies: 未安装或升级依赖；候选 `frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`，与复用仓外依赖来源逐字节一致。
+- Candidate: 隔离本地候选，基线 `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`，创建于 2026-12-18 12:54:13 AEDT；初始 1237 个 tracked 文件、1238 个常规文件，开工状态干净且未混入 MZ-182／183 或运维候选。公开台账不记录私人文件系统路径或本机所有者。
+
+### Validation
+
+- 固定 QA 原始复现（精确 Dev `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`）：真实 `/orders` 合成 A／B 交错两轮均在 B 已显示后被旧 A 覆盖四个字段，复现 2/2；正常依次 A／B 通过。回执已在本地验收档案留存，公开台账省略私人文件系统路径。
+- 合成 API 合同：loopback normal `A,B`、edge `B,A`、业务写拒绝，SHA-256 `9103756e31f4b311cc387b1d3f2f29e9c660be71faf80dcb629d71a8bd1f88f7`；交接回执已在本地验收档案留存，公开台账省略私人文件系统路径。
+- 首次专项在受限执行中启动 Chromium 被 macOS Mach `Permission denied (1100)` 阻断，exit 1，未形成行为结论；使用同一受控本机环境重跑。开发中的前三次实际页面尝试分别暴露新测试对操作按钮、详情字段和关闭控件的定位不稳，均只修本单新增测试定位，不改业务源码或旧测试；随后取得业务旧红。
+- 旧版专项：同一新增测试在未修 `page.tsx` 上 exit 1；B 已显示后释放旧 A，抽屉实际变为 `TEST-A / TEST-ROOM-A / 20/12/2026 / 22/12/2026`，断言预期仍含 `TEST-B`。
+- 候选专项：`node node_modules/vitest/vitest.mjs run --cache=false src/app/orders/orderDetailsRequestOrdering.test.ts --coverage.enabled=false --reporter=verbose` — exit 0，1/1；8 次详情请求覆盖正常、两种交错、关闭／重开同单，`external_attempts=0`、`blocked_api_writes=0`、`page_errors=0`。
+- TypeScript：`node node_modules/typescript/bin/tsc --noEmit` — exit 0，无诊断。
+- Lint：`node node_modules/next/dist/bin/next lint` — exit 0；只有仓库既有 warning，没有本单 error。
+- 默认 frontend 测试：`node node_modules/vitest/vitest.mjs run --coverage` — exit 0，73/73 files、406/406 tests；日志实际列出 `orderDetailsRequestOrdering.test.ts` 1/1，证明现有 `npm run test --prefix frontend`（Fast／Full 前端链）自动发现本单用例。
+- Production build：`node node_modules/next/dist/bin/next build` — exit 0，96/96 静态页，`/orders` 编译成功；只有既有 lint 与图表静态生成 warning。
+- 环境：Node 20.19.4 arm64、Vitest 1.6.1、Playwright 1.58.2；全程仅 loopback 与合成数据，无生产、数据库、真实订单或业务写入。测试进程关闭后未留下本单监听；本机既有 3108／3109／3111 不属于本单且未操作。
+- 固定 QA 独立复验：同一最终测试在旧 Dev 页面 1/1 红、候选 1/1 绿；随后使用合成 TEST-ORDERS-READONLY 实际登录回环页面，从真实订单列表打开详情，验证正常 A/B、B 先完成后旧 A 迟到、A 先完成而 B 仍加载、关闭后同单重开，五个观察点、exit 0，外部请求尝试／业务写入／页面错误均为 0。四路径前后指纹不变；回执 SHA-256 `f2cb06472359046d0c1b33a2960a3e170803046006512d9a34a06861c2f086a2`，公开台账省略私人文件系统路径。
+- 运维同票静态预检实际发生于 2026-12-18 13:11:19–13:11:37 AEDT；确认精确基线、四路径、FR-057、CRL-006、M03 地图判断、回退、依赖与 Fast／Full 接线，没有占用 QA 浏览器或端口。该预检不冒充正式 staged release review。
+- 真实账号权限、真实后端／订单、编辑与日历跳转、窄屏、Hosted Fast／Full、生产和部署未运行，不得记为通过。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `frontend/src/app/orders/orderDetailsRequestOrdering.test.ts` — SHA-256: `7fdb6100d9e7332a0c6591a4ff8e1b080bc0ffbf91c692da4a083886fc4471cd`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `01406c1ceb4681d30f493e1cb93979a9216a06848ebe22641fa007e903a58af6`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `032eb7ef2f8189809cc8acb29a1cee1f9064e532e58cb844a49ec8e2493a202b`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `0dfa45c1335fd1f3238f722d69d32b69bd9ef0c53e4cfe797ece073a99935b6c`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `111e3304f20eae229a9338f62370fc4e6de21aac3ccc407a48d73481609147b8`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `4fdc8996e261abca214f79e75c6447079f7cbe1a1112dd5baa088eba54e0f08c`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `660868cf7c00305931b8c9aa4a043605692135866a3c92dd63cfc12072c11632`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `b2ce24f1d4758754e1e5e22261553143143ea533c39089c56b5e2d29730cfa11`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `b6449920f2b3b6a2a1de2e9c18e35715ac2dd61a630a517a4d1d352cf8e06b8d`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `fac3b106bebe331302a931962c7372bc26343a6e9ff6118b8136cb44f872686c`
+
+### Release Attempts
+
+#### RA-20261218-006
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: local commit only; not performed and not authorized in this preparation turn
+- Branch: detached `HEAD` in the original local candidate worktree
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`; exact staged patch excluding this ledger
+- Commit SHA: not committed
+- Dependencies: existing byte-matched frontend dependencies only; manifest and lockfile unchanged
+- Required validation: `PASS` for fixed-QA old-red/new-green focused regression, actual synthetic login and five observed request-order／reopen states, TypeScript, lint, 406/406 frontend suite, 96/96 build, registry／ledger coverage and diff check; Hosted Fast／Full, real backend／account, narrow screen and production remain `NOT VERIFIED`
+- Shared-hunk review: `PASS`; one page source, its only new regression, FR-057 and this CRL; no other product, test, gate or feature-map file is selected
+- Generated-file review: `PASS`; no build output, coverage, cache, dependency tree, screenshot, raw log, environment file, credential or production data is staged
+- Technical state: `staged candidate`
+- User authorization: `not selected`; this turn authorizes preparation through the formal staged gate, not the commit itself
+- Independent review: `NOT VERIFIED` for the exact staged ledger identity; fixed QA independently binds the unchanged four file contents before staging, but this ledger receipt and full staged fingerprint still require exact independent release-review binding
+- Action conclusion: `NOT VERIFIED`; hand off this exact staged snapshot for fixed-QA／release-review binding before any local commit decision
+
+#### RA-20261220-MZ184-local-ledger-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `commit`，仅追加本地台账收据，不改历史提交或已验源码／测试。
+- Branch: `codex/mz184-order-details-race-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:59:08+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: `d088110edde5f4f5572f6605a08b44932f0c24ec`
+- Dependencies: none
+- Required validation: PASS；同版已有本地测试证据：真实订单列表的隔离合成 A/B 详情竞态，独立旧红／新绿与五项观察；前端套件 406/406。 本次仅复核既有证据和正式台账门禁，不重新运行浏览器、远端 CI、真实账号或生产。
+- Shared-hunk review: PASS；以上基线到内容提交的原四路径，正式 hunk 指纹相符；唯一后续提交只允许本 CRL 的台账收据。
+- Generated-file review: PASS；没有新纳入生成文件。
+- Technical state: `committed`；指以上已存在的内容提交。
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 21:58 AEDT 只同意本地补台账并复跑门禁；新分支头待另行批准才可推送。
+- Independent review: GO；固定测试岗按原内容提交、同版验证证据和独立工作区重新核对，仅允许当时的本地台账收据提交，不追认历史审批或批准远端操作；公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for the local ledger-only receipt commit. 旧内容台账含本机绝对路径；是否公开须另行处理，不在本次本地授权内。
+
+#### RA-20261220-MZ184-sanitized-local-content
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `commit`，只准备脱敏候选，不能推送。
+- Branch: `codex/mz184-order-details-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: not committed at preparation.
+- Dependencies: none
+- Required validation: 对比原已验源码、测试和回归登记，档案路径脱敏，正式提交门禁与独立审核。
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 同意准备三个脱敏分支，明确不推送，原分支保留。
+- Independent review: 同版独立复查另记。
+- Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
+
+#### RA-20261220-MZ184-sanitized-local-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `commit`，只完成本地脱敏候选和台账收据。推送未授权。
+- Branch: `codex/mz184-order-details-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: `ea884802a68f52603860f006680d7f5c4caa08fe`
+- Dependencies: none
+- Required validation: PASS；原已验源码、测试及回归登记非台账二进制差异完全相同，正式预提交通过；只复核已存隔离测试证据，本轮未重跑浏览器、远端 CI 或生产。
+- Shared-hunk review: PASS；候选范围仅原工单四路径，不含其他工单。
+- Generated-file review: PASS；不含生成文件、环境配置、缓存或日志。
+- Technical state: `committed`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 只批准准备本地脱敏分支，未授权推送。
+- Independent review: GO；固定测试岗完成同版脱敏候选审查，非台账指纹不变，暂存范围与公开路径检查符合本地准备要求；公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for local receipt. 尚未推送，不开 PR，不合并，不发布，不删除原分支。
+
+#### RA-20261220-MZ184-sanitized-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-006`
+- Intended action: `push` 已明确批准的单一脱敏分支并开 Dev PR；不合并，不发布。
+- Branch: `codex/mz184-order-details-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:16:16+11:00`。
+- Candidate patch SHA-256: `8f9fac8075fc16b6a51513020167efdcf7b1c32490daff526d5f46029277badb`
+- Commit SHA: `ea884802a68f52603860f006680d7f5c4caa08fe`
+- Dependencies: none
+- Required validation: PASS；原同版独立隔离行为证据及专项目录复核，远端 CI 及生产未验；脱敏候选差异与已验内容完全一致，已过本地精确范围门禁。
+- Shared-hunk review: PASS；仅原四路径及选定 CRL，附加提交只记录本次发布尝试，不改产品、回归或历史。
+- Generated-file review: PASS；新增历史没有生成物、原始日志或缓存。
+- Technical state: `committed`
+- User authorization: `approved-for-push`；Miranda 2026-12-20 22:16 AEDT 明确确认向远端推此脱敏分支的 `4cff4eda1170c13386fbf5a44ca09e7dca155709` 内容和必要本条台账收据，开 Dev PR。合并、发布、删除分支未授权。
+- Independent review: GO；固定测试岗核对本分支精确已批准内容范围；最终头仍须正式范围门禁通过，公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for this exact push after passing final formal range report. 不授权合并、发布或删分支。
+
+#### RA-20261220-MZ184-integration-local
+
+- Repository: `root`
+- Branch: `codex/mz182-183-184-integration-dec20`
+- Intended action: local preparation only; no commit or push authorized.
+- Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`
+- Source: separately audited sanitized PR #493 at `ffb0072`.
+- Scope: original page and regression unchanged; FR-055/056/057 share one registry hunk recorded under CRL-20261218-004. Previous independent release attempts refer only to their original PR branches.
+- Independent review: pending for this combined candidate.
+
+#### RA-20261221-MZ182-183-184-combined-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`, `CRL-20261218-005`, `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-004`, `root/CRL-20261218-005`, `root/CRL-20261218-006`
+- Intended action: commit the exact combined candidate, push only `codex/mz182-183-184-integration-dec20`, and open one PR targeting `Dev`; no merge, deployment, branch deletion or action on PR #491/#492/#493.
+- Branch: `codex/mz182-183-184-integration-dec20`
+- Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`; fetched at `2026-12-21T11:38:13+11:00`.
+- Candidate patch SHA-256: `69d8eb2c9a90cea1f796d9f322cebe727f72a4e3a004c7a74662a36c12dde089`; exact staged patch excluding this ledger.
+- Commit SHA: not committed.
+- Dependencies: none beyond the three selected CRLs and their shared FR-055/056/057 registry hunk.
+- Required validation: PASS for fixed-QA exact combined Chromium 3/3, frontend 408/408, and isolated Root Fast/Full exit 0; MZ-183 silent-refresh takeover, real accounts/backends, narrow screen, production and deployment remain NOT VERIFIED.
+- Shared-hunk review: PASS for the selected three CRLs; the shared registry hunk contains only FR-055/056/057.
+- Generated-file review: PASS; the eight-path candidate excludes dependencies, build output, caches, screenshots and raw logs.
+- Technical state: `verified`.
+- User authorization: `approved-for-push`; Miranda explicitly selected commit, push and one Dev PR on 2026-12-21 11:36 AEDT; the private conversation reference is omitted from the public ledger.
+- Independent review: `GO`; two independent read-only standards/spec reviews bound the final sanitized staged snapshot, found no P0/P1, and preserved the approved non-ledger fingerprint.
+- Action conclusion: `GO` for the local content commit; push remains conditioned on the exact post-commit `base...head` release report.
+
+### Risks / Release Notes
+
+- 固定 QA 已独立通过本单桌面网页核心请求顺序与关闭重开；真实后端响应、账号权限、编辑／日历跳转、窄屏、Hosted CI 和生产均未验证，不能称整体通过或上线。
+- 回退为移除页面请求代次／统一关闭失效、本单唯一新增测试、FR-057 和本 CRL；无数据、配置、依赖、接口或后端回退。
+- Sensitive-information review: 只有 `TEST-` 合成订单、loopback 地址、公开提交身份及脱敏计数；不含客户资料、真实订单、凭据、token、`.env`、数据库连接或生产输出。
+
+## CRL-20261218-005 — MZ-183 维修记录读取失败与正常空态分离
+
+- **Repository:** `root`
+- **Status:** cancellation-ownership behavior independently verified; latest four-path candidate prepared for exact staged release-review binding; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-18 13:53 AEDT
+- **Request:** 修复后台 `/maintenance/records` 把维修记录 GET 503 与成功 200 空数组都显示成 `No data` 的问题；只改变该页读取失败展示与重试恢复，保持正常记录、真正空态、401、业务数据、PDF 和财务行为不变。
+- **Outcome:** 非 401 的非成功读取、HTTP 200 JSON 解析失败及 HTTP 200 非数组载荷均显示「维修记录加载失败，请重试」及重试按钮；首次失败不显示正常空态，已有成功记录在刷新失败时保留。重试保持原筛选和失败页，列表、页码与请求 offset 一致；成功后恢复原页记录或真正空态。
+
+### Implementation
+
+- Previous behavior: `loadMaintenance()` 只特判 401；其余响应不论 HTTP 状态都尝试解析，503 字典被归为 `[]`，异常分支也清空列表和总数，因此服务不可用与正常空数组都显示 `No data`。
+- New behavior: 401 继续原登录跳转；其他 `!res.ok`、JSON 解析失败和非数组载荷进入读取失败状态。正文读取阶段保留原生 AbortError，且 controller 所有权贯穿响应、数据、错误与 loading 更新；被新筛选／分页取消的旧请求不显示失败、不清除新 loading、不覆盖新结果。失败用既有 Ant Design `Alert` 显示明确错误和单一重试入口。没有既有数据时隐藏普通空态，有既有成功数据时保留数据并显示失败提示；新读取开始或成功后清除提示。重试使用当前筛选和失败时页码，不再固定读取 page 1。
+- Key decisions: 不解析或展示后端内部错误字典，不改变 API、权限或自动重试策略；重试只重新调用既有列表读取。唯一新增回归执行实际 Next 页面和 Chromium，所有数据均为 loopback `TEST-` 合成 GET，非 loopback 与业务写请求继续阻断并计数。
+
+### Files / Areas
+
+- `frontend/src/app/maintenance/records/page.tsx` — 区分 HTTP 失败、无效成功载荷、正常空态及 AbortError，以当前 controller 约束响应、错误和 loading 所有权，添加既有 Alert／原页重试交互；最新候选 SHA-256 `af90a64de878a70c1ec0a49ab6a0d9082bcc4eeaf0d85063fdcdc70484854b80`。
+- `frontend/src/app/maintenance/records/maintenanceRecordsFailureDisplay.test.ts` — 本单唯一新增真实网页回归，在同一用例补齐无效载荷、已有数据、原筛选／分页重试、真空态及旧筛选正文取消／新筛选所有权对照；最新候选 SHA-256 `1b343641f0b6b36d798cfe6201d97425b9d971e915160f19249a53a054ea2912`。
+- `docs/feature-regression-registry.md` — 新增 FR-056，绑定错误／空态／重试不变量和现有自动命令链。
+- `docs/change-release-ledger.md` — 记录本地候选、验证、风险与未验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、维修状态、记录写入、权限、401、PDF、媒体、财务、配置、package 与 lockfile：无变化。只消费既有只读 `GET /crud/property_maintenance` HTTP 状态。
+- Function map impact: 无。仍是 11 既有 M08「内部维修、派工和更正」的维修记录入口；未新增入口、角色、权限、流程或数据源。
+- Dependencies: 未安装或升级依赖；`frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`，均与批准仓外依赖逐字节一致。
+- Candidate: 隔离本地候选，基线 `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`，创建于 2026-12-18 12:32:36 AEDT；初始 1237 tracked／1238 普通文件，与 MZ-182／124／171／143 分离。公开台账不记录私人文件系统路径或本机所有者。
+
+### Validation
+
+- 固定 QA 原始复现：当前 Dev 用实际 `/maintenance/records` 页面与只读 loopback fixture，200 一条记录和 200 空数组对照正确，503 两轮 2/2 均显示 `No data`、没有失败提示或重试；回执已在本地验收档案留存，公开台账省略私人文件系统路径。
+- 12:35:20 AEDT 首次专项在受限执行中启动 Chromium 被 macOS Mach `Permission denied (1100)` 阻断，exit 1，不作为产品红灯。12:35:43 获准重跑后，新测试因 `No data` 同时命中 SVG `<title>` 和可见空态而 exit 1；只修本单新测试的可见空态定位器。
+- 旧版真实页面负控：同一最终测试逻辑在基线产品页运行，12:39:19 AEDT，exit 1，1/1 失败；200 记录、200 空数组已通过，503 后等待「维修记录加载失败，请重试」30 秒超时，准确证明旧页缺少失败反馈。
+- 候选前两次运行已通过错误提示和空态分离，但新测试把 Ant Design 中文双字按钮按错误的无障碍名称／父节点定位，分别 exit 1；只改本单新增测试的重试控件定位，未改产品行为、旧测试或门禁。
+- 候选专项：Node 20.19.4、Vitest 1.6.1、Playwright 1.58.2，12:42:51 AEDT，exit 0，1 file、1/1 test 通过。
+- 最终精确专项（含外部请求计数）：12:48:10 AEDT，exit 0，1 file、1/1 test；脱敏输出 `maintenance_responses=200:record,200:empty,503:schema_not_ready,200:record external_attempts=0 blocked_api_writes=0 page_errors=0`。
+- TypeScript：`node_modules/typescript/bin/tsc --noEmit --pretty false` — exit 0。
+- Lint：`next lint` — exit 0；只有既有 warnings，无新增 error。
+- 默认 frontend 全套：`vitest run --coverage` — exit 0，73/73 files、406/406 tests，coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%。本单真实网页测试被默认入口发现，输出 `maintenance_responses=200:record,200:empty,503:schema_not_ready,200:record external_attempts=0 blocked_api_writes=0 page_errors=0`。
+- Production build：`next build` — exit 0，编译、lint／类型、96/96 静态页面通过，路由清单含 `/maintenance/records`；只有既有 Browserslist、lint 与无视口图表 warnings。
+- 自动门禁：现行 Root `check:fast` 经 `check:frontend:test` 执行 `npm run test --prefix frontend`；`check:full` 经 `check:frontend` 执行同一测试后再 build。因此新增用例已接入现有 Fast／Full 自动发现；没有修改 CI、MZ-124 或 required context，远端 CI 未运行。
+- `audit_feature_regression_registry.py` — exit 0，PASS（49 FRs、372 mappings、97 mobile deferred）；`audit_change_release_ledger.py` — exit 0，4 changed／4 recorded，Coverage PASS，其 65 项单元测试通过；`git diff --check` — exit 0。
+- 固定 QA 独立复验：旧 Dev 页面与同一最终测试 1/1 红、候选 1/1 绿；随后以合成 TEST-MAINT-READONLY 实际登录回环页面，逐步证明 200 记录、200 空数组、503 错误／重试按钮及重试后 200 恢复，4/4 观察点、exit 0。绑定四路径候选且前后指纹不变；回执 SHA-256 `6d714c4018f10de1c660653620fff06a820f6073352abb1bb75edff5507b9671`，公开台账省略私人文件系统路径。
+- 本地真实页面使用仓库 Playwright；固定 QA 已留首版旧页记录／空态／503／重试恢复证据。返工候选已在本地覆盖无效成功载荷、已有数据、原筛选／页码重试和重试到空数组，但这些新增断言仍待固定 QA 独立复验；窄屏、真实账号权限、真实后端、生产和远端 CI 未验。
+- 运维同票静态预检实际发生于 2026-12-18 12:53:24–12:53:37 AEDT；当时核对基线、完整四路径、FR-056、CRL-005、依赖与自动入口，没有占用 QA 浏览器或端口。该静态预检与 QA 动态执行时段重叠，但不冒充最终验收。
+- Exact staged independent release review: `NO-GO`。`page.tsx` 仍把 HTTP 200 的 JSON 解析失败／非数组折成正常空态；分页 N 失败后的重试固定读取 page 1 却不更新分页状态；FR-056 声明的“已有成功数据失败时保留”和“重试成功到真正空态”没有对应独立断言；FR-056 还保留“固定 QA 待完成”的过期状态。四项均按 P1 处理，须回前端／文档修正并重新绑定 exact candidate；Hosted Fast／Full、真实后端／账号、窄屏与生产继续 `NOT VERIFIED`。
+- 13:14 AEDT 开始 P1 小范围返工；保持运维旧四路径 index 逐字节不变，新修改仅作为 working-tree overlay。旧产品页配同一扩展用例于 13:16 AEDT exit 1，200 非数组后等待错误提示超时，证明旧行为仍把无效成功载荷冒充空态。
+- 返工候选专项：13:19:24 AEDT，exit 0，1 file、1/1 test、10.916 秒。实际 Next／Chromium 脱敏输出为 `200:records:offset=0:q=-,200:empty:offset=0:q=-,200:non_array:offset=0:q=-,200:records:offset=0:q=-,200:records:offset=0:q=TEST-FILTER,503:schema_not_ready:offset=10:q=TEST-FILTER,200:records:offset=10:q=TEST-FILTER,200:invalid_json:offset=0:q=TEST-FILTER-PARSE,200:invalid_json:offset=0:q=TEST-FILTER-PARSE,200:empty:offset=0:q=TEST-FILTER-PARSE`；`external_attempts=0 blocked_api_writes=0 page_errors=0`。扩展范围固定 QA 尚未复验，不把首版回执冒充当前候选绿灯。
+- 返工候选门禁：TypeScript exit 0；`next lint` exit 0（仅既有 warnings）；默认 frontend 全套 exit 0，73/73 files、406/406 tests，coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%，并实际发现上述 MZ-183 用例；production build exit 0，96/96 静态页面并含 `/maintenance/records`。FR audit exit 0（49 FRs／372 mappings／97 mobile deferred），CRL audit exit 0（4 changed／4 recorded），其 65 项单元测试通过，working-tree 与旧 index 的 `git diff --check` 均 exit 0。结束于 13:23 AEDT。
+- 固定 QA 第一轮返工复验：13:28:06–13:30:06 AEDT，同一扩展用例旧 1 失败／新 1 通过，实际合成登录页面指定观察 8/8、exit 0；正常记录、真空态、非数组、无效 JSON、后页 503 保留数据、原筛选／页码重试及重试到真空态均通过。QA 静态发现唯一剩余 P1：`res.json()` 会把 AbortError 包成普通错误；回执 SHA-256 `63296c3eb7d94ce9544fe8907f19993cb4532ed17f7b963684f9c3dfb098fa41`，公开台账省略私人文件系统路径。
+- 取消所有权负控／候选：同一真实网页用例在旧返工源码上于 13:41:16 AEDT exit 1，旧筛选正文 AbortError 后出现 1 个失败提示；最新候选于 13:42:03 AEDT exit 0，1 file、1/1 test、13.482 秒。新筛选响应保持等待时，旧取消不显示失败且当前 loading 保持；释放新响应后正常显示 `TEST-MR-0001`。脱敏新增序列 `200:aborted_json:offset=0:q=TEST-CANCEL-OLD,200:held_current:offset=0:q=TEST-CANCEL-NEW`；`external_attempts=0 blocked_api_writes=0 page_errors=0`。最新范围固定 QA 尚未复验。
+- 取消夹具直接先返回成功 `Response`（HTTP 200、`x-total-count`），页面进入 pending `res.json()` 后才由新筛选触发 AbortError；不是响应头前 hold。13:33 首个流式 HTTP 夹具在测试 finally 等待连接关闭，120 秒超时，不作为产品红灯；其死亡 PID 2572 遗留的本工作区临时 lease 被可恢复地改名隔离，旧 index 未变。随后改为页面内确定性正文 Promise，未新增用例或改变产品断言。
+- 最新候选门禁：TypeScript exit 0；`next lint` exit 0（仅既有 warnings）；默认 frontend 全套 exit 0，73/73 files、406/406 tests，coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%，本单用例输出含正文取消／新请求序列；production build exit 0，96/96 静态页面并含 `/maintenance/records`。结束于 13:45 AEDT。
+- 固定 QA 最新取消复验：13:50:19–13:51:01 AEDT，同一最终回归在上一返工页面真实 1/1 失败、最新页面真实 1/1 通过；旧正文取消后无失败提示，新请求保持等待时 loading 为 1，当前响应完成后只显示当前筛选结果且 loading／错误归零。绑定完整四路径候选 `201476d17aa9edd5e0288e5d163a0f49ceb9665f5465e0ca9ce59fdf3da7184c`；回执 SHA-256 `3a59f0d8aea9f7255f16d602bb775ca0e73a51f045e8fb358e46177e5752a3a5`，公开台账省略私人文件系统路径。该结论只覆盖浏览器内确定性正文取消，不冒充真实传输取消。
+- 非阻断 P2／未实测：若已显示 loading 的普通请求被保存后的 `silent: true` 刷新接管，旧请求失去所有权，新请求也可能不清除旧 loading；现有只读取消用例的两笔请求都显示 loading，没有执行编辑保存或业务写入。保留给 DQM／正式审查判断，不把本轮行为 GO 扩大到静默刷新。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `frontend/src/app/maintenance/records/maintenanceRecordsFailureDisplay.test.ts` — SHA-256: `43c021218ae278d4056e9d2f18002f305c998f7e5e88ca2e065dc80c6dd21f14`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `0c9b005156b2aaff951128990828063c35acc2e466fd641d4d8df208a94b02f5`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `2f9a4f9d18ec074dbdc21bfcc30c65193f8c7d54cbc0ab080faa595a452a3807`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `41d2e9dc1f7eca914d3d4e93bfac6845c0333d29531febc8183d2b99807f9df8`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `4e6d229bb21e6bf372a93b833541267b10a01cfbb0f9d3db39af8a97988a61fb`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `5090950f5d2d4203e97918c296fa257459d1015fb4ed27c2e6bf309051fa9dc7`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `b94587fd7248653c82b7127a3780d8d7fe5a2dcc504f65e602637c9dc74b1047`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `d2aec8c0bb19af68837085a68738a7f2aed9598c9c9bf5dcd2573bc13ea1228f`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `e61751d94d8e9c6ac65ba40a8368cb987e4a0506d086ed5cb6d0a5913f91ae69`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `e8bcb6e5f0e99ca0b0f4a223442dfe71125c4a897a7318edeb375b65656128a1`
+- `frontend/src/app/maintenance/records/page.tsx` — SHA-256: `f2a0c1adaa6cd01869b12a51580bc1f0fcf875bdb1c0d853ca7189ea04f94fca`
+
+### Release Attempts
+
+#### RA-20261218-005
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: local commit only; not performed and not authorized in this preparation turn
+- Branch: detached `HEAD` in the original local candidate worktree
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`; exact staged patch excluding this ledger
+- Commit SHA: not committed
+- Dependencies: existing byte-matched frontend dependencies only; manifest and lockfile unchanged
+- Required validation: `PASS` for fixed-QA old-red/new-green 503／invalid-payload／retry behavior, actual synthetic page 8/8, and latest cancellation old 1 failure／new 1 pass; TypeScript, lint, 406/406 frontend suite, 96/96 build, registry／ledger audits, diff check and exact four-path pre-commit (12 non-ledger hunks) passed. Silent refresh takeover remains an explicit P2; Hosted Fast／Full, real backend／account, narrow screen and production remain `NOT VERIFIED`
+- Shared-hunk review: `PASS`; one page source, its only new regression, FR-056 and this CRL; no other product, test, gate or feature-map entry is selected
+- Generated-file review: `PASS`; no build output, coverage, cache, dependency tree, screenshot, raw log, environment file, credential or production data is staged
+- Technical state: `prepared exact staged candidate`; not committed
+- User authorization: `not selected`; this turn authorizes preparation through local submit-ready review, not the commit itself
+- Independent review: `GO for latest local behavior only`; fixed QA independently bound full working-tree candidate `201476d17aa9edd5e0288e5d163a0f49ceb9665f5465e0ca9ce59fdf3da7184c` and closed the cancellation P1. Final exact staged release-review binding remains `NOT VERIFIED`.
+- Action conclusion: `NOT VERIFIED`; exact staged pre-commit is GO, but final fixed-QA release review of this staged identity is still required. No commit is authorized from this staged snapshot.
+
+#### RA-20261220-MZ183-local-ledger-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `commit`，仅追加本地台账收据，不改历史提交或已验源码／测试。
+- Branch: `codex/mz183-maintenance-records-503-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:59:08+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: `89ee7303b631a1d98ae8aa8bd140be45835dba68`
+- Dependencies: none
+- Required validation: PASS；同版已有本地测试证据：维修失败、无效 JSON、原页重试及最后的取消归属复验；前端套件 406/406。保存后静默刷新 P2 未实测，待单独判断。 本次仅复核既有证据和正式台账门禁，不重新运行浏览器、远端 CI、真实账号或生产。
+- Shared-hunk review: PASS；以上基线到内容提交的原四路径，正式 hunk 指纹相符；唯一后续提交只允许本 CRL 的台账收据。
+- Generated-file review: PASS；没有新纳入生成文件。
+- Technical state: `committed`；指以上已存在的内容提交。
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 21:58 AEDT 只同意本地补台账并复跑门禁；新分支头待另行批准才可推送。
+- Independent review: GO；固定测试岗按原内容提交、同版验证证据和独立工作区重新核对，仅允许当时的本地台账收据提交，不追认历史审批或批准远端操作；公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for the local ledger-only receipt commit. 旧内容台账含本机绝对路径；是否公开须另行处理，不在本次本地授权内。
+
+#### RA-20261220-MZ183-sanitized-local-content
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `commit`，只准备脱敏候选，不能推送。
+- Branch: `codex/mz183-maintenance-records-503-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: not committed at preparation.
+- Dependencies: none
+- Required validation: 对比原已验源码、测试和回归登记，档案路径脱敏，正式提交门禁与独立审核。
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 同意准备三个脱敏分支，明确不推送，原分支保留。
+- Independent review: 同版独立复查另记。
+- Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
+
+#### RA-20261220-MZ183-sanitized-local-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `commit`，只完成本地脱敏候选和台账收据。推送未授权。
+- Branch: `codex/mz183-maintenance-records-503-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: `ae3138b3df408be55b96c3d5eaa8ffa427f8e9d0`
+- Dependencies: none
+- Required validation: PASS；原已验源码、测试及回归登记非台账二进制差异完全相同，正式预提交通过；只复核已存隔离测试证据，本轮未重跑浏览器、远端 CI 或生产。
+- Shared-hunk review: PASS；候选范围仅原工单四路径，不含其他工单。
+- Generated-file review: PASS；不含生成文件、环境配置、缓存或日志。
+- Technical state: `committed`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 只批准准备本地脱敏分支，未授权推送。
+- Independent review: GO；固定测试岗完成同版脱敏候选审查，非台账指纹不变，暂存范围与公开路径检查符合本地准备要求；公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for local receipt. 尚未推送，不开 PR，不合并，不发布，不删除原分支。
+
+#### RA-20261220-MZ183-sanitized-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-005`
+- Selected CRL identities: `root/CRL-20261218-005`
+- Intended action: `push` 已明确批准的单一脱敏分支并开 Dev PR；不合并，不发布。
+- Branch: `codex/mz183-maintenance-records-503-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:16:16+11:00`。
+- Candidate patch SHA-256: `fc8aa97c9c9c1480537e41ba6c51261d74a7202fec75b4d9e141db281737a70b`
+- Commit SHA: `ae3138b3df408be55b96c3d5eaa8ffa427f8e9d0`
+- Dependencies: none
+- Required validation: PASS；原同版独立隔离行为证据及专项目录复核，远端 CI 及生产未验；脱敏候选差异与已验内容完全一致，已过本地精确范围门禁。
+- Shared-hunk review: PASS；仅原四路径及选定 CRL，附加提交只记录本次发布尝试，不改产品、回归或历史。
+- Generated-file review: PASS；新增历史没有生成物、原始日志或缓存。
+- Technical state: `committed`
+- User authorization: `approved-for-push`；Miranda 2026-12-20 22:16 AEDT 明确确认向远端推此脱敏分支的 `f6945453cad5878522f08fca566ae7c666629fd0` 内容和必要本条台账收据，开 Dev PR。合并、发布、删除分支未授权。
+- Independent review: GO；固定测试岗核对本分支精确已批准内容范围；最终头仍须正式范围门禁通过，公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for this exact push after passing final formal range report. 不授权合并、发布或删分支。
+
+#### RA-20261220-MZ183-integration-local
+
+- Repository: `root`
+- Branch: `codex/mz182-183-184-integration-dec20`
+- Intended action: local preparation only; no commit or push authorized.
+- Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`
+- Source: separately audited sanitized PR #492 at `5538afa`.
+- Scope: original page and regression unchanged; FR-055/056/057 share one registry hunk recorded under CRL-20261218-004. Previous independent release attempts refer only to their original PR branches.
+- Independent review: pending for this combined candidate.
+
+#### RA-20261221-MZ182-183-184-combined-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`, `CRL-20261218-005`, `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-004`, `root/CRL-20261218-005`, `root/CRL-20261218-006`
+- Intended action: commit the exact combined candidate, push only `codex/mz182-183-184-integration-dec20`, and open one PR targeting `Dev`; no merge, deployment, branch deletion or action on PR #491/#492/#493.
+- Branch: `codex/mz182-183-184-integration-dec20`
+- Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`; fetched at `2026-12-21T11:38:13+11:00`.
+- Candidate patch SHA-256: `69d8eb2c9a90cea1f796d9f322cebe727f72a4e3a004c7a74662a36c12dde089`; exact staged patch excluding this ledger.
+- Commit SHA: not committed.
+- Dependencies: none beyond the three selected CRLs and their shared FR-055/056/057 registry hunk.
+- Required validation: PASS for fixed-QA exact combined Chromium 3/3, frontend 408/408, and isolated Root Fast/Full exit 0; MZ-183 silent-refresh takeover, real accounts/backends, narrow screen, production and deployment remain NOT VERIFIED.
+- Shared-hunk review: PASS for the selected three CRLs; the shared registry hunk contains only FR-055/056/057.
+- Generated-file review: PASS; the eight-path candidate excludes dependencies, build output, caches, screenshots and raw logs.
+- Technical state: `verified`.
+- User authorization: `approved-for-push`; Miranda explicitly selected commit, push and one Dev PR on 2026-12-21 11:36 AEDT; the private conversation reference is omitted from the public ledger.
+- Independent review: `GO`; two independent read-only standards/spec reviews bound the final sanitized staged snapshot, found no P0/P1, and preserved the approved non-ledger fingerprint.
+- Action conclusion: `GO` for the local content commit; push remains conditioned on the exact post-commit `base...head` release report.
+
+### Risks / Release Notes
+
+- 固定 QA 已独立复验桌面网页 503、无效成功载荷、已有数据保留、原筛选／页码重试、重试到真空态及正文取消所有权。编辑保存后的静默刷新接管为未实测 P2；移动／窄屏、真实账号、真实后端、401 权限矩阵、生产和部署均未验证，不能标记整体通过或上线。
+- 回退为移除页面失败状态／Alert 分支、本单唯一新增测试、FR-056 和 CRL-005；无数据、配置、依赖或后端回退。
+- Sensitive-information review: 只有 `TEST-` 合成账号／维修记录、loopback 地址、状态计数和本地候选身份；不含客户资料、凭据、token、`.env`、数据库连接或生产输出。
+
+## CRL-20261218-004 — MZ-182 房源列表归档筛选迟到响应隔离
+
+- **Repository:** `root`
+- **Status:** exact four-path staged candidate passed fixed-QA behavior validation and independent release review; technically ready for a separately authorized local commit; not committed, pushed, merged or deployed
+- **Updated:** 2026-12-18 13:04 AEDT
+- **Request:** 修复后台 `/properties` 在用户关闭「显示归档」后，被更早发出且更晚返回的开启请求重新带回归档房源的问题；只接受最新筛选结果，保留既有正常关／开／关行为，不改变归档业务、权限、接口、官网或数据库。
+- **Outcome:** 页面为每次房源读取分配单调请求编号，只有当前最新请求可以写入列表；旧开启响应迟到时被忽略，当前关闭状态仍只显示非归档房源。
+
+### Implementation
+
+- Previous behavior: `load()` 捕获发起时的 `showArchived`，每个响应完成后都会调用 `setData`；旧 `include_archived=true` 请求在新 `false` 请求之后返回时，会用含归档房源的旧结果覆盖当前关闭筛选。
+- New behavior: 页面用 `useRef` 保存最新房源请求编号；请求发起时固定本次筛选值，响应返回后先核对编号，仅最新请求可以更新列表。
+- Key decisions: 不取消或重写后端请求，不改变正常筛选或客户端的非归档兜底过滤；只隔离过期响应。唯一新增回归执行真实 Next 页面与 Chromium，所有 API 均为 loopback 合成 GET/HEAD，非 loopback 和写请求会被阻断并计入断言。
+
+### Files / Areas
+
+- `frontend/src/app/properties/page.tsx` — 最新请求编号与过期响应拒收；SHA-256 `5aaa54f265687733b2906f753ce2dcbb5c9b82a2c977db053ba52504361c6ee6`。
+- `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` — 本单唯一新增真实网页回归，覆盖正常关／开／关、旧开启响应迟到及可审计的外部请求尝试次数；SHA-256 `fdaf67c136c187cad2a4f0e81abc6e317da7b55aa7f92eaff2394ad4a0491f87`。
+- `docs/feature-regression-registry.md` — 新增 FR-055，绑定最新筛选响应不变量、专项和默认 frontend 测试入口。
+- `docs/change-release-ledger.md` — 记录本地候选范围、验证、证据与独立待验层。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、归档写入、权限、房源资料、官网、配置、package 与 lockfile：无变化。后端 `/properties?include_archived=` 仍为既有只读接口。
+- Function map impact: 无。仍是 11 第 3 节既有 M02「房源、上新与装修用品价目」中的房源列表入口、角色与显示筛选，不新增页面、操作、数据源或权限。
+- Dependencies: 未安装或升级依赖；候选逐字节匹配的 `frontend/package.json` SHA-256 `e67fa0a83b359df4212e556e16b972cfc47039c322d31c5ff3eaec7cb2a8c055`，`frontend/package-lock.json` SHA-256 `f7536a4c1b0ecdc339cf5b938744459eb675881a4b4338018edb8a14bcb8832c`。测试复用已核对锁一致的仓外依赖目录。
+- Candidate: 隔离本地候选，基线 `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`，创建于 2026-12-18 12:15:51 AEDT；初始 1237 个 tracked 文件。公开台账不记录私人文件系统路径或本机所有者。
+
+### Validation
+
+- 固定 QA 原始复现（基线 Dev `0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`）：关闭后延迟约 850ms 的旧开启 GET 在 2/2 循环重新带回 `TEST-ARCHIVED`；正常关／开／关对照通过。回执已在本地验收档案留存，公开台账省略私人文件系统路径。
+- 开发首次专项在受限执行中启动 Chromium 被 macOS Mach `Permission denied (1100)` 阻断，12:18:46 AEDT，exit 1，未形成行为结论；随后使用同一已批准本机环境重跑。
+- 旧版专项：`npm run test --prefix frontend -- --run src/app/properties/propertiesArchivedDisplay.test.ts --coverage.enabled=false` — 12:19:10 AEDT，exit 1，1/1 失败；释放旧开启响应后归档行数量为 1，预期 0。
+- 候选首次专项：12:19:46 AEDT，产品行为断言已通过；唯一失败是本单新测试把 React Strict Mode 的初始读取误写为恰好一次。只调整本单新增测试的请求序列判据为「一个或以上初始关闭读取 + 精确末尾关／开／关竞态序列」，未改产品修复、旧测试或门禁。
+- 候选专项：同一命令 — 12:20:16 AEDT，exit 0，1 file、1/1 test 通过。
+- 固定 QA 在原四路径指纹上独立执行同一测试：旧版 1/1 如期失败、候选 1/1 通过，实际登录页和房源列表通过；回执已在本地验收档案留存，公开台账省略私人文件系统路径。其后运维指出原测试只阻断、未计数外部尝试；本轮在同一新增测试内补 `external_attempts` 计数、零断言与脱敏计数输出，不新增用例、不改产品源码或旧测试。
+- 固定 QA 增量复验：最终测试指纹 `fdaf67c136c187cad2a4f0e81abc6e317da7b55aa7f92eaff2394ad4a0491f87` 已重新绑定，锁匹配的临时副本中 1/1、exit 0，输出 `external_attempts=0 blocked_api_writes=0 page_errors=0`；CRL 已正确引用 11 第 3 节 M02，页面与 FR-055 字节不变。回执 SHA-256 `f1365831e8eb4e59cbcb9ae66c34cc5e4c1820c2180ff340d2b698d56c5952ad`，公开台账省略私人文件系统路径。
+- 运维本次正式暂存准备实际发生于 2026-12-18 13:03:51–13:04:02 AEDT；先确认完整四路径、精确 Dev 基线、指纹、RA-004 未占用和无额外工作区改动，再显式暂存。未占用浏览器或端口，也未重复网页专项。
+- TypeScript：`frontend/node_modules/typescript/bin/tsc --noEmit --pretty false` — exit 0。
+- Lint：`npm run lint --prefix frontend` — exit 0；只有现存警告，无新增错误。
+- 默认 frontend 全套：`npm run test --prefix frontend` — exit 0，73/73 files、406/406 tests，41.40s；coverage statements 97.29%、branches 93.61%、functions 100%、lines 97.29%，本单用例被实际发现并通过；现有三条 Task Center 浏览器用例也在既有串行机制下通过。未改 CI 或 MZ-124。
+- Production build：`npm run build --prefix frontend` — exit 0，编译、类型和 96/96 静态页面通过，`/properties` 在路由清单；只有既有警告。
+- `python3 scripts/audit_feature_regression_registry.py` — exit 0，PASS（49 FRs、372 test mappings、97 mobile mappings deferred）；`python3 scripts/audit_change_release_ledger.py` — exit 0，Changed files 4、Recorded changed files 4、Coverage PASS；其 65 项单元测试通过；`git diff --check` — exit 0。
+- 本地页面由仓库 Playwright 驱动；Browser 插件在本岗位会话不可用。QA 已保留正常与两轮竞态截图，本候选不以模拟组件替代真实页面。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `3182357affc12b7e4dab412ad0cf2c2ee074952537562ce1bc9a53ff7b3ada35`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `4619bd73a31109cf2ca8dfeb80ca913854c548b61e8c89658a350d2f7871dc67`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `64ca7568c763713ad3850c1c53bd5385f39f1fd1a1ec174af44242cbf93668e1`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `686d0752877f2dd9739833ff406e9b32dfefa191cfe054c3e04e600f2eeed346`
+- `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` — SHA-256: `7f057525c137e3d4bf980cbde3f30d71e8530b0184c7aa1da571f1c5d4d5ba71`
+- `docs/feature-regression-registry.md` — SHA-256: `3b9db5627cd7f9b8f378ccfae005fd01566e3006b8129eff10ea51b08c235051`
+
+### Release Attempts
+
+#### RA-20261218-004
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: local commit only; not performed and not authorized in this preparation turn
+- Branch: detached `HEAD` in the original local candidate worktree
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`; exact staged patch excluding this ledger
+- Commit SHA: not committed
+- Dependencies: existing byte-matched frontend dependencies only; manifest and lockfile unchanged
+- Required validation: `PASS` for fixed-QA old-red/new-green browser regression, final 1/1 external-attempt-count rebound, TypeScript, lint, 406/406 frontend suite, 96/96 build, registry／ledger audits and diff check; Hosted Fast／Full, real backend／account and production remain `NOT VERIFIED`
+- Shared-hunk review: `PASS`; one page source, its only new regression, FR-055 and this CRL; no other product, test, gate or feature-map file is selected
+- Generated-file review: `PASS`; no build output, coverage, cache, dependency tree, screenshot, raw log, environment file, credential or production data is staged
+- Technical state: `staged candidate`
+- User authorization: `not selected`; this turn authorizes preparation through local submit-ready review, not the commit itself
+- Independent review: `GO for local commit technical eligibility`; exact staged read-only review reproduced `HEAD=origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`, four selected paths, six non-ledger hunks, candidate fingerprint `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`, fixed-QA receipt and file fingerprints, pre-commit／diff-check exits 0, and no sensitive or generated artifact. P0/P1 none. P2: FR-055 still conservatively says fixed-QA review is pending; the CRL and two QA receipts record the completed validation, so this does not overstate coverage or block the technical GO.
+- Action conclusion: `GO for local commit technical eligibility`; Miranda has not selected or authorized the commit in this turn, so no commit may be executed from this snapshot until that separate authorization is received. Push、PR、merge、deployment remain unauthorized.
+
+#### RA-20261220-MZ182-local-ledger-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: `commit`，仅追加本地台账收据，不改历史提交或已验源码／测试。
+- Branch: `codex/mz182-properties-archived-race-dec18`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T21:59:08+11:00`。
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`
+- Commit SHA: `0c1c3d02e5cd8c8e9da0ad537864f315b3046847`
+- Dependencies: none
+- Required validation: PASS；同版已有本地测试证据：归档筛选迟到响应，独立旧红／新绿，并复验最终外部请求计数；前端套件 406/406。 本次仅复核既有证据和正式台账门禁，不重新运行浏览器、远端 CI、真实账号或生产。
+- Shared-hunk review: PASS；以上基线到内容提交的原四路径，正式 hunk 指纹相符；唯一后续提交只允许本 CRL 的台账收据。
+- Generated-file review: PASS；没有新纳入生成文件。
+- Technical state: `committed`；指以上已存在的内容提交。
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 21:58 AEDT 只同意本地补台账并复跑门禁；新分支头待另行批准才可推送。
+- Independent review: GO；固定测试岗按原内容提交、同版验证证据和独立工作区重新核对，仅允许当时的本地台账收据提交，不追认历史审批或批准远端操作；公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for the local ledger-only receipt commit. 旧内容台账含本机绝对路径；是否公开须另行处理，不在本次本地授权内。
+
+#### RA-20261220-MZ182-sanitized-local-content
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: `commit`，只准备脱敏候选，不能推送。
+- Branch: `codex/mz182-properties-archived-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`
+- Commit SHA: not committed at preparation.
+- Dependencies: none
+- Required validation: 对比原已验源码、测试和回归登记，档案路径脱敏，正式提交门禁与独立审核。
+- Technical state: `candidate`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 同意准备三个脱敏分支，明确不推送，原分支保留。
+- Independent review: 同版独立复查另记。
+- Action conclusion: 尚未提交；同版独立复核及正式提交检查通过后才本地提交。不授权推送、PR、合并或部署。
+
+#### RA-20261220-MZ182-sanitized-local-receipt
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: `commit`，只完成本地脱敏候选和台账收据。推送未授权。
+- Branch: `codex/mz182-properties-archived-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:05:52+11:00`。
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`
+- Commit SHA: `fbc72fc9d44894eaf29fca19379b3ce63637cc6e`
+- Dependencies: none
+- Required validation: PASS；原已验源码、测试及回归登记非台账二进制差异完全相同，正式预提交通过；只复核已存隔离测试证据，本轮未重跑浏览器、远端 CI 或生产。
+- Shared-hunk review: PASS；候选范围仅原工单四路径，不含其他工单。
+- Generated-file review: PASS；不含生成文件、环境配置、缓存或日志。
+- Technical state: `committed`
+- User authorization: `selected-for-commit`；Miranda 2026-12-20 22:05 AEDT 只批准准备本地脱敏分支，未授权推送。
+- Independent review: GO；固定测试岗完成同版脱敏候选审查，非台账指纹不变，暂存范围与公开路径检查符合本地准备要求；公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for local receipt. 尚未推送，不开 PR，不合并，不发布，不删除原分支。
+
+#### RA-20261220-MZ182-sanitized-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`
+- Selected CRL identities: `root/CRL-20261218-004`
+- Intended action: `push` 已明确批准的单一脱敏分支并开 Dev PR；不合并，不发布。
+- Branch: `codex/mz182-properties-archived-race-sanitized-dec20`
+- Base: `origin/Dev@0ae5b884130c5d8e297d83b0dcfa8b6969b64edf`; fetched at `2026-12-20T22:16:16+11:00`。
+- Candidate patch SHA-256: `5841b293508d62ac9f87ab7721c3bdf7070ed414d5df8f9b514b0abed3b8beb4`
+- Commit SHA: `fbc72fc9d44894eaf29fca19379b3ce63637cc6e`
+- Dependencies: none
+- Required validation: PASS；原同版独立隔离行为证据及专项目录复核，远端 CI 及生产未验；脱敏候选差异与已验内容完全一致，已过本地精确范围门禁。
+- Shared-hunk review: PASS；仅原四路径及选定 CRL，附加提交只记录本次发布尝试，不改产品、回归或历史。
+- Generated-file review: PASS；新增历史没有生成物、原始日志或缓存。
+- Technical state: `committed`
+- User authorization: `approved-for-push`；Miranda 2026-12-20 22:16 AEDT 明确确认向远端推此脱敏分支的 `e5d4689820ea5488a5ab464fc9aca2d112968ebc` 内容和必要本条台账收据，开 Dev PR。合并、发布、删除分支未授权。
+- Independent review: GO；固定测试岗核对本分支精确已批准内容范围；最终头仍须正式范围门禁通过，公开台账省略私人审查会话标识。
+- Action conclusion: GO；blockers: none for this exact push after passing final formal range report. 不授权合并、发布或删分支。
+
+#### RA-20261220-MZ182-integration-local
+
+- Repository: `root`
+- Branch: `codex/mz182-183-184-integration-dec20`
+- Intended action: local preparation only; no commit or push authorized.
+- Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`
+- Source: separately audited sanitized PR #491 at `dbc8e03`.
+- Scope: original page and regression unchanged; FR-055/056/057 share one registry hunk recorded under CRL-20261218-004. Previous independent release attempts refer only to their original PR branches.
+- Independent review: pending for this combined candidate.
+
+#### RA-20261221-MZ182-183-184-combined-dev-pr
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-004`, `CRL-20261218-005`, `CRL-20261218-006`
+- Selected CRL identities: `root/CRL-20261218-004`, `root/CRL-20261218-005`, `root/CRL-20261218-006`
+- Intended action: commit the exact combined candidate, push only `codex/mz182-183-184-integration-dec20`, and open one PR targeting `Dev`; no merge, deployment, branch deletion or action on PR #491/#492/#493.
+- Branch: `codex/mz182-183-184-integration-dec20`
+- Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`; fetched at `2026-12-21T11:38:13+11:00`.
+- Candidate patch SHA-256: `69d8eb2c9a90cea1f796d9f322cebe727f72a4e3a004c7a74662a36c12dde089`; exact staged patch excluding this ledger.
+- Commit SHA: not committed.
+- Dependencies: none beyond the three selected CRLs and their shared FR-055/056/057 registry hunk.
+- Required validation: PASS for fixed-QA exact combined Chromium 3/3, frontend 408/408, and isolated Root Fast/Full exit 0; MZ-183 silent-refresh takeover, real accounts/backends, narrow screen, production and deployment remain NOT VERIFIED.
+- Shared-hunk review: PASS for the selected three CRLs; the shared registry hunk contains only FR-055/056/057.
+- Generated-file review: PASS; the eight-path candidate excludes dependencies, build output, caches, screenshots and raw logs.
+- Technical state: `verified`.
+- User authorization: `approved-for-push`; Miranda explicitly selected commit, push and one Dev PR on 2026-12-21 11:36 AEDT; the private conversation reference is omitted from the public ledger.
+- Independent review: `GO`; two independent read-only standards/spec reviews bound the final sanitized staged snapshot, found no P0/P1, and preserved the approved non-ledger fingerprint.
+- Action conclusion: `GO` for the local content commit; push remains conditioned on the exact post-commit `base...head` release report.
+
+### Risks / Release Notes
+
+- 固定 QA 已独立通过产品行为旧红／新绿，并重新绑定补入外部请求尝试计数后的最终测试指纹；生产、真实账号、真实后端响应和部署均未验证，不能标记上线或整体通过。
+- 回退为删除请求编号 guard 与本单唯一新增测试/FR/CRL；无数据回滚。
+- Sensitive-information review: 只使用 `TEST-` 合成房源、loopback 地址和本地候选身份；不含客户资料、密钥、token、`.env`、数据库连接或生产输出。
+
 ## CRL-20261220-001 — MZ-117 三端固定环境规范纳入 MZ-154 文档分支
 
 - **Repository:** `root`

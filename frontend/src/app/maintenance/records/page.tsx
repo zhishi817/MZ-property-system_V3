@@ -185,6 +185,7 @@ export default function MaintenanceRecordsUnified() {
   }, [])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [listError, setListError] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [pdfPreview, setPdfPreview] = useState<{ open: boolean; url: string; title: string; showChinese: boolean; blob: Blob | null; row: RepairOrder | null; loading: boolean }>({ open: false, url: '', title: '', showChinese: false, blob: null, row: null, loading: false })
   const [pdfJobUi, setPdfJobUi] = useState<{ open: boolean; stage: string; detail: string; progress: number; timeout: boolean }>({ open: false, stage: '', detail: '', progress: 0, timeout: false })
@@ -368,12 +369,14 @@ export default function MaintenanceRecordsUnified() {
   }
   async function loadMaintenance(reset?: boolean, opts?: { silent?: boolean; page?: number }) {
     const showLoading = !opts?.silent || !list?.length
-    if (showLoading) setLoading(true)
     const effectivePage = Number.isFinite(Number(opts?.page)) ? Number(opts?.page) : (reset ? 1 : page)
+    try { maintenanceAbortRef.current?.abort() } catch {}
+    const controller = new AbortController()
+    maintenanceAbortRef.current = controller
+    const ownsRequest = () => maintenanceAbortRef.current === controller
+    if (showLoading) setLoading(true)
+    setListError(null)
     try {
-      try { maintenanceAbortRef.current?.abort() } catch {}
-      const controller = new AbortController()
-      maintenanceAbortRef.current = controller
       const params: Record<string, any> = {
         withTotal: '1',
         limit: String(pageSize),
@@ -388,9 +391,16 @@ export default function MaintenanceRecordsUnified() {
       if (q) params.q = q
       const qs = new URLSearchParams(params as any).toString()
       const res = await fetch(`${API_BASE}/crud/property_maintenance?${qs}`, { cache: 'no-store', headers: authHeaders(), signal: controller.signal })
+      if (!ownsRequest()) return
       if (res.status === 401) { window.location.href = '/login'; return }
-      const data = await res.json().catch(()=>[])
-      const items = Array.isArray(data) ? data : []
+      if (!res.ok) throw new Error('maintenance_records_load_failed')
+      const data = await res.json().catch((error: any) => {
+        if (String(error?.name || '') === 'AbortError') throw error
+        throw new Error('maintenance_records_invalid_payload')
+      })
+      if (!ownsRequest()) return
+      if (!Array.isArray(data)) throw new Error('maintenance_records_invalid_payload')
+      const items = data
       const tot = Number(res.headers.get('x-total-count') || 0)
       if (Number.isFinite(tot) && tot >= 0) setTotal(tot)
       if (isMobile) {
@@ -413,11 +423,11 @@ export default function MaintenanceRecordsUnified() {
           sessionStorage.setItem('mz_cache_maintenance_records_v1', JSON.stringify({ ts: Date.now(), key: maintenanceQueryKey(), list: items, total: tot }))
         } catch {}
       }
-    } catch {
-      if (reset || effectivePage === 1 || !isMobile) setList([])
-      setTotal(0)
+    } catch (error: any) {
+      if (controller.signal.aborted || String(error?.name || '') === 'AbortError' || !ownsRequest()) return
+      setListError('维修记录加载失败，请重试')
     } finally {
-      if (showLoading) setLoading(false)
+      if (showLoading && ownsRequest()) setLoading(false)
     }
   }
   useEffect(() => {
@@ -1387,8 +1397,19 @@ function issueAreaLabel(r?: any): string {
             }} style={{ width: isMobile ? '100%' : undefined }}>导出截图</Button>
           ) : null}
         </Space>
+        {listError ? (
+          <Alert
+            role="alert"
+            type="error"
+            showIcon
+            message={listError}
+            description="请检查网络连接后重试。"
+            action={<Button size="small" onClick={() => loadMaintenance(page === 1, { page })} loading={loading}>重试</Button>}
+            style={{ marginBottom: 12 }}
+          />
+        ) : null}
         <div data-export-root="maintenance-records">
-          {(() => {
+          {listError && list.length === 0 ? null : (() => {
             if (isMobile) {
               return (
                 <Space direction="vertical" style={{ width: '100%' }} data-page-root="maintenance-records">
