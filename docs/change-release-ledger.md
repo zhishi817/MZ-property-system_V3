@@ -175,14 +175,15 @@
 - Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`; fetched at `2026-12-21T11:38:13+11:00`.
 - Candidate patch SHA-256: `69d8eb2c9a90cea1f796d9f322cebe727f72a4e3a004c7a74662a36c12dde089`; exact staged patch excluding this ledger.
 - Commit SHA: `d58f0077deb35afb229d3d4820a06c0b5456fe01`.
+- Remote evidence: non-force push created `codex/mz182-183-184-integration-dec20` at audit head `890d533d643c82c9b38a0fb3a157035016d1c21e`; Dev PR #494 opened from that branch. Root Quality Gate and automatic non-production preview were pending at receipt time; no manual deployment was run.
 - Dependencies: none.
 - Required validation: PASS for fixed-QA exact combined Chromium 3/3, frontend 408/408, and isolated Root Fast/Full exit 0; MZ-183 silent-refresh takeover, real accounts/backends, narrow screen, production and deployment remain NOT VERIFIED.
 - Shared-hunk review: PASS for the selected three CRLs; the shared registry hunk contains only FR-055/056/057.
 - Generated-file review: PASS; the eight-path candidate excludes dependencies, build output, caches, screenshots and raw logs.
-- Technical state: `committed`.
+- Technical state: `pushed`.
 - User authorization: `approved-for-push`; Miranda explicitly selected commit, push and one Dev PR on 2026-12-21 11:36 AEDT; the private conversation reference is omitted from the public ledger.
 - Independent review: `GO`; two independent read-only standards/spec reviews bound the final sanitized staged snapshot, found no P0/P1, and preserved the approved non-ledger fingerprint.
-- Action conclusion: `GO`; blockers: none for the authorized non-force push and one Dev PR after this ledger-only receipt commit passes the exact `base...head` release report.
+- Action conclusion: `GO`; authorized branch push and one Dev PR completed. Merge, deployment, branch deletion and changes to PR #491/#492/#493 remain outside authorization.
 
 ### Risks / Release Notes
 
@@ -378,14 +379,15 @@
 - Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`; fetched at `2026-12-21T11:38:13+11:00`.
 - Candidate patch SHA-256: `69d8eb2c9a90cea1f796d9f322cebe727f72a4e3a004c7a74662a36c12dde089`; exact staged patch excluding this ledger.
 - Commit SHA: `d58f0077deb35afb229d3d4820a06c0b5456fe01`.
+- Remote evidence: non-force push created `codex/mz182-183-184-integration-dec20` at audit head `890d533d643c82c9b38a0fb3a157035016d1c21e`; Dev PR #494 opened from that branch. Root Quality Gate and automatic non-production preview were pending at receipt time; no manual deployment was run.
 - Dependencies: none.
 - Required validation: PASS for fixed-QA exact combined Chromium 3/3, frontend 408/408, and isolated Root Fast/Full exit 0; MZ-183 silent-refresh takeover, real accounts/backends, narrow screen, production and deployment remain NOT VERIFIED.
 - Shared-hunk review: PASS for the selected three CRLs; the shared registry hunk contains only FR-055/056/057.
 - Generated-file review: PASS; the eight-path candidate excludes dependencies, build output, caches, screenshots and raw logs.
-- Technical state: `committed`.
+- Technical state: `pushed`.
 - User authorization: `approved-for-push`; Miranda explicitly selected commit, push and one Dev PR on 2026-12-21 11:36 AEDT; the private conversation reference is omitted from the public ledger.
 - Independent review: `GO`; two independent read-only standards/spec reviews bound the final sanitized staged snapshot, found no P0/P1, and preserved the approved non-ledger fingerprint.
-- Action conclusion: `GO`; blockers: none for the authorized non-force push and one Dev PR after this ledger-only receipt commit passes the exact `base...head` release report.
+- Action conclusion: `GO`; authorized branch push and one Dev PR completed. Merge, deployment, branch deletion and changes to PR #491/#492/#493 remain outside authorization.
 
 ### Risks / Release Notes
 
@@ -565,14 +567,15 @@
 - Base: `origin/Dev@ea85a6e8a4d1dbbb7ddc0af845db93f20e7589d2`; fetched at `2026-12-21T11:38:13+11:00`.
 - Candidate patch SHA-256: `69d8eb2c9a90cea1f796d9f322cebe727f72a4e3a004c7a74662a36c12dde089`; exact staged patch excluding this ledger.
 - Commit SHA: `d58f0077deb35afb229d3d4820a06c0b5456fe01`.
+- Remote evidence: non-force push created `codex/mz182-183-184-integration-dec20` at audit head `890d533d643c82c9b38a0fb3a157035016d1c21e`; Dev PR #494 opened from that branch. Root Quality Gate and automatic non-production preview were pending at receipt time; no manual deployment was run.
 - Dependencies: none.
 - Required validation: PASS for fixed-QA exact combined Chromium 3/3, frontend 408/408, and isolated Root Fast/Full exit 0; MZ-183 silent-refresh takeover, real accounts/backends, narrow screen, production and deployment remain NOT VERIFIED.
 - Shared-hunk review: PASS for the selected three CRLs; the shared registry hunk contains only FR-055/056/057.
 - Generated-file review: PASS; the eight-path candidate excludes dependencies, build output, caches, screenshots and raw logs.
-- Technical state: `committed`.
+- Technical state: `pushed`.
 - User authorization: `approved-for-push`; Miranda explicitly selected commit, push and one Dev PR on 2026-12-21 11:36 AEDT; the private conversation reference is omitted from the public ledger.
 - Independent review: `GO`; two independent read-only standards/spec reviews bound the final sanitized staged snapshot, found no P0/P1, and preserved the approved non-ledger fingerprint.
-- Action conclusion: `GO`; blockers: none for the authorized non-force push and one Dev PR after this ledger-only receipt commit passes the exact `base...head` release report.
+- Action conclusion: `GO`; authorized branch push and one Dev PR completed. Merge, deployment, branch deletion and changes to PR #491/#492/#493 remain outside authorization.
 
 ### Risks / Release Notes
 
