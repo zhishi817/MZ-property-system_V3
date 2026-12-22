@@ -272,6 +272,12 @@ describe('MZ-189 task-center inspection conflict display', () => {
         localStorage.setItem('role', 'admin')
       }, token)
       await page.goto(`${base}/task-center`, { waitUntil: 'domcontentloaded', timeout: 90000 })
+      await page.getByText('TEST189-CONFLICT', { exact: true }).waitFor({ state: 'visible', timeout: 90000 })
+
+      const boardDateInput = page.locator('.ant-picker input').first()
+      await boardDateInput.waitFor({ state: 'visible', timeout: 90000 })
+      await boardDateInput.click()
+      await page.locator(`.ant-picker-dropdown:visible td[title="${BOARD_DATE}"] .ant-picker-cell-inner`).click()
 
       const card = page.locator(`[data-task-center-item-key="cleaning:${TASK_ID}"]`)
       await card.getByText('TEST189-CONFLICT', { exact: true }).waitFor({ state: 'visible', timeout: 90000 })
