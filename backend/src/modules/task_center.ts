@@ -439,6 +439,55 @@ function assignmentStatusAction(value: any): 'set_keys_hung' | 'clear_keys_hung'
   return null
 }
 
+type KeysHungUndoReceiptPayload = {
+  version: 1
+  task_id: string
+  row_version: string
+}
+
+function encodeKeysHungUndoReceipt(taskIdRaw: any, rowVersionRaw: any): string | null {
+  const taskId = text(taskIdRaw)
+  const rowVersion = text(rowVersionRaw)
+  if (!taskId || !rowVersion) return null
+  const payload: KeysHungUndoReceiptPayload = { version: 1, task_id: taskId, row_version: rowVersion }
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+}
+
+function decodeKeysHungUndoReceipt(valueRaw: any): KeysHungUndoReceiptPayload | null {
+  const value = text(valueRaw)
+  if (!value || value.length > 512) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Partial<KeysHungUndoReceiptPayload>
+    const taskId = text(parsed?.task_id)
+    const rowVersion = text(parsed?.row_version)
+    if (parsed?.version !== 1 || !taskId || !rowVersion) return null
+    return { version: 1, task_id: taskId, row_version: rowVersion }
+  } catch {
+    return null
+  }
+}
+
+function keysHungUndoConflict(taskIdRaw: any) {
+  return Object.assign(new Error('keys_hung_undo_conflict'), { taskId: text(taskIdRaw) })
+}
+
+function assertKeysHungUndoReceipt(before: any, assignment: any) {
+  const receiptValue = text(assignment?.keys_hung_undo_receipt)
+  if (!receiptValue) return
+  const taskId = text(assignment?.task_id)
+  const receipt = decodeKeysHungUndoReceipt(receiptValue)
+  if (
+    assignmentStatusAction(assignment?.status_action) !== 'clear_keys_hung'
+    || !before
+    || lower(before?.status) !== 'keys_hung'
+    || !receipt
+    || receipt.task_id !== taskId
+    || receipt.row_version !== text(before?.keys_hung_row_version)
+  ) {
+    throw keysHungUndoConflict(taskId)
+  }
+}
+
 function fallbackCleaningStatusForAssignment(assignment: any, before: any) {
   const cleanerAction = assignmentAction(assignment?.cleaner_assignment_action)
   const assigneeAction = assignmentAction(assignment?.assignee_assignment_action)
@@ -836,7 +885,7 @@ function originalFollowupTimestamp(value: unknown): string | null {
   return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null
 }
 
-async function loadPropertyFollowupCandidates(date: string, executor: any = pgPool, detailScopes: ReadonlySet<string> = new Set()): Promise<PropertyFollowupCandidate[]> {
+export async function loadPropertyFollowupCandidates(date: string, executor: any = pgPool, detailScopes: ReadonlySet<string> = new Set()): Promise<PropertyFollowupCandidate[]> {
   if (hasPg && executor) {
     await assertTaskCenterMaintenanceSchemaReady(executor)
     const tableResult = await executor.query(
@@ -1193,6 +1242,134 @@ export async function materializePropertyFollowupAssignments(
      ON CONFLICT (source_type, source_id) DO NOTHING`,
     [JSON.stringify(rows), updatedBy || null],
   )
+}
+
+export async function applyTaskCenterMaintenanceAssignment(
+  client: any,
+  assignment: any,
+  before: any,
+  user: any,
+): Promise<any | null> {
+  const assignmentAction = String(assignment?.assignee_assignment_action || '').trim()
+  if (!assignmentAction) return null
+  if (!['assign', 'unassign'].includes(assignmentAction)) throw new Error('maintenance_transition_invalid')
+
+  const sourceId = String(before?.source_id || '').trim()
+  const sourceResult = await client.query('SELECT * FROM property_maintenance WHERE id::text=$1 FOR UPDATE', [sourceId])
+  const sourceRow = sourceResult.rows?.[0] || null
+  if (!sourceRow) throw new Error('maintenance_not_found')
+  const sourceStatus = normalizeMaintenanceWorkflowStatus(sourceRow.status, sourceRow.review_status)
+  if (!['pending_assignment', 'assigned', 'in_progress'].includes(sourceStatus)) {
+    throw new Error('maintenance_transition_invalid')
+  }
+
+  const actorUserId = String(user?.sub || '').trim()
+  const actorName = String(user?.username || '').trim() || null
+  if (assignmentAction === 'unassign') {
+    const previousAssigneeId = String(sourceRow.assignee_id || '').trim()
+    if (!previousAssigneeId && sourceStatus === 'pending_assignment') return null
+    if (!previousAssigneeId) throw new Error('maintenance_transition_invalid')
+    const scheduledDate = dayOnly(sourceRow.eta) || dayOnly(before?.scheduled_date)
+    if (!scheduledDate) throw new Error('property_followup_not_available')
+    const updatedResult = await client.query(
+      `UPDATE property_maintenance
+          SET status='pending_assignment', assignee_id=NULL, assigned_at=NULL, assigned_by=NULL,
+              started_at=NULL, eta=COALESCE(eta,$2::date), updated_at=now()
+        WHERE id::text=$1
+        RETURNING *`,
+      [sourceId, scheduledDate],
+    )
+    const updated = updatedResult.rows?.[0] || null
+    if (!updated) throw new Error('maintenance_not_found')
+    await upsertMaintenanceWorkTask(client, 'internal', updated, { preserveUnassignedSchedule: true })
+    await insertMaintenanceWorkflowEvent(client, {
+      domain: 'internal',
+      recordId: sourceId,
+      eventType: 'unassigned',
+      fromStatus: sourceStatus,
+      toStatus: 'pending_assignment',
+      actorUserId,
+      actorName,
+      reason: null,
+      payload: { previous_assignee_id: previousAssigneeId, scheduled_date: scheduledDate, source: 'task_center' },
+    })
+  } else {
+    const assigneeId = String(assignment.assignee_id || '').trim()
+    if (!assigneeId) throw new Error('maintenance_assignee_required')
+    const scheduledDate = assignment.scheduled_date == null ? null : dayOnly(assignment.scheduled_date)
+    const updatedResult = await client.query(
+      `UPDATE property_maintenance
+          SET status='assigned', assignee_id=$2, assigned_at=now(), assigned_by=$3,
+              eta=COALESCE($4::date, eta), updated_at=now()
+        WHERE id::text=$1
+        RETURNING *`,
+      [sourceId, assigneeId, actorUserId || null, scheduledDate],
+    )
+    const updated = updatedResult.rows?.[0] || null
+    if (!updated) throw new Error('maintenance_not_found')
+    await upsertMaintenanceWorkTask(client, 'internal', updated)
+    await insertMaintenanceWorkflowEvent(client, {
+      domain: 'internal',
+      recordId: sourceId,
+      eventType: String(sourceRow.assignee_id || '').trim() && String(sourceRow.assignee_id || '').trim() !== assigneeId ? 'reassigned' : 'assigned',
+      fromStatus: sourceStatus,
+      toStatus: 'assigned',
+      actorUserId,
+      actorName,
+      reason: null,
+      payload: { assignee_id: assigneeId, source: 'task_center' },
+    })
+  }
+
+  const projectionResult = await client.query(
+    `SELECT * FROM work_tasks WHERE source_type='property_maintenance' AND source_id=$1 LIMIT 1`,
+    [sourceId],
+  )
+  return projectionResult.rows?.[0] || null
+}
+
+export function applyMemoryTaskCenterMaintenanceAssignment(
+  source: any,
+  task: any,
+  assignment: any,
+  actorUserId: string,
+): boolean {
+  const assignmentAction = String(assignment?.assignee_assignment_action || '').trim()
+  if (!assignmentAction) return false
+  if (!['assign', 'unassign'].includes(assignmentAction)) throw new Error('maintenance_transition_invalid')
+  const sourceStatus = normalizeMaintenanceWorkflowStatus(source?.status, source?.review_status)
+  if (!['pending_assignment', 'assigned', 'in_progress'].includes(sourceStatus)) {
+    throw new Error('maintenance_transition_invalid')
+  }
+  if (assignmentAction === 'unassign') {
+    const previousAssigneeId = String(source?.assignee_id || '').trim()
+    if (!previousAssigneeId && sourceStatus === 'pending_assignment') return false
+    if (!previousAssigneeId) throw new Error('maintenance_transition_invalid')
+    const scheduledDate = dayOnly(source?.eta) || dayOnly(task?.scheduled_date)
+    if (!scheduledDate) throw new Error('property_followup_not_available')
+    source.status = 'pending_assignment'
+    source.assignee_id = null
+    source.assigned_at = null
+    source.assigned_by = null
+    source.started_at = null
+    source.eta = scheduledDate
+    task.assignee_id = null
+    task.status = 'todo'
+    task.scheduled_date = scheduledDate
+    return true
+  }
+
+  const assigneeId = String(assignment?.assignee_id || '').trim()
+  if (!assigneeId) throw new Error('maintenance_assignee_required')
+  source.status = 'assigned'
+  source.assignee_id = assigneeId
+  source.assigned_at = new Date().toISOString()
+  source.assigned_by = actorUserId || null
+  if (assignment.scheduled_date != null) source.eta = dayOnly(assignment.scheduled_date)
+  task.assignee_id = assigneeId
+  task.status = 'assigned'
+  if (assignment.scheduled_date != null) task.scheduled_date = dayOnly(assignment.scheduled_date)
+  return true
 }
 
 function legacyOfflineSourceId(taskId: unknown) {
@@ -2984,6 +3161,7 @@ const saveBoardSchema = z.object({
     inspection_scope: z.enum(['inspect_and_hang', 'password_only']).nullable().optional(),
     inspection_due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     status_action: z.enum(['set_keys_hung', 'clear_keys_hung', 'set_completed', 'clear_completed']).optional(),
+    keys_hung_undo_receipt: z.string().trim().min(1).max(512).optional(),
     status: z.string().min(1).optional(),
     notification_group_key: z.string().min(1).optional(),
     notification_group_title: z.string().nullable().optional(),
@@ -3274,6 +3452,7 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
         if (payload.cleaning_assignments.length) {
           const beforeResult = await client.query(
             `SELECT id::text AS id,
+                    xmin::text AS keys_hung_row_version,
                     task_type,
                     property_id,
                     task_date,
@@ -3293,6 +3472,7 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
           const beforeById = new Map<string, any>((beforeResult.rows || []).map((row: any) => [String(row.id), row]))
           for (const assignment of payload.cleaning_assignments) {
             const before = beforeById.get(String(assignment.task_id))
+            assertKeysHungUndoReceipt(before, assignment)
             await assertTaskCenterTurnoverInspectionScope(
               client,
               String(assignment.task_id),
@@ -3359,6 +3539,9 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
               }
             }
             if (String(before?.source_type || '') === 'property_maintenance') {
+              if (assignment.assignee_assignment_action === 'unassign') {
+                assignment.scheduled_date = before?.scheduled_date ?? null
+              }
               maintenanceWorkAssignments.push({ assignment, before })
               const diff = buildWorkSaveDiff(before, assignment)
               if (diff) workDiffById.set(diff.taskId, diff)
@@ -3568,7 +3751,7 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
                    )
                    OR task.status IS DISTINCT FROM computed.next_status
                  )
-               RETURNING task.*`,
+               RETURNING task.*, task.xmin::text AS keys_hung_row_version`,
             [
               JSON.stringify(payload.cleaning_assignments),
               JSON.stringify(payload.cleaning_assignments
@@ -3656,47 +3839,7 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
           }
         }
         for (const { assignment, before } of maintenanceWorkAssignments) {
-          const assignmentAction = String(assignment.assignee_assignment_action || '').trim()
-          if (!assignmentAction) continue
-          if (assignmentAction !== 'assign') throw new Error('maintenance_unassign_not_supported')
-          const assigneeId = String(assignment.assignee_id || '').trim()
-          if (!assigneeId) throw new Error('maintenance_assignee_required')
-          const sourceId = String(before.source_id || '').trim()
-          const sourceResult = await client.query('SELECT * FROM property_maintenance WHERE id::text=$1 FOR UPDATE', [sourceId])
-          const sourceRow = sourceResult.rows?.[0] || null
-          if (!sourceRow) throw new Error('maintenance_not_found')
-          const sourceStatus = normalizeMaintenanceWorkflowStatus(sourceRow.status, sourceRow.review_status)
-          if (!['pending_assignment', 'assigned', 'in_progress'].includes(sourceStatus)) {
-            throw new Error('maintenance_transition_invalid')
-          }
-          const scheduledDate = assignment.scheduled_date == null ? null : dayOnly(assignment.scheduled_date)
-          const updatedResult = await client.query(
-            `UPDATE property_maintenance
-                SET status='assigned', assignee_id=$2, assigned_at=now(), assigned_by=$3,
-                    eta=COALESCE($4::date, eta), updated_at=now()
-              WHERE id::text=$1
-              RETURNING *`,
-            [sourceId, assigneeId, String(user.sub || '').trim() || null, scheduledDate],
-          )
-          const updated = updatedResult.rows?.[0] || null
-          if (!updated) throw new Error('maintenance_not_found')
-          await upsertMaintenanceWorkTask(client, 'internal', updated)
-          await insertMaintenanceWorkflowEvent(client, {
-            domain: 'internal',
-            recordId: sourceId,
-            eventType: String(sourceRow.assignee_id || '').trim() && String(sourceRow.assignee_id || '').trim() !== assigneeId ? 'reassigned' : 'assigned',
-            fromStatus: sourceStatus,
-            toStatus: 'assigned',
-            actorUserId: String(user.sub || '').trim(),
-            actorName: String(user.username || '').trim() || null,
-            reason: null,
-            payload: { assignee_id: assigneeId, source: 'task_center' },
-          })
-          const projectionResult = await client.query(
-            `SELECT * FROM work_tasks WHERE source_type='property_maintenance' AND source_id=$1 LIMIT 1`,
-            [sourceId],
-          )
-          const projection = projectionResult.rows?.[0] || null
+          const projection = await applyTaskCenterMaintenanceAssignment(client, assignment, before, user)
           if (projection) changedWorkTasks.push(projection)
         }
         const workAssigneeIds = Array.from(new Set(changedWorkTasks.map((task: any) => String(task.assignee_id || '').trim()).filter(Boolean)))
@@ -3978,6 +4121,18 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
             console.error(`[task-center] background_event_emit_failed message=${String(error?.message || error || '')}`)
           })
       }
+      const keysHungUndoReceipts = changedCleaningTasks.flatMap((task) => {
+        const assignment = cleaningAssignmentById.get(String(task.id))
+        const arrangementRevision = cleaningDiffById.get(String(task.id))?.arrangementRevision
+        if (
+          assignmentStatusAction(assignment?.status_action) !== 'set_keys_hung'
+          || lower(arrangementRevision?.before?.status) === 'keys_hung'
+          || lower(arrangementRevision?.after?.status) !== 'keys_hung'
+          || lower(task.status) !== 'keys_hung'
+        ) return []
+        const receipt = encodeKeysHungUndoReceipt(task.id, task.keys_hung_row_version)
+        return receipt ? [{ task_id: String(task.id), receipt }] : []
+      })
       return res.json({
         ok: true,
         rows: rowMap.size,
@@ -3995,6 +4150,16 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
         },
         realtime_events: eventInputs.length,
         layout_changed: layoutChanged,
+        keys_hung_undo_receipts: keysHungUndoReceipts,
+      })
+    }
+
+    const guardedMemoryUndo = payload.cleaning_assignments.find((assignment) => text((assignment as any).keys_hung_undo_receipt))
+    if (guardedMemoryUndo) {
+      return res.status(409).json({
+        code: 'keys_hung_undo_conflict',
+        task_id: String(guardedMemoryUndo.task_id),
+        refresh_required: true,
       })
     }
 
@@ -4161,24 +4326,10 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
         if (String(task.source_type || '') === 'property_maintenance') {
           const assignmentActionValue = String((assignment as any).assignee_assignment_action || '').trim()
           if (!assignmentActionValue) continue
-          if (assignmentActionValue !== 'assign') throw new Error('maintenance_unassign_not_supported')
-          const assigneeId = String((assignment as any).assignee_id || '').trim()
-          if (!assigneeId) throw new Error('maintenance_assignee_required')
           const source = (((db as any).propertyMaintenance || []) as any[])
             .find((item: any) => String(item.id) === String(task.source_id))
           if (!source) throw new Error('maintenance_not_found')
-          const sourceStatus = normalizeMaintenanceWorkflowStatus(source.status, source.review_status)
-          if (!['pending_assignment', 'assigned', 'in_progress'].includes(sourceStatus)) {
-            throw new Error('maintenance_transition_invalid')
-          }
-          source.status = 'assigned'
-          source.assignee_id = assigneeId
-          source.assigned_at = new Date().toISOString()
-          source.assigned_by = String(user.sub || '').trim() || null
-          if ((assignment as any).scheduled_date != null) source.eta = dayOnly((assignment as any).scheduled_date)
-          task.assignee_id = assigneeId
-          task.status = 'assigned'
-          if ((assignment as any).scheduled_date != null) task.scheduled_date = dayOnly((assignment as any).scheduled_date)
+          applyMemoryTaskCenterMaintenanceAssignment(source, task, assignment, String(user.sub || '').trim())
           continue
         }
         if (assignmentAction((assignment as any).assignee_assignment_action)) {
@@ -4195,7 +4346,7 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
         bucket: task.bucket,
       })
     }
-    return res.json({ ok: true, rows: rowMap.size, items: payload.items.length })
+    return res.json({ ok: true, rows: rowMap.size, items: payload.items.length, keys_hung_undo_receipts: [] })
   } catch (e: any) {
     if (sendMaintenanceRuntimeSchemaNotReady(res, e)) return
     if (e?.message === 'deep_cleaning_workflow_action_required') return res.status(409).json({ code: 'deep_cleaning_workflow_action_required' })
@@ -4215,6 +4366,13 @@ router.post('/save-board', requirePerm('cleaning.task.assign'), requireR5TaskRun
     }
     if (e?.message === 'offline_task_not_available') {
       return res.status(409).json({ message: '线下任务已变化，请刷新后重试', code: 'offline_task_not_available' })
+    }
+    if (e?.message === 'keys_hung_undo_conflict') {
+      return res.status(409).json({
+        code: 'keys_hung_undo_conflict',
+        task_id: String(e?.taskId || ''),
+        refresh_required: true,
+      })
     }
     if (e?.message === 'maintenance_assignee_not_found') {
       return res.status(400).json({ message: '维修执行人员不存在', code: 'maintenance_assignee_not_found' })

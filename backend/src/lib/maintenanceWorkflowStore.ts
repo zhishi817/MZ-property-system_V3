@@ -47,7 +47,12 @@ function maintenanceCompletionPhotoUrls(value: any): string[] {
   return Array.from(new Set(values.map((item) => String(item || '').trim()).filter(Boolean)))
 }
 
-export async function upsertMaintenanceWorkTask(client: any, domain: MaintenanceWorkflowDomain, row: any) {
+export async function upsertMaintenanceWorkTask(
+  client: any,
+  domain: MaintenanceWorkflowDomain,
+  row: any,
+  options: { preserveUnassignedSchedule?: boolean } = {},
+) {
   const sourceType = maintenanceWorkflowSourceType(domain)
   const sourceId = String(row?.id || '').trim()
   if (!sourceId) throw new Error('maintenance_record_id_missing')
@@ -74,6 +79,8 @@ export async function upsertMaintenanceWorkTask(client: any, domain: Maintenance
        title=EXCLUDED.title,
        summary=EXCLUDED.summary,
        scheduled_date=CASE
+         WHEN lower(COALESCE(EXCLUDED.status, ''))='todo' AND EXCLUDED.assignee_id IS NULL AND $17::boolean
+           THEN COALESCE(EXCLUDED.scheduled_date, work_tasks.scheduled_date)
          WHEN lower(COALESCE(EXCLUDED.status, ''))='todo' AND EXCLUDED.assignee_id IS NULL THEN NULL
          ELSE COALESCE(EXCLUDED.scheduled_date, work_tasks.scheduled_date)
        END,
@@ -108,6 +115,7 @@ export async function upsertMaintenanceWorkTask(client: any, domain: Maintenance
       String(row?.created_by || '').trim() || null,
       String(row?.updated_by || '').trim() || null,
       row?.created_at || null,
+      options.preserveUnassignedSchedule === true,
     ],
   )
 }
