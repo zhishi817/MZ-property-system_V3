@@ -47302,3 +47302,58 @@ Shared cross-thread record of repository changes and selectable release units. D
 - User authorization: approved-for-push; user selected “确认推送 bfa1fd0 并部署 Dev” in response to exact Root commit/branch and ledger-only receipt (Sentinel_594c3394ccd081919878b8149f7d8eb4). Dev PR and normal Render automatic deployment only.
 - Independent review: GO; separate reviewer verified exact content fingerprint, ledger-only receipt, approval and target; no unresolved blockers.
 - Action conclusion: GO; blockers: none for this exact Dev-only push. No authorization for Production.
+## CRL-20261222-004 — MZ-193 共享浏览器租约测试串行分组
+
+- **Status:** local candidate verified; uncommitted
+- **Repository:** `root`
+- **Updated:** 2026-12-22 16:03 AEDT
+- **Request:** 保留原 Fast／Full、覆盖率、断言、75 秒租约及零测试拒收，只把正好 12 个共用 `acquireTaskCenterBrowserLease` 的网页测试串行；其他测试继续并行。
+- **Outcome:** 本地候选新增 Vitest workspace 分组：静态枚举必须与 12 文件白名单逐项一致，租约组单 worker 串行，其余测试维持默认文件并行。尚未提交、推送或在 GitHub Hosted Actions 验证。
+
+### Implementation
+
+- Previous behavior: 12 个网页测试由全局 Vitest 文件并行调度，同时竞争同一 workspace 浏览器租约；Hosted Fast 在产品断言前出现 75 秒锁等待失败。
+- New behavior: 12 个共用锁的测试进入独立串行 project；其他测试进入 parallel project。配置启动时核对实际导入租约 helper 的测试与白名单完全相等，漏项、重复或多列均 fail closed。
+- Key decisions: 不修改任何业务源码、测试文件、断言、锁 helper、超时、覆盖率阈值、Fast／Full 命令或 GitHub workflow；本地通过不能替代 Hosted Fast／Full。
+
+### Files / Areas
+
+- `frontend/vitest.workspace.ts` — added: 明确 12 文件串行组、其余文件并行组及静态完整性核对。
+- `docs/change-release-ledger.md` — modified: 登记 root/MZ-193 本地候选、验证边界与 Git 状态。
+
+### Impact / Dependencies
+
+- API: none
+- Database / migration: none
+- Config / environment: Vitest 本地与 CI 测试调度配置；不改部署或生产配置。
+- Dependencies: none; 沿用锁定的 Vitest 1.6.1、Node 20.19.4 及既有 Playwright Chromium。
+- Related units: none; candidate base is PR #496 exact head `1acca49a5bc614f9d2168943493a546e6350c1d1`, and this new CRL does not alter existing CRL identities or history.
+
+### Validation
+
+- Static 12-file discovery — PASS; the configuration recursively found exactly the 12 tests importing `acquireTaskCenterBrowserLease`, with no missing, duplicate, or extra entry. The set includes `maintenance`, `orders`, and `properties` plus the nine Task Center tests.
+- Initial configuration negative proof — FAIL as intended evidence: `fileParallelism: false` alone still allowed concurrent workspace files under Vitest 1.6.1; several files waited on the shared 75-second lease and Chromium also hit the Mac execution boundary. The candidate was corrected to one fork before the final runs; this failed output is retained and is not counted as product failure.
+- Targeted corrected serial execution — PASS, exit 0; 12 files / 12 tests, including MZ-178, MZ-183, MZ-189+190, and MZ-190. The 12 tests ran in the single-fork project, with no lease timeout; the lease directory was empty afterwards.
+- First `npm run check:ci` environment attempt — FAIL before the frontend suite because the isolated Root workspace did not yet contain the required paired App directory for `test_phase5_release_contract`; the exact missing contract passed after the existing App runtime was supplied. This was an environment-lineage failure, not a product assertion failure.
+- Final `npm run check:ci` — PASS, exit 0; Root frontend 81/81 files and 414/414 tests, with 69 files in the parallel project and 12 in the serial project. Coverage remained 97.29% statements/lines, 93.61% branches, and 100% functions; paired App typecheck also ran.
+- First `npm run check:release` environment attempt — FAIL after the Root layers because the first App source archive lacked its own `.git` lineage and the ledger audit resolved the Root repository instead. A clean exact App Git clone at `407999163bd148030eff51bb1837e08fb773ef60` replaced that runtime for the corrected run; no product or test file changed.
+- Final `npm run check:release` — PASS, exit 0; Root frontend 81/81 files and 414/414 tests, coverage unchanged, Next build 96/96 static pages, App Fast 167/167 and App Full 1192/1192. MZ-178, MZ-183, MZ-189+190, and MZ-190 all executed in the corrected serial project rather than being skipped.
+- GitHub Hosted Actions — not run; prohibited for this local-only candidate.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none
+- `frontend/vitest.workspace.ts` — SHA-256: `fa42f64a7adeb9f0878d9c33d345e4a8d78b9848163f2dac75a64a282347ecf1`
+
+### Release Attempts
+
+- None; user authorized a local uncommitted candidate only.
+
+### Risks / Release Notes
+
+- Risk: Vitest workspace coverage aggregation and project selection must be proven against the prior 414-test suite; a zero/skipped project or count drop is a blocker.
+- Rollback: remove `frontend/vitest.workspace.ts` and this uncommitted CRL entry; no product or data state changes require recovery.
+- Sensitive-information review: candidate source and CRL contain no credentials, data samples, local absolute paths, or generated logs; raw local evidence remains outside Git.
+- Git state: uncommitted local candidate; not pushed, not merged, not deployed; production/device verification not applicable.
