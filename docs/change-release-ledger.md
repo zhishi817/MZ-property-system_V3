@@ -47349,7 +47349,24 @@ Shared cross-thread record of repository changes and selectable release units. D
 
 ### Release Attempts
 
-- None; user authorized a local uncommitted candidate only.
+#### RA-20261222-007
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261218-001`, `CRL-20261221-001`, `CRL-20261221-002`, `CRL-20261221-003`, `CRL-20261222-001`, `CRL-20261222-002`, `CRL-20261222-003`, `CRL-20261222-004`
+- Selected CRL identities: `root/CRL-20261218-001`, `root/CRL-20261221-001`, `root/CRL-20261221-002`, `root/CRL-20261221-003`, `root/CRL-20261222-001`, `root/CRL-20261222-002`, `root/CRL-20261222-003`, `root/CRL-20261222-004`
+- Intended action: `push`; one non-force update of the existing #496 head branch, without opening another PR
+- Branch: `codex/mz143-187-188-189-190-191-integration-dec22`
+- Base: `origin/Dev@044696b38d1f3c240ceb88f1c89259fc0157830a`; fetched at `2026-12-22 17:00 AEDT` and compared with open #496; pre-update remote head `1acca49a5bc614f9d2168943493a546e6350c1d1`
+- Candidate patch SHA-256: `507b8355664e260f9c5c597d5064fc8300c99a6f45fd302d9a388cf6a7d7ccca`; exact `origin/Dev...4ccf10bd429f9a2b476cb21bcdad2fe2b7c6d61b` content patch excluding the shared ledger
+- Commit SHA: `4ccf10bd429f9a2b476cb21bcdad2fe2b7c6d61b`
+- Dependencies: none
+- Required validation: `PASS`; evidence: prior RA-20261222-006 scope and tests remain unchanged; MZ-193 fixed QA independently bound exact patch `09973b9d6845557c94c140f365cc63d22aea1f96dc36091f135613ff4b1398fc`, configuration SHA-256 `b5363f0526090c0ab37b30752e0e10eda43964926cccb335c8b370f9083f2308`, 12/12 lease files with no overlap, and zero-test exit 1. Exact local Fast and Full each executed 81/81 files and 414/414 tests; Full built 96/96 pages and the paired App executed 167/167 Fast plus 1192/1192 Full. Hosted rerun remains pending.
+- Shared-hunk review: `PASS`; the existing #496 17-path content and all earlier CRL identities are unchanged. MZ-193 contributes one new non-ledger config hunk (`fa42f64a7adeb9f0878d9c33d345e4a8d78b9848163f2dac75a64a282347ecf1`) and receipt metadata only inside `root/CRL-20261222-004`.
+- Generated-file review: `PASS`; no dependency tree, build output, cache, screenshot, raw QA output, environment file, credential, production data, or local absolute path is selected.
+- Technical state: `committed`
+- User authorization: `approved-for-push`; Miranda at 2026-12-22 16:56:32 AEDT explicitly approved committing MZ-193 and pushing it to the existing #496 branch to run checks (`Sentinel_662931a29cc08191a37571b64e39f490`). This does not authorize merge, deployment, Dev/main direct push, or manual workflow dispatch.
+- Independent review: `GO`; fixed QA final receipt `mz193-台账纠正后最终独立绑定回执.md` SHA-256 `738f29927d2735fba73603d677d727e13b01a139c579b2eeffeddfbed34a4641` verified the exact source/config identity and that the prior ledger history is unchanged. Existing RA-20261222-006 review remains applicable to the unchanged branch prefix.
+- Action conclusion: `GO`; blockers: none for the exact content commit, this ledger-only receipt commit, and one non-force update of the existing #496 head branch. Hosted checks must report the new remote head; merge and deployment remain unauthorized.
 
 ### Risks / Release Notes
 
