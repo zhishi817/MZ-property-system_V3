@@ -47428,7 +47428,7 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Base: `origin/Dev@1825bdbfb73769848d0a9b842c980c12ed0b6f2e`; fetched at `2026-12-22 19:38 AEDT`
 - Candidate patch SHA-256: `d90336ab1bf66cd27cfe4285d5602b8d5e9fc9e5534480a39dd4b328a8f76af1`
 - Commit SHA: `2ef18fe3947b8fb3f77f1228272993473cadb4f4`; exact report head will be supplied by the release report
-- Dependencies: none; the related MZ-189 product behavior is already present in the selected Dev base
+- Dependencies: none
 - Required validation: `PASS`; evidence: targeted 1/1、local Fast 414/414、local Full 414/414 plus build 96/96 and paired App 1192/1192, all on the unchanged non-ledger patch.
 - Shared-hunk review: `PASS`; the exact non-ledger hunk only prepares the existing MZ-189 browser test to select its synthetic date. Existing product code, assertions, timeout, fixture, prior CRLs and every other test remain unchanged; fixed QA bound the exact patch.
 - Generated-file review: `PASS`; no build output, dependency tree, cache, screenshot, raw receipt, environment file or local path is selected.
