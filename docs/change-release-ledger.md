@@ -47374,3 +47374,72 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Rollback: remove `frontend/vitest.workspace.ts` and this uncommitted CRL entry; no product or data state changes require recovery.
 - Sensitive-information review: candidate source and CRL contain no credentials, data samples, local absolute paths, or generated logs; raw local evidence remains outside Git.
 - Git state: uncommitted local candidate; not pushed, not merged, not deployed; production/device verification not applicable.
+## CRL-20261222-005 — MZ-189 浏览器回归显式选择样本日期
+
+- **Status:** exact local candidate independently verified; selected for commit and independent Dev PR; not committed, pushed, merged or deployed
+- **Repository:** `root`
+- **Updated:** 2026-12-22 19:39 AEDT
+- **Request:** 仅修正 MZ-189 现有浏览器回归的准备步骤：页面正常加载后，通过真实日期控件显式选择固定合成样本日 `2026-12-22`；不得固定浏览器时钟、修改产品规则、原断言、超时、业务数据或其他测试。
+- **Outcome:** 本地候选在墨尔本 18:00 后先观察现行产品默认到次日，再实点日期控件回到 `2026-12-22`，随后原日期断言和三次检查冲突 409 提示断言全部通过；没有 SSR／hydration mismatch。该变化只稳定测试准备，不改变产品行为。
+
+### Implementation
+
+- Previous behavior: 回归把样本写在 `2026-12-22`，但测试没有显式选择样本日；墨尔本 18:00 后任务安排按现行规则默认到次日，样本卡不可见，Hosted Fast 在进入冲突产品断言前失败。
+- New behavior: `/task-center` 正常加载并显示合成任务后，测试操作真实 Ant Design 日期控件，点击 `2026-12-22`，再继续执行原有卡片、日期和三次冲突提示断言。
+- Key decisions: 不使用 `page.clock`、不抑制 hydration、不更改断言、超时、fixture、产品源码或日期规则；本地结果不能替代 Hosted GitHub 检查。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/taskCenterInspectionConflictDisplay.test.ts` — modified: 同一 MZ-189 回归的准备阶段增加正常页面就绪和真实日期控件选择；文件 SHA-256 `cebe2394befbd191a8ff9eb64f848f897dd01984a341831470d0ed87ed7fd5d8`。
+- `docs/change-release-ledger.md` — modified: 登记独立测试稳定性修正、精确门禁、审查和发布尝试。
+
+### Impact / Dependencies
+
+- API、数据库、迁移、权限、业务规则、产品页面、部署配置、package、lockfile 和 App：无变化。
+- Function map impact: 无；仅测试准备步骤，不新增或改变产品入口、角色、状态、数据源或闭环，因此不修改 11。
+- Dependencies: 沿用锁定的 Node 20.19.4、Vitest 1.6.1、Playwright 1.58.2 和既有 Chromium；没有安装或升级依赖。
+- Related units: `root/CRL-20261221-002`（MZ-189 产品修复）及 `root/CRL-20261222-004`（共享浏览器租约串行分组）均保持不变。
+
+### Validation
+
+- Existing Hosted first failures — retained evidence: Dev run 的 MZ-189 测试在墨尔本 18:00 后默认次日，找不到写死在 `2026-12-22` 的合成卡片，未进入产品冲突断言；不是产品断言失败。
+- Targeted local run — PASS，exit 0，1/1；真实 Melbourne 时间下初始日期为 12 月 23 日，实点页面日期控件后为 12 月 22 日，三次原保存均收到合成 409，原日期／提示断言、`pageErrors=[]`、无外连及无意外写入均通过。
+- Fixed QA — GO；精确补丁 `d90336ab1bf66cd27cfe4285d5602b8d5e9fc9e5534480a39dd4b328a8f76af1` 两次定向 1/1，最终控制台补验确认真实页面选日、三次冲突提示、正文 hydration 命中 0、SSR mismatch 0、页面异常 0。回执 `mz189-控制台补验最终回执.md` SHA-256 `bee690b1df6cbdb586a6646c98946705c208bd36ac326213af1445668f2675cb`。
+- Local Fast `npm run check:ci` — PASS，exit 0；Root 81/81 files、414/414 tests，MZ-189 在正式串行浏览器组实际执行；App typecheck 通过。
+- Local Full `npm run check:release` — PASS，exit 0；Root 81/81、414/414，Next build 96/96；精确配对 App Dev `407999163bd148030eff51bb1837e08fb773ef60` 为 101/101 suites、1192/1192 tests。
+- Hosted GitHub Actions、生产、真实账号和部署 — not run / not verified。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`; exact isolated candidate based on fresh `origin/Dev`.
+- `frontend/src/app/task-center/taskCenterInspectionConflictDisplay.test.ts` — SHA-256: `c9b81e2008a2d4bc939a5f33cbcc147d429bd9d59db1d1f9bc852dbab3f5cf13`
+
+### Release Attempts
+
+#### RA-20261222-008
+
+- Repository: `root`
+- Selected CRLs: `CRL-20261222-005`
+- Selected CRL identities: `root/CRL-20261222-005`
+- Intended action: `push`; one normal push of this independent branch and one PR to `Dev`
+- Branch: `codex/mz189-date-picker-ci-dec22`
+- Base: `origin/Dev@1825bdbfb73769848d0a9b842c980c12ed0b6f2e`; fetched at `2026-12-22 19:38 AEDT`
+- Candidate patch SHA-256: `d90336ab1bf66cd27cfe4285d5602b8d5e9fc9e5534480a39dd4b328a8f76af1`
+- Commit SHA: not committed; exact report head will be supplied by the release report
+- Dependencies: `root/CRL-20261221-002` product behavior already present in Dev; no new runtime dependency
+- Required validation: `PASS`; evidence: targeted 1/1、local Fast 414/414、local Full 414/414 plus build 96/96 and paired App 1192/1192, all on the unchanged non-ledger patch.
+- Shared-hunk review: `not applicable`; one test-only hunk and this new CRL only.
+- Generated-file review: `PASS`; no build output, dependency tree, cache, screenshot, raw receipt, environment file or local path is selected.
+- Technical state: `verified`
+- User authorization: `approved-for-push`; Miranda at 2026-12-22 19:36:14 AEDT explicitly approved committing this exact single date-picker test change, pushing an independent branch and opening one Dev PR to run checks（`Sentinel_e593462692b08191a609d355364eb02c`）. This does not authorize merge or deployment.
+- Independent review: `GO`; fixed QA receipt `mz189-控制台补验最终回执.md` bound the exact base, non-ledger patch and console evidence. No product, assertion, timeout, fixture or other test changed.
+- Action conclusion: `GO` for exact commit after the formal pre-commit gate; branch push and PR require the exact post-commit range audit to pass. Merge and deployment remain unauthorized.
+
+### Risks / Release Notes
+
+- Risk: selector depends on the existing Ant Design date picker DOM; Hosted Actions must prove the same exact SHA under the supported runner. A skipped/zero test or count drop is a blocker.
+- Rollback: revert this test preparation hunk and this CRL entry; no product or data rollback is required.
+- Sensitive-information review: only fixed `TEST-` synthetic data and public test structure; no credential, token, production data, local absolute path or raw log is selected.
+- Git state: exact test and CRL prepared locally; not committed, not pushed, no PR, not merged, not deployed; production verification not applicable.
