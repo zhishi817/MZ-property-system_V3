@@ -15,6 +15,7 @@ import {
   inspectionScopeLabel,
   isCompletedTaskStatus,
   isInspectionModeAllowedForTask,
+  isResolvedTaskStatus,
   isTaskCompletionToggleStatus,
   normalizeInspectionScope,
   normalizeKeysHungInspectionMode,
@@ -325,6 +326,28 @@ type TaskCenterDay = {
 
 type CleaningStatusAction = 'set_keys_hung' | 'clear_keys_hung' | 'set_completed' | 'clear_completed'
 
+type CleaningTaskPeerRow = {
+  id?: string | null
+  property_id?: string | null
+  task_type?: string | null
+  task_date?: string | null
+  date?: string | null
+  status?: string | null
+}
+
+type KeysHungTarget = {
+  taskId: string
+  propertyId: string
+  propertyCode: string
+  taskDate: string
+  label: string
+}
+
+type KeysHungUndoReceiptRow = {
+  task_id?: string | null
+  receipt?: string | null
+}
+
 type CleaningAssignmentSnapshot = {
   assignee_id: string | null
   cleaner_id: string | null
@@ -518,10 +541,88 @@ function combinedManagementGate(tasks: TaskCenterTask[], id: TaskManagementActio
 const UNASSIGNED_VISIBLE_SUMMARY_TITLE = '统计当前页面显示的尚未安排任务：退房/清洁任务必须有清洁人员，检查人员不能代替清洁；入住现场执行任务和线下其他任务需执行人；不含退房日房源待办'
 const PENDING_INSPECTION_SUMMARY_TITLE = '统计检查安排待确认，或已设为同日/延期检查但普通清洁缺检查人员、纯入住缺执行人员的任务'
 
-function saveBoardErrorMessage(error: any) {
+function saveBoardConflictPropertyCode(
+  propertyId: string,
+  rows: TaskCenterRow[],
+  properties: { id: string; code?: string }[],
+) {
+  for (const row of rows) {
+    for (const subrow of row.subrows) {
+      for (const task of subrow.tasks) {
+        if (String(task.property_id || '') !== propertyId) continue
+        const code = String(task.property_code || '').trim()
+        if (code) return code
+      }
+    }
+  }
+  const property = properties.find((item) => String(item.id || '') === propertyId)
+  return String(property?.code || '').trim()
+}
+
+function saveBoardErrorMessage(
+  error: any,
+  context?: {
+    rows: TaskCenterRow[]
+    properties: { id: string; code?: string }[]
+  },
+) {
   const msg = String(error?.message || '').trim()
+  if (String(error?.code || '').trim() === 'inspection_assignment_property_date_conflict') {
+    const propertyId = String(error?.property_id || '').trim()
+    const propertyCode = propertyId && context
+      ? saveBoardConflictPropertyCode(propertyId, context.rows, context.properties)
+      : ''
+    const serviceDate = String(error?.service_date || '').trim()
+    const propertyLabel = propertyCode ? `房源 ${propertyCode}` : '房源短码未能读取'
+    const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(serviceDate)
+      ? `检查日期 ${serviceDate}`
+      : '检查日期未能读取'
+    return `检查安排冲突：${propertyLabel}，${dateLabel}；同一房源同一检查日期只能安排一位检查员。`
+  }
   if (/timeout|超时|abort|aborted/i.test(msg)) return '保存安排耗时较长，请稍后刷新确认结果；如果没有保存成功，再点一次保存'
   return msg || '保存安排失败'
+}
+
+function keysHungTargetForTask(
+  task: TaskCenterTask,
+  properties: Array<{ id: string; code?: string; address?: string; region?: string | null }>,
+): KeysHungTarget {
+  const propertyId = String(task.property_id || '').trim()
+  const directoryCode = propertyId
+    ? String(properties.find((property) => String(property.id) === propertyId)?.code || '').trim()
+    : ''
+  const propertyCode = String(task.property_code || directoryCode || '').trim() || '房源短码未读取'
+  const rawTaskDate = String(task.task_date || '').trim().slice(0, 10)
+  const taskDate = /^\d{4}-\d{2}-\d{2}$/.test(rawTaskDate) ? rawTaskDate : '入住日期未读取'
+  const taskId = String(taskCenterInspectionAssignmentTaskIds(task)[0] || '').trim()
+  return {
+    taskId,
+    propertyId,
+    propertyCode,
+    taskDate,
+    label: `${propertyCode} · 入住 ${taskDate}`,
+  }
+}
+
+function otherPendingCheckinLabels(rows: CleaningTaskPeerRow[], target: KeysHungTarget) {
+  return Array.from(new Set(rows
+    .filter((row) => {
+      const id = String(row?.id || '').trim()
+      return !!id
+        && id !== target.taskId
+        && String(row?.property_id || '').trim() === target.propertyId
+        && String(row?.task_type || '').trim().toLowerCase() === 'checkin_clean'
+        && !isResolvedTaskStatus(row?.status)
+    })
+    .map((row) => {
+      const value = String(row?.task_date || row?.date || '').trim().slice(0, 10)
+      return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '日期未读取'
+    })))
+    .sort((a, b) => {
+      if (a === '日期未读取') return 1
+      if (b === '日期未读取') return -1
+      return a.localeCompare(b)
+    })
 }
 
 function propertyFollowupMeta(task: Pick<TaskCenterTask, 'task_kind'>) {
@@ -826,13 +927,8 @@ function canAutoReassignInspectorOnDrop(task: Pick<TaskCenterTask, 'task_source'
 }
 
 function inspectorRowDisplayCleanerKey(task: TaskCenterTask) {
-  if (task.task_source !== 'cleaning'
-    || isCheckinOnlyCleaningTask(task)
-    || task.deferred_inspection_view
-    || task.deferred_inspection_merged
-    || task.deferred_checkin_conflict
-  ) return ''
-  return String(task.cleaner_id || task.assignee_id || '').trim()
+  if (task.task_source !== 'cleaning') return ''
+  return preferredStaffIdForTask(task)
 }
 
 function preferredStaffIdForTask(task: Pick<TaskCenterTask, 'task_source' | 'task_kind' | 'task_ids' | 'title' | 'detail' | 'deferred_inspection_view' | 'inspection_scope' | 'cleaner_id' | 'assignee_id' | 'inspector_id'>) {
@@ -863,6 +959,10 @@ function shouldRenderInspectionModeTag(task: Pick<TaskCenterTask, 'task_source' 
 
 function isKeysHungStatus(status: string | null | undefined) {
   return String(status || '').trim().toLowerCase() === 'keys_hung'
+}
+
+function isPersistedKeysHungTask(task: TaskCenterTask) {
+  return isKeysHungStatus(task.status) && task.status_action !== 'set_keys_hung'
 }
 
 function cleaningStatusActionForDetail(task: TaskCenterTask, draft: TaskDetailDraft): CleaningStatusAction | null {
@@ -922,6 +1022,27 @@ function checkinSyncTag(task: Pick<TaskCenterTask, 'task_source' | 'checkin_sync
   return null
 }
 
+function propertyFollowupGroupKey(task: Pick<TaskCenterTask, 'property_id' | 'property_code'>) {
+  const propertyId = String(task.property_id || '').trim()
+  if (propertyId) return `id:${propertyId}`
+  const propertyCode = String(task.property_code || '').trim()
+  return propertyCode ? `code:${propertyCode}` : ''
+}
+
+function groupPropertyFollowupTasks(tasks: readonly TaskCenterTask[]) {
+  return groupPropertyFollowupsForDisplay(
+    tasks,
+    {
+      region: (task) => task.property_region,
+      propertyId: (task) => task.property_id,
+      propertyCode: (task) => task.property_code,
+      propertyLabel: (task) => task.title,
+      sourceType: (task) => task.source_type,
+      submittedAt: (task) => task.followup_submitted_at,
+    },
+  )
+}
+
 export default function TaskCenterPage() {
   const [date, setDate] = useState<Dayjs>(() => defaultTaskCenterDate())
   const [staff, setStaff] = useState<Staff[]>([])
@@ -931,6 +1052,7 @@ export default function TaskCenterPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filterText, setFilterText] = useState('')
+  const [propertyFollowupSectionOpen, setPropertyFollowupSectionOpen] = useState({ assigned: true, unassigned: true })
   const [dragOverKey, setDragOverKey] = useState<string | null>(null)
   const [detailTask, setDetailTask] = useState<TaskCenterTask | null>(null)
   const [detailDraft, setDetailDraft] = useState<TaskDetailDraft | null>(null)
@@ -943,6 +1065,7 @@ export default function TaskCenterPage() {
   const [boardDirty, setBoardDirty] = useState(false)
   const [boardSaving, setBoardSaving] = useState(false)
   const [guestReadySaving, setGuestReadySaving] = useState(false)
+  const [keysHungPeerCheckLoading, setKeysHungPeerCheckLoading] = useState(false)
   const boardDirtyRef = useRef(false)
   const boardWrapRef = useRef<HTMLDivElement | null>(null)
   const loadDayRequestRef = useRef(0)
@@ -951,6 +1074,8 @@ export default function TaskCenterPage() {
   const dirtyCleaningTaskIdsRef = useRef<Set<string>>(new Set())
   const dirtyWorkTaskIdsRef = useRef<Set<string>>(new Set())
   const cleaningNotificationGroupsRef = useRef<Map<string, CleaningNotificationGroup>>(new Map())
+  const keysHungPeerCheckRequestRef = useRef(0)
+  const keysHungUndoReceiptsRef = useRef<Map<string, string>>(new Map())
 
   const dateStr = useMemo(() => date.format('YYYY-MM-DD'), [date])
   const canSeeCheckinSyncTag = viewerRole === 'admin' || viewerRole === 'customer_service'
@@ -1231,17 +1356,57 @@ export default function TaskCenterPage() {
     })
   }, [filterQuery, propertyFollowups])
 
-  const propertyFollowupDisplayGroups = useMemo(() => groupPropertyFollowupsForDisplay(
-    filteredPropertyFollowups,
-    {
-      region: (task) => task.property_region,
-      propertyId: (task) => task.property_id,
-      propertyCode: (task) => task.property_code,
-      propertyLabel: (task) => task.title,
-      sourceType: (task) => task.source_type,
-      submittedAt: (task) => task.followup_submitted_at,
-    },
-  ), [filteredPropertyFollowups])
+  const propertyFollowupDisplaySections = useMemo(() => {
+    const assigned: TaskCenterTask[] = []
+    const unassigned: TaskCenterTask[] = []
+    for (const task of filteredPropertyFollowups) {
+      if (String(task.assignee_id || '').trim()) assigned.push(task)
+      else unassigned.push(task)
+    }
+    return [
+      { key: 'assigned' as const, label: '已派工', tasks: assigned, groups: groupPropertyFollowupTasks(assigned) },
+      { key: 'unassigned' as const, label: '未派工', tasks: unassigned, groups: groupPropertyFollowupTasks(unassigned) },
+    ]
+  }, [filteredPropertyFollowups])
+
+  const propertyFollowupRosterByProperty = useMemo(() => {
+    const roster = new Map<string, { cleaners: string[]; inspectors: string[] }>()
+    const addStaffName = (names: string[], staffId: string | null | undefined) => {
+      const normalizedId = String(staffId || '').trim()
+      if (!normalizedId) return
+      const name = String(staffById.get(normalizedId)?.name || '').trim() || '姓名未读取'
+      if (!names.includes(name)) names.push(name)
+    }
+    for (const row of allRows) {
+      for (const subrow of row.subrows) {
+        for (const task of subrow.tasks) {
+          if (task.task_source !== 'cleaning') continue
+          const propertyKey = propertyFollowupGroupKey(task)
+          if (!propertyKey) continue
+          const propertyRoster = roster.get(propertyKey) || { cleaners: [], inspectors: [] }
+          if (requiresCleanerAssignment(task)) {
+            addStaffName(propertyRoster.cleaners, task.cleaner_id || task.assignee_id)
+          }
+          if (isCheckinOnlyCleaningTask(task)) {
+            if (!isPasswordOnlyCheckinTask(task)) {
+              addStaffName(propertyRoster.inspectors, task.assignee_id || task.inspector_id || task.cleaner_id)
+            }
+          } else {
+            addStaffName(propertyRoster.inspectors, task.inspector_id)
+          }
+          roster.set(propertyKey, propertyRoster)
+        }
+      }
+    }
+    return roster
+  }, [allRows, staffById])
+
+  const propertyFollowupRosterText = useCallback((task: TaskCenterTask) => {
+    const propertyRoster = propertyFollowupRosterByProperty.get(propertyFollowupGroupKey(task))
+    const cleaners = propertyRoster?.cleaners.length ? propertyRoster.cleaners.join('、') : '没安排'
+    const inspectors = propertyRoster?.inspectors.length ? propertyRoster.inspectors.join('、') : '没安排'
+    return `清洁：${cleaners}｜检查：${inspectors}`
+  }, [propertyFollowupRosterByProperty])
 
   const visibleUnassignedTasks = useMemo(() => {
     const items: Array<{
@@ -1544,6 +1709,8 @@ export default function TaskCenterPage() {
   }, [autoCleaningStatus])
 
   const openTaskDetail = useCallback((task: TaskCenterTask, row: TaskCenterRow, subrow: TaskCenterSubrow) => {
+    keysHungPeerCheckRequestRef.current += 1
+    setKeysHungPeerCheckLoading(false)
     const inspectionMode = normalizeKeysHungInspectionMode({
       inspectionMode: task.inspection_mode,
       inspectionScope: task.inspection_scope,
@@ -1585,9 +1752,70 @@ export default function TaskCenterPage() {
   }, [])
 
   const closeTaskDetail = useCallback(() => {
+    keysHungPeerCheckRequestRef.current += 1
+    setKeysHungPeerCheckLoading(false)
     setDetailTask(null)
     setDetailDraft(null)
   }, [])
+
+  const changeDetailKeysHung = useCallback(async (checked: boolean) => {
+    if (!detailTask || !detailDraft) return
+    if (!checked) {
+      if (isPersistedKeysHungTask(detailTask)) {
+        const target = keysHungTargetForTask(detailTask, properties)
+        if (!target.taskId || !keysHungUndoReceiptsRef.current.get(target.taskId)) {
+          message.warning('当前页面没有本次挂钥匙操作回执，仅显示服务器状态，不能安全撤销')
+          return
+        }
+      }
+      keysHungPeerCheckRequestRef.current += 1
+      setKeysHungPeerCheckLoading(false)
+      setDetailDraft((prev) => (prev ? { ...prev, keys_hung: false } : prev))
+      return
+    }
+
+    const target = keysHungTargetForTask(detailTask, properties)
+    if (!target.taskId || !target.propertyId || !/^\d{4}-\d{2}-\d{2}$/.test(target.taskDate)) {
+      message.error('当前卡缺少可核对的任务、房源或入住日期，未修改“已挂钥匙”')
+      return
+    }
+
+    const requestId = keysHungPeerCheckRequestRef.current + 1
+    keysHungPeerCheckRequestRef.current = requestId
+    setKeysHungPeerCheckLoading(true)
+    try {
+      const rows = await getJSON<CleaningTaskPeerRow[]>('/cleaning/tasks', { timeoutMs: 20000 })
+      if (keysHungPeerCheckRequestRef.current !== requestId) return
+      if (!Array.isArray(rows)) throw new Error('invalid_cleaning_tasks_response')
+      const peerLabels = otherPendingCheckinLabels(rows, target)
+      const applyChecked = () => {
+        if (keysHungPeerCheckRequestRef.current !== requestId) return
+        setDetailDraft((prev) => (prev ? { ...prev, keys_hung: true, task_completed: false } : prev))
+      }
+      if (!peerLabels.length) {
+        applyChecked()
+        return
+      }
+      Modal.confirm({
+        title: '确认标记已挂钥匙？',
+        content: (
+          <div>
+            <div>本次：{target.label}</div>
+            <div>同房源还有未挂钥匙入住卡：{peerLabels.join('、')}</div>
+          </div>
+        ),
+        okText: '确认本次任务',
+        cancelText: '取消',
+        onOk: applyChecked,
+      })
+    } catch {
+      if (keysHungPeerCheckRequestRef.current === requestId) {
+        message.error('未能核对同房其他入住卡，未修改“已挂钥匙”；请重试')
+      }
+    } finally {
+      if (keysHungPeerCheckRequestRef.current === requestId) setKeysHungPeerCheckLoading(false)
+    }
+  }, [detailDraft, detailTask, properties])
 
   const rowsAfterTaskDetail = useCallback((rows: TaskCenterRow[], task: TaskCenterTask, draft: TaskDetailDraft) => {
     const nextStatus = nextCleaningDetailStatus(task, draft)
@@ -2025,6 +2253,7 @@ export default function TaskCenterPage() {
       inspection_scope: TaskCenterTask['inspection_scope']
       inspection_due_date: string | null
       status_action?: CleaningStatusAction
+      keys_hung_undo_receipt?: string
       status?: string
       notification_group_key?: string
       notification_group_title?: string | null
@@ -2045,6 +2274,9 @@ export default function TaskCenterPage() {
       skip_reason: string | null
       bucket: string | null
     }>()
+    const keysHungSaveTargets: string[] = []
+    const setKeysHungTaskIds = new Set<string>()
+    const undoKeysHungTaskIds = new Set<string>()
     for (const row of rows) {
       for (const task of row.subrows.flatMap((subrow) => subrow.tasks)) {
         const taskIds = task.task_source === 'cleaning' ? activeCleaningTaskIds(task) : [task.task_id]
@@ -2099,6 +2331,7 @@ export default function TaskCenterPage() {
                 inspection_scope: TaskCenterTask['inspection_scope']
                 inspection_due_date: string | null
                 status_action?: CleaningStatusAction
+                keys_hung_undo_receipt?: string
                 status?: string
                 notification_group_key?: string
                 notification_group_title?: string | null
@@ -2119,6 +2352,19 @@ export default function TaskCenterPage() {
               if (statusAction && current.status) {
                 item.status_action = statusAction
                 item.status = current.status
+                if (statusAction === 'set_keys_hung') {
+                  keysHungSaveTargets.push(keysHungTargetForTask(task, properties).label)
+                  setKeysHungTaskIds.add(id)
+                }
+                if (statusAction === 'clear_keys_hung') {
+                  const receipt = String(keysHungUndoReceiptsRef.current.get(id) || '').trim()
+                  if (!receipt) {
+                    message.error('当前页面没有本次挂钥匙操作回执，不能安全撤销')
+                    return
+                  }
+                  item.keys_hung_undo_receipt = receipt
+                  undoKeysHungTaskIds.add(id)
+                }
               }
               if (assigneeChanged && pureCheckin) {
                 item.assignee_id = current.assignee_id
@@ -2226,6 +2472,7 @@ export default function TaskCenterPage() {
         push_notifications?: { events?: number; recipients?: number }
         realtime_events?: number
         layout_changed?: boolean
+        keys_hung_undo_receipts?: KeysHungUndoReceiptRow[]
       }>('/task-center/save-board', {
         date: dateStr,
         mode: 'board',
@@ -2238,9 +2485,26 @@ export default function TaskCenterPage() {
         work_assignments: Array.from(workAssignments.values()),
         task_flags: Array.from(taskFlags.values()),
       }, { timeoutMs: SAVE_BOARD_TIMEOUT_MS })
+      const returnedKeysHungReceipts = Array.isArray(result?.keys_hung_undo_receipts)
+        ? result.keys_hung_undo_receipts
+        : []
+      const returnedKeysHungReceiptByTask = new Map(returnedKeysHungReceipts
+        .map((row) => [String(row?.task_id || '').trim(), String(row?.receipt || '').trim()] as const)
+        .filter(([taskId, receipt]) => !!taskId && !!receipt))
+      for (const taskId of setKeysHungTaskIds) {
+        const receipt = returnedKeysHungReceiptByTask.get(taskId)
+        if (receipt) keysHungUndoReceiptsRef.current.set(taskId, receipt)
+        else keysHungUndoReceiptsRef.current.delete(taskId)
+      }
+      for (const taskId of undoKeysHungTaskIds) keysHungUndoReceiptsRef.current.delete(taskId)
       setBoardDraftDirty(false)
       const changedTaskCount = Number(result?.changed_tasks?.total || 0)
       const notifiedRecipients = Number(result?.push_notifications?.recipients || 0)
+      const keysHungSaveSummary = uniqueTextList(keysHungSaveTargets).join('、')
+      const keysHungFeedback = keysHungSaveSummary ? `；已挂钥匙：${keysHungSaveSummary}` : ''
+      const safeUndoFeedback = setKeysHungTaskIds.size > 0 && returnedKeysHungReceiptByTask.size > 0
+        ? '；可在同一张卡内安全撤销本次挂钥匙'
+        : ''
       const saveSummary = changedTaskCount > 0
         ? `，${changedTaskCount} 个任务有实际变化${notifiedRecipients > 0 ? `，已通知 ${notifiedRecipients} 人` : '，没有发送人员通知'}`
         : (result?.layout_changed ? '，已保存看板排序，没有发送人员通知' : '')
@@ -2248,20 +2512,47 @@ export default function TaskCenterPage() {
         id: 'task-center-save-status',
         type: 'success',
         title: '任务中心',
-        message: `已保存 ${savedAt}${saveSummary}，正在刷新最新数据...`,
+        message: `已保存 ${savedAt}${saveSummary}${keysHungFeedback}${safeUndoFeedback}，正在刷新最新数据...`,
         source: 'task-center',
       })
-      message.success('任务安排已保存')
+      message.success(`任务安排已保存${keysHungFeedback}${safeUndoFeedback}`)
       const refreshed = await loadDay({ discardDraft: true })
       upsertAdminNotification({
         id: 'task-center-save-status',
         type: refreshed ? 'success' : 'warning',
         title: '任务中心',
-        message: refreshed ? `已保存 ${savedAt}` : `已保存 ${savedAt}，但刷新最新数据失败，请手动刷新`,
+        message: refreshed ? `已保存 ${savedAt}${keysHungFeedback}${safeUndoFeedback}` : `已保存 ${savedAt}${keysHungFeedback}${safeUndoFeedback}，但刷新最新数据失败，请手动刷新`,
         source: 'task-center',
       })
     } catch (e: any) {
-      const text = saveBoardErrorMessage(e)
+      if (
+        undoKeysHungTaskIds.size > 0
+        && String(e?.code || '').trim() !== 'inspection_assignment_property_date_conflict'
+      ) {
+        const conflict = Number(e?.status) === 409 && String(e?.code || '') === 'keys_hung_undo_conflict'
+        if (conflict) {
+          const conflictTaskId = String(e?.task_id || '').trim()
+          if (conflictTaskId) keysHungUndoReceiptsRef.current.delete(conflictTaskId)
+        }
+        const refreshed = await loadDay({ discardDraft: true })
+        const text = conflict
+          ? (refreshed
+            ? '钥匙状态已被其他操作更新，未执行撤销；已刷新服务器状态'
+            : '钥匙状态已被其他操作更新，未执行撤销；刷新失败，请稍后手动刷新')
+          : (refreshed
+            ? '撤销结果未确认，已刷新服务器状态；未自动重试'
+            : '撤销结果未确认且刷新失败；请勿重试，稍后先手动刷新确认')
+        upsertAdminNotification({
+          id: 'task-center-save-status',
+          type: 'warning',
+          title: '任务中心',
+          message: text,
+          source: 'task-center',
+        })
+        message.warning(text)
+        return
+      }
+      const text = saveBoardErrorMessage(e, { rows, properties })
       upsertAdminNotification({
         id: 'task-center-save-status',
         type: 'error',
@@ -2273,7 +2564,7 @@ export default function TaskCenterPage() {
     } finally {
       setBoardSaving(false)
     }
-  }, [allRows, boardSaving, cloneRows, dateStr, layoutPayloadFromRows, loadDay, normalizeRowsForBoard, propertyFollowups, setBoardDraftDirty])
+  }, [allRows, boardSaving, cloneRows, dateStr, layoutPayloadFromRows, loadDay, normalizeRowsForBoard, properties, propertyFollowups, setBoardDraftDirty])
 
   const confirmDiscardBoardDraft = useCallback((action: () => void) => {
     if (!boardDirtyRef.current) {
@@ -2776,6 +3067,11 @@ export default function TaskCenterPage() {
   const detailInspectionModeDisabledReason = disabledReasonText(detailInspectionModeGate.disabledReason)
   const detailInspectionScopeDisabledReason = disabledReasonText(detailInspectionScopeGate.disabledReason)
   const detailKeysHungDisabledReason = disabledReasonText(detailKeysHungGate.disabledReason)
+  const detailKeysHungTarget = detailTask ? keysHungTargetForTask(detailTask, properties) : null
+  const detailKeysHungIsSaved = detailTask ? isPersistedKeysHungTask(detailTask) : false
+  const detailKeysHungCanUndo = !!(detailKeysHungIsSaved
+    && detailKeysHungTarget?.taskId
+    && keysHungUndoReceiptsRef.current.get(detailKeysHungTarget.taskId))
   const detailTaskCompletedDisabledReason = disabledReasonText(detailTaskCompletedGate.disabledReason)
   const detailRequiresCleaner = detailTask ? taskSemanticBool(detailTask, 'requires_cleaner', requiresCleanerAssignment(detailTask)) : false
   const detailIsPureCheckin = detailTask ? taskSemanticBool(detailTask, 'is_pure_checkin', isCheckinOnlyCleaningTask(detailTask)) : false
@@ -2915,27 +3211,53 @@ export default function TaskCenterPage() {
             <div className={styles.propertyFollowupHeader}>
               <div>
                 <div className={styles.propertyFollowupTitle}>退房日房源待办</div>
-                <div className={styles.propertyFollowupSubtitle}>维修、深度清洁和日用品更换；显示安排在所选日期的有效待办，按提交时间从早到晚排列。未分配的项目可在这里安排执行人。</div>
+                <div className={styles.propertyFollowupSubtitle}>维修、深度清洁和日用品更换；已派工在上、未派工在下，各区保留区域、房源、类别和提交时间顺序。</div>
               </div>
               <span className={`${styles.inlineSemanticPill} ${semanticToneClass('normal')}`}>{filteredPropertyFollowups.length} 项</span>
             </div>
             {loading ? (
               <Skeleton active paragraph={{ rows: 2 }} />
             ) : filteredPropertyFollowups.length ? (
-              <div className={styles.propertyFollowupRegionList}>
-                {propertyFollowupDisplayGroups.map((region) => (
+              <div className={styles.propertyFollowupAssignmentSections}>
+                {propertyFollowupDisplaySections.map((section) => {
+                  const sectionOpen = propertyFollowupSectionOpen[section.key]
+                  return (
                   <section
-                    key={region.regionKey}
-                    className={styles.propertyFollowupRegionGroup}
-                    data-property-followup-region={region.regionLabel}
-                    aria-label={`${region.regionLabel}房源待办`}
+                    key={section.key}
+                    className={styles.propertyFollowupAssignmentSection}
+                    data-property-followup-assignment-section={section.key}
+                    aria-label={`${section.label}房源待办`}
                   >
-                    <div className={styles.propertyFollowupRegionHeader}>
-                      <span className={styles.propertyFollowupRegionName}>{region.regionLabel}</span>
-                      <span className={`${styles.inlineSemanticPill} ${semanticToneClass('neutral')}`}>{region.taskCount} 项</span>
-                    </div>
-                    <div className={styles.propertyFollowupPropertyList}>
-                      {region.properties.map((property) => (
+                    <button
+                      type="button"
+                      className={styles.propertyFollowupAssignmentToggle}
+                      data-property-followup-assignment-toggle
+                      aria-expanded={sectionOpen}
+                      onClick={() => setPropertyFollowupSectionOpen((current) => ({ ...current, [section.key]: !current[section.key] }))}
+                    >
+                      <span className={styles.propertyFollowupAssignmentHeading}>
+                        <strong>{section.label}</strong>
+                        <span className={`${styles.inlineSemanticPill} ${semanticToneClass(section.key === 'assigned' ? 'success' : 'pending')}`}>{section.tasks.length} 项</span>
+                      </span>
+                      <span className={styles.propertyFollowupAssignmentAction}>{sectionOpen ? '收起' : '展开'}</span>
+                    </button>
+                    {sectionOpen ? (
+                      <div data-property-followup-assignment-content>
+                        {section.groups.length ? (
+                          <div className={styles.propertyFollowupRegionList}>
+                            {section.groups.map((region) => (
+                              <section
+                                key={region.regionKey}
+                                className={styles.propertyFollowupRegionGroup}
+                                data-property-followup-region={region.regionLabel}
+                                aria-label={`${section.label}${region.regionLabel}房源待办`}
+                              >
+                                <div className={styles.propertyFollowupRegionHeader}>
+                                  <span className={styles.propertyFollowupRegionName}>{region.regionLabel}</span>
+                                  <span className={`${styles.inlineSemanticPill} ${semanticToneClass('neutral')}`}>{region.taskCount} 项</span>
+                                </div>
+                                <div className={styles.propertyFollowupPropertyList}>
+                                  {region.properties.map((property) => (
                         <section
                           key={property.propertyKey}
                           className={styles.propertyFollowupPropertyGroup}
@@ -2978,6 +3300,9 @@ export default function TaskCenterPage() {
                                       <span className={`${styles.statusChip} ${semanticToneClass(statusMeta.tone)}`}>{statusMeta.label}</span>
                                     </div>
                                   </div>
+                                  <div className={styles.propertyFollowupRoster} data-property-followup-roster>
+                                    {propertyFollowupRosterText(task)}
+                                  </div>
                                   <div className={styles.propertyFollowupProperty}>{task.title}</div>
                                   <div className={styles.propertyFollowupDetail} title={summaryText}>{summaryText}</div>
                                   <div className={styles.propertyFollowupPhotoHint}>
@@ -2986,7 +3311,7 @@ export default function TaskCenterPage() {
                                   </div>
                                   {preview && <div className={styles.propertyFollowupPhotoHint}><PictureOutlined /> {preview.photo_count ? `${preview.photo_count} 张照片` : '暂无照片'}</div>}
                                   <Select
-                                    allowClear={task.source_type !== 'property_maintenance'}
+                                    allowClear
                                     showSearch
                                     optionFilterProp="label"
                                     value={task.assignee_id || undefined}
@@ -3002,10 +3327,19 @@ export default function TaskCenterPage() {
                             })}
                           </div>
                         </section>
-                      ))}
-                    </div>
+                                  ))}
+                                </div>
+                              </section>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className={styles.propertyFollowupAssignmentEmpty}>暂无{section.label}事项</div>
+                        )}
+                      </div>
+                    ) : null}
                   </section>
-                ))}
+                  )
+                })}
               </div>
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={filteringActive ? '没有匹配的房源待办' : '当天无待处理房源待办'} />
@@ -3288,22 +3622,22 @@ export default function TaskCenterPage() {
                       <span>已挂钥匙</span>
 	                      <Switch
 	                        checked={detailDraft.keys_hung}
-	                        disabled={!detailKeysHungGate.enabled}
-	                        title={detailKeysHungDisabledReason || undefined}
-	                        onChange={(checked) => setDetailDraft((prev) => {
-                          if (!prev) return prev
-                          if (checked) {
-                            return {
-                              ...prev,
-                              keys_hung: true,
-                              task_completed: false,
-                            }
-                          }
-                          return { ...prev, keys_hung: false }
-                        })}
+	                        disabled={!detailKeysHungGate.enabled || (detailKeysHungIsSaved && !detailKeysHungCanUndo)}
+	                        loading={keysHungPeerCheckLoading}
+	                        title={detailKeysHungDisabledReason || (detailKeysHungIsSaved && !detailKeysHungCanUndo
+                            ? '当前页面没有本次挂钥匙操作回执，仅显示服务器状态，不能安全撤销'
+                            : undefined)}
+	                        onChange={(checked) => { void changeDetailKeysHung(checked) }}
                       />
                     </div>
-                    <div className={styles.taskDetailHintCopy}>适用于纯入住任务已经提前检查、钥匙也已经挂好的情况。</div>
+                    <div className={styles.taskDetailHintCopy} data-task-center-keys-hung-target>
+                      本次目标：{detailKeysHungTarget?.label}。
+                      {detailKeysHungIsSaved
+                        ? (detailKeysHungCanUndo
+                          ? ' 当前页面保留本次成功操作回执；取消勾选并保存可安全撤销，服务器状态变化时不会覆盖或自动重试。'
+                          : ' 当前页面没有原操作回执，仅显示服务器状态，不能从这里撤销。')
+                        : ' 适用于纯入住任务已经提前检查、钥匙也已经挂好的情况。'}
+                    </div>
                   </div>
                 ) : null}
                 {detailDraft.inspection_mode === 'self_complete' ? (

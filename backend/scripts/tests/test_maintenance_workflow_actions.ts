@@ -262,7 +262,7 @@ assert.match(taskCenter, /client\.query\('BEGIN'\)[\s\S]*lockAndValidateTaskCent
 assert.match(taskCenter, /canonicalizePropertyFollowupAssignmentForSave\(assignment, before\)[\s\S]*source_type \|\| ''\) === 'property_maintenance'[\s\S]*buildWorkSaveDiff\(before, assignment\)/, 'maintenance diff must use canonical server text before notification fields are computed')
 assert.match(taskCenter, /UPDATE property_maintenance[\s\S]*assignee_id=\$2/)
 assert.match(taskCenter, /upsertMaintenanceWorkTask\(client, 'internal', updated\)/)
-assert.match(taskCenter, /maintenance_unassign_not_supported/)
+assert.match(taskCenter, /applyTaskCenterMaintenanceAssignment[\s\S]*preserveUnassignedSchedule: true[\s\S]*eventType: 'unassigned'/, 'Task Center may return unfinished internal maintenance to its original date without deleting the source')
 assert.match(cleaning, /maintenanceExecutorScope = staffScope === 'maintenance_executor'/)
 assert.match(cleaning, /if \(maintenanceExecutorScope\) \{[\s\S]*out\.push\(\{ \.\.\.base, kind: 'executor' \}\)/)
 assert.match(taskCenterPage, /\/cleaning\/staff\?scope=maintenance_executor/)

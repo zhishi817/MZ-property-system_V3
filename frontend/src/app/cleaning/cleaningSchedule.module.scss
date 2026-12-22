@@ -1736,6 +1736,63 @@
   line-height: 1.5;
 }
 
+.propertyFollowupAssignmentSections {
+  display: grid;
+  gap: 12px;
+}
+
+.propertyFollowupAssignmentSection {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.propertyFollowupAssignmentToggle {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--clean-schedule-border);
+  border-radius: var(--daily-task-radius);
+  color: var(--clean-schedule-text);
+  background: var(--clean-schedule-card-bg);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.propertyFollowupAssignmentToggle:hover,
+.propertyFollowupAssignmentToggle:focus-visible {
+  border-color: var(--clean-schedule-ant-blue);
+}
+
+.propertyFollowupAssignmentHeading {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.propertyFollowupAssignmentHeading strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.propertyFollowupAssignmentAction,
+.propertyFollowupAssignmentEmpty {
+  color: var(--clean-schedule-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.propertyFollowupAssignmentEmpty {
+  padding: 12px;
+  text-align: center;
+}
+
 .propertyFollowupRegionList,
 .propertyFollowupPropertyList {
   display: grid;
@@ -1798,6 +1855,7 @@
 
 .propertyFollowupCard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   min-width: 0;
   padding: 12px;
@@ -1807,11 +1865,35 @@
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
 }
 
+.propertyFollowupCard :global(.ant-select-single) {
+  height: auto;
+}
+
+.propertyFollowupCard :global(.ant-select-single .ant-select-selector) {
+  height: auto;
+  min-height: 32px;
+  padding-block: 4px;
+}
+
+.propertyFollowupCard :global(.ant-select-single .ant-select-selection-placeholder) {
+  overflow: visible;
+  line-height: 20px;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .propertyFollowupCardTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.propertyFollowupRoster {
+  color: var(--clean-schedule-muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
 }
 
 .propertyFollowupCardActions {
