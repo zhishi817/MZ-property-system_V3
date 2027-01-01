@@ -9,6 +9,7 @@
     "build": "tsc -p .",
     "start": "node dist/index.js",
     "db:init": "ts-node-dev --transpile-only scripts/init_db.ts",
+    "test:local-isolated-empty-db-bootstrap:pg": "node -r ts-node/register/transpile-only scripts/tests/test_local_isolated_empty_db_bootstrap_pg.ts",
     "db:seed-user": "ts-node-dev --transpile-only scripts/seed_user.ts",
     "db:fix-year-2026": "ts-node-dev --transpile-only scripts/run_fix_year_2026.ts",
     "test:email-year-rule": "ts-node-dev --transpile-only scripts/test_email_year_rule.ts",
