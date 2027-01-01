@@ -28,6 +28,25 @@
 
 ### Release Attempts
 
+#### RA-20270101-003
+
+- Repository: `root`
+- Selected CRLs: `CRL-20270101-003`
+- Selected CRL identities: `root/CRL-20270101-003`
+- Intended action: `push` to the existing PR #499 feature branch only
+- Branch: `codex/integrate-root-143-169-172-189-190-jan01`
+- Base: `df45b6ac492352061db050c781edc580a62c6a41` existing PR #499 head fetched at 2027-01-01 17:26:25 AEDT via ls-remote. Target Dev remains 4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc.
+- Candidate patch SHA-256: `3943b882c46408aba3a60a657da598ad0d9b6ed4633a152d5ae070ddf527734b`
+- Commit SHA: `9fc93e81f96e1a098a53dc4d247afebdbcdb5182`
+- Dependencies: none
+- Required validation: `PASS` evidence: batch10-20270101/guest499-gate and guest499-diag. Original contract failed at line 334. Local Node 22.18.0 Guest Site 60/60, admin 16/16, three backend contracts and PostgreSQL 16 checks passed. Root workflow 18/18, ledger range tests 65/65, ledger and FR audit passed. Unchanged component results reused as recorded in binding.log.
+- Shared-hunk review: `PASS` only the existing assertion and this new ledger unit changed. Original five units, RA-20270101-001, FR-073, production SQL and CI unchanged.
+- Generated-file review: `PASS` no generated assets, environment files, runtime output, production data or credentials.
+- Technical state: `committed` locally. Existing PR #499 open, feature push pending, new hosted checks pending. No merge, deployment or OTA.
+- User authorization: `approved-for-push` Miranda 2027-01-01 17:15:31 AEDT approved this one-assertion correction after validation on existing PR #499.
+- Independent review: `GO` fixed QA 2027-01-01 17:25 AEDT verified 18/18 evidence files, full patch cc8e5906d4a8b37d88fbe9bbb222f30327d0683770d42aff949b0e09bdae6962 and full-index non-ledger patch bf683d2a9959f5597228af147c87d45121eb62de36b884dfaa39fb26d1515f08.
+- Action conclusion: `GO`, blockers: none for this non-force push subject to exact committed-range audit. No new PR, merge or release authorized.
+
 ### Staged Commit Scope
 
 - **Repository:** `root`
