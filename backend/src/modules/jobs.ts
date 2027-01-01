@@ -330,7 +330,7 @@ export async function resolveUidSinceDate(account: string, startDate: string): P
   const accounts = getAccounts()
   const acc = accounts.find(a => String(a.user) === String(account))
   if (!acc) throw Object.assign(new Error('missing imap account'), { status: 400, reason: 'missing_account' })
-  const imap = new ImapFlow({ host: 'imap.exmail.qq.com', port: 993, secure: true, auth: { user: acc.user, pass: acc.pass }, socketTimeout: Number(process.env.EMAIL_SYNC_SOCKET_TIMEOUT_MS || 120000) })
+  const imap = new ImapFlow({ host: acc.host, port: 993, secure: true, auth: { user: acc.user, pass: acc.pass }, socketTimeout: Number(process.env.EMAIL_SYNC_SOCKET_TIMEOUT_MS || 120000) })
   try {
     await imap.connect()
     await imap.mailboxOpen(acc.folder)
@@ -431,7 +431,7 @@ async function ensureEmailSyncItemsTables() {
       account text,
       extra jsonb,
       created_at timestamptz DEFAULT now(),
-      UNIQUE(source, uid),
+      UNIQUE(source, account, uid),
       UNIQUE(message_id)
     )`)
     await pgPool.query('ALTER TABLE email_orders_raw ADD COLUMN IF NOT EXISTS status text')
@@ -458,18 +458,38 @@ async function ensureEmailSyncItemsTables() {
   } catch {}
 }
 
-function getAccounts(): Array<{ user: string; pass: string; folder: string }> {
-  const list: Array<{ user: string; pass: string; folder: string }> = []
+type ImapAccount = {
+  user: string
+  pass: string
+  folder: string
+  host: 'imap.exmail.qq.com' | 'imap.gmail.com'
+}
+
+function getAccounts(): ImapAccount[] {
+  const list: ImapAccount[] = []
+  // Legacy credentials belong to Tencent. Never retry a Gmail login on another provider.
+  function addTencent(user: string, pass: string, folder: string) {
+    if (/@(?:gmail|googlemail)\.com$/i.test(user)) throw new Error('gmail_requires_dedicated_config')
+    list.push({ user, pass, folder, host: 'imap.exmail.qq.com' })
+  }
   const u = String(process.env.AIRBNB_IMAP_USER || '').trim()
   const p = String(process.env.AIRBNB_IMAP_PASS || '').trim()
   const f = String(process.env.AIRBNB_IMAP_FOLDER || 'INBOX').trim()
-  if (u && p) list.push({ user: u, pass: p, folder: f })
+  if (u && p) addTencent(u, p, f)
   const combo = String(process.env.AIRBNB_IMAP_ACCOUNTS || '').trim()
   if (combo) {
     combo.split(';').map(s => s.trim()).filter(Boolean).forEach(pair => {
       const [uu, pp] = pair.split(':')
-      if (uu && pp) list.push({ user: uu.trim(), pass: pp.trim(), folder: f })
+      if (uu && pp) addTencent(uu.trim(), pp.trim(), f)
     })
+  }
+  // No cron, watchdog or manual lookup may enroll Gmail by credentials alone.
+  if (process.env.AIRBNB_GMAIL_SYNC_ENABLED !== 'true') return list
+  const gmailUser = String(process.env.AIRBNB_GMAIL_USER || '').trim()
+  const gmailPass = String(process.env.AIRBNB_GMAIL_APP_PASSWORD || '').trim()
+  if (gmailUser || gmailPass) {
+    if (!/^[a-z0-9.]+@gmail\.com$/i.test(gmailUser) || !gmailPass) throw new Error('invalid_gmail_config')
+    list.push({ user: gmailUser, pass: gmailPass, folder: 'INBOX', host: 'imap.gmail.com' })
   }
   return list
 }
@@ -901,7 +921,7 @@ export async function processMessage(acc: { user: string; pass: string; folder: 
             await enqueueCleaningSyncJobTx(client, { order_id: String(dup[0].id), action: 'updated', payload_snapshot: { id: String(dup[0].id) } })
           })
         } catch {}
-        try { if (pgPool) { await pgPool.query("UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE uid=$1", [Number(msg.uid || 0), String(dup[0].id || '')]) } } catch {}
+        try { if (pgPool) { await pgPool.query("UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE source='imap' AND uid=$1 AND account=$3", [Number(msg.uid || 0), String(dup[0].id || ''), acc.user]) } } catch {}
         return { matched: true, inserted: false, updated: false, skipped_duplicate: true, failed: false, order_id: dup[0].id, last_uid: Number(msg.uid || 0) }
       }
     } catch {}
@@ -1008,7 +1028,7 @@ export async function processMessage(acc: { user: string; pass: string; folder: 
           })
         }
       } catch {}
-      try { if (orderId && pgPool) { await pgPool.query("UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE uid=$1", [Number(msg.uid || 0), String(orderId)]) } } catch {}
+      try { if (orderId && pgPool) { await pgPool.query("UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE source='imap' AND uid=$1 AND account=$3", [Number(msg.uid || 0), String(orderId), acc.user]) } } catch {}
       return { matched: true, inserted: !!row, skipped_duplicate: !row, failed: false, order_id: orderId || null, last_uid: Number(msg.uid || 0) }
     } catch (e: any) {
       console.error(JSON.stringify({ tag: 'db_write_failed', table: 'orders', columns: Object.keys(payload), conflict: ['idempotency_key'], code: String((e as any)?.code || ''), message: String(e?.message || ''), payload_keys: Object.keys(payload), payload_sample: { idempotency_key, external_id: cc, property_id: pid, guest_name: fields.guest_name, checkin: ci, checkout: co } }))
@@ -1074,7 +1094,7 @@ router.post('/email-sync-airbnb', requirePerm('order.manage'), async (req, res) 
   const maxPerRunFinal = previewLimit > 0 ? previewLimit : (Number.isFinite(reqMaxPerRun) ? Math.min(50, reqMaxPerRun) : 50)
   const maxMessagesFinal = Number.isFinite(reqMaxMessages) ? Math.min(50, reqMaxMessages) : 50
   try {
-    const result = await runEmailSyncJob({ mode, from_date, to_date, dry_run, batch_tag, max_messages: maxMessagesFinal, commit_every, preview_limit: previewLimit, uids: debugUids || undefined, max_per_run: maxPerRunFinal, batch_size, concurrency, batch_sleep_ms, min_interval_ms })
+    const result = await runEmailSyncJob({ mode, from_date, to_date, dry_run, batch_tag, max_messages: maxMessagesFinal, commit_every, preview_limit: previewLimit, uids: debugUids || undefined, account: String(req.body?.account || '').trim() || undefined, max_per_run: maxPerRunFinal, batch_size, concurrency, batch_sleep_ms, min_interval_ms })
     return res.json(result)
   } catch (e: any) {
     const status = Number(e?.status || 500)
@@ -1584,9 +1604,10 @@ router.post('/email-sync/backfill-raw-failed', requirePerm('order.manage'), asyn
       SELECT account, uid, message_id, header_date, subject, sender, reason, confirmation_code, listing_name, parse_preview, parse_probe
       FROM email_sync_items
       WHERE ${where.join(' AND ')}
+      AND NULLIF(btrim(email_sync_items.account),'') IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.confirmation_code = email_sync_items.confirmation_code)
       AND NOT EXISTS (SELECT 1 FROM email_orders_raw r WHERE r.message_id IS NOT NULL AND r.message_id = email_sync_items.message_id)
-      AND NOT EXISTS (SELECT 1 FROM email_orders_raw r2 WHERE r2.source='imap' AND r2.uid = email_sync_items.uid)
+      AND NOT EXISTS (SELECT 1 FROM email_orders_raw r2 WHERE r2.source='imap' AND r2.account = email_sync_items.account AND r2.uid = email_sync_items.uid)
       ORDER BY created_at DESC
       LIMIT ${limit}
     `
@@ -1646,7 +1667,7 @@ router.post('/email-sync/backfill-raw-failed', requirePerm('order.manage'), asyn
           nights,
           extra: { source_from: 'items_failed_backfill', reason }
         }
-        const conflictCols = mid ? ['message_id'] : ['source','uid']
+        const conflictCols = mid ? ['message_id'] : ['source','account','uid']
         const rIns = await pgInsertOnConflictDoNothing('email_orders_raw', payload as any, conflictCols)
         if (rIns) inserted++
         else duplicate++
@@ -1710,8 +1731,8 @@ router.post('/email-sync/retry', requirePerm('order.manage'), async (req, res) =
     const placeholders = reasons.map((_, i) => `$${(conds.length + i + 1)}`)
     where.push(`reason = ANY(ARRAY[${placeholders.join(',')}])`)
     conds.push(...reasons)
-    where.push('next_retry_at IS NULL OR next_retry_at < now()')
-    const sel = await dbq().query(`SELECT DISTINCT uid, account FROM email_sync_items WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT $${conds.length + 1}`, [...conds, limit])
+    where.push("NULLIF(btrim(account),'') IS NOT NULL", '(next_retry_at IS NULL OR next_retry_at < now())')
+    const sel = await dbq().query(`SELECT uid, account FROM email_sync_items WHERE ${where.join(' AND ')} GROUP BY account, uid ORDER BY max(created_at) DESC LIMIT $${conds.length + 1}`, [...conds, limit])
     const rows: Array<{ uid: number; account: string }> = sel?.rows || []
     const sched: Array<{ uid: number; account: string; next_retry_at: string }> = []
     for (const r of rows) {
@@ -1796,7 +1817,7 @@ router.get('/debug/email-sync-item', requirePerm('order.manage'), async (req, re
     conds.push(uid)
     if (account) { where.push('account = $2'); conds.push(account) }
     const items = await dbq().query(`SELECT id, run_id, account, uid, status, reason, message_id, mailbox, subject, sender, header_date, parse_preview, order_id, created_at FROM email_sync_items WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT 5`, conds)
-    const raws = await dbq().query('SELECT source, uid, message_id, header_date, status, subject, sender, confirmation_code, guest_name, listing_name, checkin, checkout, extra, created_at, length(html) AS html_len, length(plain) AS plain_len FROM email_orders_raw WHERE uid=$1 ORDER BY created_at DESC LIMIT 5', [uid])
+    const raws = await dbq().query(`SELECT source, account, uid, message_id, header_date, status, subject, sender, confirmation_code, guest_name, listing_name, checkin, checkout, extra, created_at, length(html) AS html_len, length(plain) AS plain_len FROM email_orders_raw WHERE source='imap' AND ${where.join(' AND ')} ORDER BY created_at DESC LIMIT 5`, conds)
     return res.json({ items: items?.rows || [], raws: raws?.rows || [] })
   } catch (e: any) {
     return res.status(500).json({ message: 'debug_failed', detail: String(e?.message || '') })
@@ -2179,7 +2200,7 @@ router.get('/email-orders-raw/failures', requirePerm('order.manage'), async (req
     const sinceDays = Number(((req.query || {}) as any).since_days || 14)
     const limit = Math.min(500, Number(((req.query || {}) as any).limit || 200))
     const q = await pgPool!.query(`
-      SELECT r.uid, r.message_id, r.subject, r.sender, r.header_date, r.confirmation_code, r.guest_name, r.listing_name, r.checkin, r.checkout, r.price, r.cleaning_fee, r.status,
+      SELECT r.source, r.account, r.uid, r.message_id, r.subject, r.sender, r.header_date, r.confirmation_code, r.guest_name, r.listing_name, r.checkin, r.checkout, r.price, r.cleaning_fee, r.status,
         COALESCE(r.extra->>'reason', NULL) AS reason
       FROM email_orders_raw r
       WHERE r.created_at >= now() - ($1 || ':days')::interval
@@ -2191,7 +2212,7 @@ router.get('/email-orders-raw/failures', requirePerm('order.manage'), async (req
     const rows = (q.rows || []).map(r => {
       let nights = 0
       try { const a = r.checkin ? new Date(String(r.checkin)) : null; const b = r.checkout ? new Date(String(r.checkout)) : null; if (a && b) { const ms = b.getTime() - a.getTime(); nights = ms > 0 ? Math.round(ms / (1000*60*60*24)) : 0 } } catch {}
-      return { uid: r.uid, id: r.message_id, message_id: r.message_id, subject: r.subject, from: r.sender, date: r.header_date, confirmation_code: r.confirmation_code, guest_name: r.guest_name, listing_name: r.listing_name, checkin: r.checkin, checkout: r.checkout, nights, price: r.price, cleaning_fee: r.cleaning_fee, status: r.status, reason: r.reason }
+      return { source: r.source, account: r.account, uid: r.uid, id: r.message_id, message_id: r.message_id, subject: r.subject, from: r.sender, date: r.header_date, confirmation_code: r.confirmation_code, guest_name: r.guest_name, listing_name: r.listing_name, checkin: r.checkin, checkout: r.checkout, nights, price: r.price, cleaning_fee: r.cleaning_fee, status: r.status, reason: r.reason }
     })
     return res.json(rows)
   } catch (e: any) { return res.status(500).json({ message: 'list_failed', detail: String(e?.message || '') }) }
@@ -2216,20 +2237,44 @@ router.post('/email-orders-raw/reclassify', requirePerm('order.manage'), async (
     return res.status(500).json({ message: e?.message || 'reclassify_failed' })
   }
 })
+// Intersect all supplied keys. Older clients can omit account only when one row matches.
+// A legacy NULL account is never inferred from the current configuration.
+async function selectRawMail(client: PoolClient, uid?: number, messageId?: string, account?: string | null) {
+  const { rows } = await client.query(
+    `SELECT * FROM email_orders_raw WHERE source='imap'
+       AND ($1::bigint IS NULL OR uid=$1)
+       AND ($2::text IS NULL OR message_id=$2)
+       AND ($3::boolean OR account IS NOT DISTINCT FROM $4::text)
+     LIMIT 2`, [uid ?? null, messageId ?? null, account === undefined, account ?? null])
+  return { row: rows.length === 1 ? rows[0] : null, ambiguous: rows.length > 1 }
+}
+
+async function markRawMailResolved(client: PoolClient, row: any, orderId: string) {
+  const result = await client.query(
+    `UPDATE email_orders_raw SET status='resolved',
+       extra=COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $1::text)
+     WHERE source='imap' AND account IS NOT DISTINCT FROM $2::text
+       AND uid IS NOT DISTINCT FROM $3::bigint AND message_id IS NOT DISTINCT FROM $4::text`,
+    [orderId, row.account, row.uid, row.message_id])
+  if (result.rowCount !== 1) throw new Error('raw_identity_changed')
+}
+
 router.post('/email-orders-raw/resolve', requirePerm('order.manage'), async (req, res) => {
   try {
     if (!hasPg) return res.status(400).json({ message: 'pg required' })
     const body: any = req.body || {}
     const uid = Number(body.uid || 0) || undefined
-    const message_id = String(body.id || body.message_id || '') || undefined
+    if (body.source !== undefined && body.source !== 'imap') return res.status(400).json({ message: 'invalid_raw_source' })
+    if (body.account != null && typeof body.account !== 'string') return res.status(400).json({ message: 'invalid_raw_account' })
+    if (body.id && body.message_id && body.id !== body.message_id) return res.status(400).json({ message: 'raw_identity_mismatch' })
+    const message_id = String(body.message_id || body.id || '') || undefined
     const property_id = String(body.property_id || '') || undefined
     if (!uid && !message_id) return res.status(400).json({ message: 'uid_or_message_id_required' })
     if (!property_id) return res.status(400).json({ message: 'property_id_required' })
     const client = await pgPool!.connect()
     try {
-    let row: any = null
-    if (uid) { const rs = await client.query('SELECT * FROM email_orders_raw WHERE uid=$1 ORDER BY created_at DESC LIMIT 1', [uid]); row = rs?.rows?.[0] }
-    if (!row && message_id) { const rs2 = await client.query('SELECT * FROM email_orders_raw WHERE message_id=$1 ORDER BY created_at DESC LIMIT 1', [message_id]); row = rs2?.rows?.[0] }
+    const { row, ambiguous } = await selectRawMail(client, uid, message_id, body.account)
+    if (ambiguous) return res.status(409).json({ message: 'ambiguous_raw_uid' })
     if (!row) { client.release(); return res.status(404).json({ message: 'raw_not_found' }) }
     if (row.confirmation_code) {
       const dup = await client.query('SELECT id, property_id FROM orders WHERE confirmation_code=$1 LIMIT 1', [row.confirmation_code])
@@ -2260,7 +2305,7 @@ router.post('/email-orders-raw/resolve', requirePerm('order.manage'), async (req
       await client.query('BEGIN')
       const ins = await client.query('INSERT INTO orders (id, source, external_id, property_id, guest_name, checkin, checkout, price, cleaning_fee, net_income, avg_nightly_price, nights, currency, status, confirmation_code, idempotency_key, payment_currency, payment_received, email_header_at, year_inferred, raw_checkin_text, raw_checkout_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id', [payload.id, 'airbnb_email', payload.confirmation_code, property_id, payload.guest_name, payload.checkin, payload.checkout, payload.price, payload.cleaning_fee, payload.net_income, payload.avg_nightly_price, payload.nights, 'AUD', 'confirmed', payload.confirmation_code, payload.idempotency_key, 'AUD', false, payload.email_header_at, false, null, null])
       const newId = String(ins?.rows?.[0]?.id || '')
-      await client.query(`UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE (($1::bigint IS NOT NULL AND uid=$1::bigint) OR ($3::text IS NOT NULL AND message_id=$3::text))`, [uid ?? null, newId || null, message_id ?? null])
+      await markRawMailResolved(client, row, newId)
       await client.query('COMMIT')
       client.release()
       try {
@@ -2290,7 +2335,7 @@ router.post('/email-orders-raw/resolve', requirePerm('order.manage'), async (req
           await client.query('BEGIN')
           const ins2 = await client.query('INSERT INTO orders (id, source, external_id, property_id, guest_name, checkin, checkout, price, cleaning_fee, net_income, avg_nightly_price, nights, currency, status, confirmation_code, idempotency_key, payment_currency, payment_received, email_header_at, year_inferred, raw_checkin_text, raw_checkout_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id', [payload.id, 'airbnb_email', payload.confirmation_code, property_id, payload.guest_name, payload.checkin, payload.checkout, payload.price, payload.cleaning_fee, payload.net_income, payload.avg_nightly_price, payload.nights, 'AUD', 'confirmed', payload.confirmation_code, payload.idempotency_key, 'AUD', false, payload.email_header_at, false, null, null])
           const newId2 = String(ins2?.rows?.[0]?.id || '')
-          await client.query(`UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE (($1::bigint IS NOT NULL AND uid=$1::bigint) OR ($3::text IS NOT NULL AND message_id=$3::text))`, [uid ?? null, newId2 || null, message_id ?? null])
+          await markRawMailResolved(client, row, newId2)
           await client.query('COMMIT')
           client.release()
           try {
@@ -2323,7 +2368,7 @@ router.post('/email-orders-raw/resolve', requirePerm('order.manage'), async (req
           await client.query('BEGIN')
           const ins3 = await client.query('INSERT INTO orders (id, source, external_id, property_id, guest_name, checkin, checkout, price, cleaning_fee, net_income, avg_nightly_price, nights, currency, status, confirmation_code, idempotency_key, payment_currency, payment_received, email_header_at, year_inferred, raw_checkin_text, raw_checkout_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id', [payload.id, 'airbnb_email', payload.confirmation_code, property_id, payload.guest_name, payload.checkin, payload.checkout, payload.price, payload.cleaning_fee, payload.net_income, payload.avg_nightly_price, payload.nights, 'AUD', 'confirmed', payload.confirmation_code, payload.idempotency_key, 'AUD', false, payload.email_header_at, false, null, null])
           const newId3 = String(ins3?.rows?.[0]?.id || '')
-          await client.query(`UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE (($1::bigint IS NOT NULL AND uid=$1::bigint) OR ($3::text IS NOT NULL AND message_id=$3::text))`, [uid ?? null, newId3 || null, message_id ?? null])
+          await markRawMailResolved(client, row, newId3)
           await client.query('COMMIT')
           client.release()
           try {
@@ -2354,7 +2399,7 @@ router.post('/email-orders-raw/resolve-bulk', requirePerm('order.manage'), async
   try {
     if (!hasPg) return res.status(400).json({ message: 'pg required' })
     const body: any = req.body || {}
-    const items: Array<{ uid?: number; message_id?: string; property_id: string }> = Array.isArray(body.items) ? body.items : []
+    const items: Array<{ uid?: number; message_id?: string; source?: string; account?: string | null; property_id: string }> = Array.isArray(body.items) ? body.items : []
     if (!items.length) return res.status(400).json({ message: 'items_required' })
     function dayOnly(v: any): string | undefined {
       try { const d = new Date(v); if (!isNaN(d.getTime())) return d.toISOString().slice(0,10) } catch {}
@@ -2362,38 +2407,44 @@ router.post('/email-orders-raw/resolve-bulk', requirePerm('order.manage'), async
       const m = /^\d{4}-\d{2}-\d{2}/.exec(s)
       return m ? m[0] : undefined
     }
-    const results: Array<{ ok: boolean; uid?: number; message_id?: string; property_id?: string; id?: string; error?: string }> = []
+    const results: Array<{ ok: boolean; source?: string; account?: string | null; uid?: number; message_id?: string; property_id?: string; id?: string; error?: string }> = []
     let inserted = 0, duplicate = 0, failed = 0, missing = 0
     for (const it of items) {
+      // Keep the request identity on each individual success or failure.
+      if (it?.source !== undefined && it.source !== 'imap') { results.push({ ok: false, error: 'invalid_raw_source' }); failed++; continue }
+      if (it?.account != null && typeof it.account !== 'string') { results.push({ ok: false, error: 'invalid_raw_account' }); failed++; continue }
+      const identity = { source: 'imap', account: it?.account }
       try {
         const uid = Number(it?.uid || 0) || undefined
         const mid = String(it?.message_id || '') || undefined
         const pid = String(it?.property_id || '') || undefined
-        if (!uid && !mid) { results.push({ ok: false, error: 'uid_or_message_id_required', property_id: pid }); missing++; continue }
-        if (!pid) { results.push({ ok: false, error: 'property_id_required', uid, message_id: mid }); missing++; continue }
+        if (!uid && !mid) { results.push({ ...identity, ok: false, error: 'uid_or_message_id_required', property_id: pid }); missing++; continue }
+        if (!pid) { results.push({ ...identity, ok: false, error: 'property_id_required', uid, message_id: mid }); missing++; continue }
         const client = await pgPool!.connect()
         let released = false
         const release = () => { if (!released) { released = true; try { client.release() } catch {} } }
         let row: any = null
         try {
-          if (uid) { const rs = await client.query('SELECT * FROM email_orders_raw WHERE uid=$1 ORDER BY created_at DESC LIMIT 1', [uid]); row = rs?.rows?.[0] }
-          if (!row && mid) { const rs2 = await client.query('SELECT * FROM email_orders_raw WHERE message_id=$1 ORDER BY created_at DESC LIMIT 1', [mid]); row = rs2?.rows?.[0] }
-          if (!row) { results.push({ ok: false, error: 'raw_not_found', uid, message_id: mid, property_id: pid }); failed++; continue }
+          const match = await selectRawMail(client, uid, mid, it?.account)
+          if (match.ambiguous) { results.push({ ...identity, ok: false, error: 'ambiguous_raw_uid', uid, message_id: mid, property_id: pid }); failed++; continue }
+          row = match.row
+          if (row) identity.account = row.account
+          if (!row) { results.push({ ...identity, ok: false, error: 'raw_not_found', uid, message_id: mid, property_id: pid }); failed++; continue }
         if (row.confirmation_code) {
           const dup = await client.query('SELECT id, property_id FROM orders WHERE confirmation_code=$1 LIMIT 1', [row.confirmation_code])
-          if (dup?.rows?.[0]) { results.push({ ok: false, error: 'duplicate', uid, message_id: mid, property_id: pid }); duplicate++; continue }
+          if (dup?.rows?.[0]) { results.push({ ...identity, ok: false, error: 'duplicate', uid, message_id: mid, property_id: pid }); duplicate++; continue }
         }
         const propertyResult = await client.query('SELECT id, type FROM properties WHERE id=$1 LIMIT 1', [pid])
         const property = propertyResult?.rows?.[0]
-        if (!property) { results.push({ ok: false, error: 'property_not_found', uid, message_id: mid, property_id: pid }); failed++; continue }
+        if (!property) { results.push({ ...identity, ok: false, error: 'property_not_found', uid, message_id: mid, property_id: pid }); failed++; continue }
         const ci = row.checkin ? dayOnly(row.checkin) : undefined
         const co = row.checkout ? dayOnly(row.checkout) : undefined
         let nights = 0
         try { const a = row.checkin ? new Date(row.checkin) : null; const b = row.checkout ? new Date(row.checkout) : null; if (a && b) { const ms = b.getTime() - a.getTime(); nights = ms > 0 ? Math.round(ms / (1000*60*60*24)) : 0 } } catch {}
         const price = Number(row.price)
-        if (!Number.isFinite(price) || price <= 0) { results.push({ ok: false, error: 'order_amount_requires_manual_review', uid, message_id: mid, property_id: pid }); failed++; continue }
+        if (!Number.isFinite(price) || price <= 0) { results.push({ ...identity, ok: false, error: 'order_amount_requires_manual_review', uid, message_id: mid, property_id: pid }); failed++; continue }
         const fixedAmounts = deriveFixedCleaningAmounts(price, property.type, nights)
-        if (!fixedAmounts) { results.push({ ok: false, error: 'property_type_requires_manual_review', uid, message_id: mid, property_id: pid }); failed++; continue }
+        if (!fixedAmounts) { results.push({ ...identity, ok: false, error: 'property_type_requires_manual_review', uid, message_id: mid, property_id: pid }); failed++; continue }
         const cleaning = fixedAmounts.cleaningFeeAud
         const net = fixedAmounts.finalAmountAud
         const avg = fixedAmounts.averageNightlyAmountAud
@@ -2402,7 +2453,7 @@ router.post('/email-orders-raw/resolve-bulk', requirePerm('order.manage'), async
           await client.query('BEGIN')
           const ins = await client.query('INSERT INTO orders (id, source, external_id, property_id, guest_name, checkin, checkout, price, cleaning_fee, net_income, avg_nightly_price, nights, currency, status, confirmation_code, idempotency_key, payment_currency, payment_received, email_header_at, year_inferred, raw_checkin_text, raw_checkout_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id', [payload.id, 'airbnb_email', payload.confirmation_code, pid, payload.guest_name, payload.checkin, payload.checkout, payload.price, payload.cleaning_fee, payload.net_income, payload.avg_nightly_price, payload.nights, 'AUD', 'confirmed', payload.confirmation_code, payload.idempotency_key, 'AUD', false, payload.email_header_at, false, null, null])
           const newId = String(ins?.rows?.[0]?.id || '')
-          await client.query(`UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE (($1::bigint IS NOT NULL AND uid=$1::bigint) OR ($3::text IS NOT NULL AND message_id=$3::text))`, [uid ?? null, newId || null, mid ?? null])
+          await markRawMailResolved(client, row, newId)
           await client.query('COMMIT')
           release()
           try {
@@ -2411,14 +2462,14 @@ router.post('/email-orders-raw/resolve-bulk', requirePerm('order.manage'), async
               await enqueueCleaningSyncRetry({ order_id: newId, action: 'sync' })
             }
           } catch {}
-          results.push({ ok: true, uid, message_id: mid, property_id: pid, id: newId })
+          results.push({ ...identity, ok: true, uid, message_id: mid, property_id: pid, id: newId })
           inserted++
         } catch (e: any) {
           try { await client.query('ROLLBACK') } catch {}
           const msg = String(e?.message || '')
           if (/duplicate key value violates unique constraint/i.test(msg) && /idx_orders_confirmation_code_unique/i.test(msg)) {
             release()
-            results.push({ ok: false, error: 'duplicate', uid, message_id: mid, property_id: pid })
+            results.push({ ...identity, ok: false, error: 'duplicate', uid, message_id: mid, property_id: pid })
             duplicate++
             continue
           }
@@ -2430,7 +2481,7 @@ router.post('/email-orders-raw/resolve-bulk', requirePerm('order.manage'), async
               await client.query('BEGIN')
               const ins2 = await client.query('INSERT INTO orders (id, source, external_id, property_id, guest_name, checkin, checkout, price, cleaning_fee, net_income, avg_nightly_price, nights, currency, status, confirmation_code, idempotency_key, payment_currency, payment_received, email_header_at, year_inferred, raw_checkin_text, raw_checkout_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id', [payload.id, 'airbnb_email', payload.confirmation_code, pid, payload.guest_name, payload.checkin, payload.checkout, payload.price, payload.cleaning_fee, payload.net_income, payload.avg_nightly_price, payload.nights, 'AUD', 'confirmed', payload.confirmation_code, payload.idempotency_key, 'AUD', false, payload.email_header_at, false, null, null])
               const newId2 = String(ins2?.rows?.[0]?.id || '')
-              await client.query(`UPDATE email_orders_raw SET status='resolved', extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('resolved_order_id', $2::text) WHERE (($1::bigint IS NOT NULL AND uid=$1::bigint) OR ($3::text IS NOT NULL AND message_id=$3::text))`, [uid ?? null, newId2 || null, mid ?? null])
+              await markRawMailResolved(client, row, newId2)
               await client.query('COMMIT')
               release()
               try {
@@ -2439,26 +2490,26 @@ router.post('/email-orders-raw/resolve-bulk', requirePerm('order.manage'), async
                   await enqueueCleaningSyncRetry({ order_id: newId2, action: 'sync' })
                 }
               } catch {}
-              results.push({ ok: true, uid, message_id: mid, property_id: pid, id: newId2 })
+              results.push({ ...identity, ok: true, uid, message_id: mid, property_id: pid, id: newId2 })
               inserted++
               continue
             } catch (e2: any) {
               try { await client.query('ROLLBACK') } catch {}
               release()
-              results.push({ ok: false, error: 'insert_failed', uid, message_id: mid, property_id: pid })
+              results.push({ ...identity, ok: false, error: 'insert_failed', uid, message_id: mid, property_id: pid })
               failed++
               continue
             }
           }
           release()
-          results.push({ ok: false, error: 'insert_failed', uid, message_id: mid, property_id: pid })
+          results.push({ ...identity, ok: false, error: 'insert_failed', uid, message_id: mid, property_id: pid })
           failed++
         }
         } finally {
           release()
         }
       } catch (e: any) {
-        results.push({ ok: false, error: String(e?.message || 'error') })
+        results.push({ ...identity, ok: false, error: String(e?.message || 'error') })
         failed++
       }
     }
@@ -2507,6 +2558,10 @@ export async function runEmailSyncJob(opts: EmailSyncOptions = {}): Promise<any>
     accounts = accounts.filter(a => allow.includes(String(a.user)))
   }
   if (account) accounts = accounts.filter(a => String(a.user || '') === String(account))
+  // A UID is never a global identifier. Legacy single-account requests remain valid.
+  if (explicitUidMode && !account && accounts.length > 1) {
+    throw Object.assign(new Error('account_required_for_uid'), { status: 400 })
+  }
   if (!accounts.length) throw Object.assign(new Error('missing imap accounts'), { status: 400 })
   const result = await (async () => {
     const propIdx = await loadPropertyIndex()
@@ -2524,7 +2579,7 @@ export async function runEmailSyncJob(opts: EmailSyncOptions = {}): Promise<any>
       await withAdvisoryLock(k1, k2, async (dbClient) => {
       await ensureEmailState(acc.user, dbClient)
       const sourceTag = mode === 'backfill' ? String(batch_tag || 'airbnb_email_import_v1') : 'airbnb_email'
-      const imap = new ImapFlow({ host: 'imap.exmail.qq.com', port: 993, secure: true, auth: { user: acc.user, pass: acc.pass }, socketTimeout: Number(process.env.EMAIL_SYNC_SOCKET_TIMEOUT_MS || 120000) })
+      const imap = new ImapFlow({ host: acc.host, port: 993, secure: true, auth: { user: acc.user, pass: acc.pass }, socketTimeout: Number(process.env.EMAIL_SYNC_SOCKET_TIMEOUT_MS || 120000) })
       const st0 = await getEmailState(acc.user, dbClient)
       const lastBeforeInit = Number(st0?.last_uid || 0)
       const uidQueryStr = (Array.isArray(uids_capped) && (uids_capped as any[]).length) ? `uids=${(uids_capped as any[]).join(',')}` : (mode === 'incremental' ? `uid=${(lastBeforeInit + 1)}:*` : `since=${from_date||''}&before=${to_date||''}`)
@@ -2602,7 +2657,7 @@ export async function runEmailSyncJob(opts: EmailSyncOptions = {}): Promise<any>
       let retryDueUids: number[] = []
       let explicitUidsPending = explicitUidMode
       try {
-        const rs = await dbq(dbClient).query('SELECT DISTINCT uid FROM email_sync_items WHERE account=$1 AND status=\'retry\' AND uid IS NOT NULL AND next_retry_at IS NOT NULL AND next_retry_at <= now() ORDER BY next_retry_at ASC LIMIT $2', [acc.user, HARD_CAP])
+        const rs = await dbq(dbClient).query('SELECT uid FROM email_sync_items WHERE account=$1 AND status=\'retry\' AND uid IS NOT NULL AND next_retry_at IS NOT NULL AND next_retry_at <= now() GROUP BY uid ORDER BY min(next_retry_at) ASC LIMIT $2', [acc.user, HARD_CAP])
         retryDueUids = (rs?.rows || []).map((r: any) => Number(r.uid || 0)).filter((n: number) => Number.isFinite(n))
       } catch {}
       while (true) {
@@ -2841,9 +2896,9 @@ export async function runEmailSyncJob(opts: EmailSyncOptions = {}): Promise<any>
                       const netVal = Number((priceVal - cleanVal).toFixed(2))
                       const statusRaw = (String((r as any)?.reason || '') === 'property_not_found') ? 'unmatched_property' : 'parsed'
                     const rawPayload = { source: 'imap', uid, message_id: messageId2 || null, header_date: headerDate2 || null, email_header_at: headerDate2 || null, envelope: JSON.stringify(envelope || {}), html: String(p2?.html || ''), plain: String(p2?.text || ''), status: statusRaw, subject: String(env?.subject || ''), sender: String(env?.from?.text || ''), account: acc.user, confirmation_code: (String(fields2.confirmation_code || '')).match(/\b[A-Z0-9]{8,10}\b/)?.[0] || null, guest_name: fields2.guest_name || null, listing_name: fields2.listing_name || null, checkin: fields2.checkin || null, checkout: fields2.checkout || null, price: isFinite(priceVal) ? priceVal : null, cleaning_fee: isFinite(cleanVal) ? cleanVal : null, net_income: isFinite(netVal) ? netVal : null, nights: fields2.nights || null, extra: { parse_ok: isCandidateStrict || isCandidateLoose, reason: (r as any).reason || null } }
-                      safeDbLog('email_orders_raw','upsert', rawPayload, { conflict: messageId2 ? ['message_id'] : ['source','uid'] })
-                      const rawRes = await pgInsertOnConflictDoNothing('email_orders_raw', rawPayload, messageId2 ? ['message_id'] : ['source','uid'], dbClient)
-                      console.log(JSON.stringify({ tag: 'STEP4_raw_upsert_done', uid, run_id: startRunId, account: acc.user, inserted: !!rawRes, conflict: messageId2 ? 'message_id' : 'source+uid', candidate: (isCandidateStrict || isCandidateLoose), failed_order: !!r.failed }))
+                      safeDbLog('email_orders_raw','upsert', rawPayload, { conflict: messageId2 ? ['message_id'] : ['source','account','uid'] })
+                      const rawRes = await pgInsertOnConflictDoNothing('email_orders_raw', rawPayload, messageId2 ? ['message_id'] : ['source','account','uid'], dbClient)
+                      console.log(JSON.stringify({ tag: 'STEP4_raw_upsert_done', uid, run_id: startRunId, account: acc.user, inserted: !!rawRes, conflict: messageId2 ? 'message_id' : 'source+account+uid', candidate: (isCandidateStrict || isCandidateLoose), failed_order: !!r.failed }))
                       insertedAny = insertedAny || !!rawRes
                     }
                     // always reinforce parse_preview from final fields, only if new value is non-empty

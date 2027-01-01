@@ -33,6 +33,17 @@ const PLATFORM_FILTER_OPTIONS: { value: PlatformFilter; label: string }[] = [
   { value: 'offline', label: 'Direct reservation' },
   { value: 'other', label: 'Other source' },
 ]
+function rawMailKey(row: any) {
+  return JSON.stringify([row.source, row.account, row.uid, row.message_id])
+}
+
+function rawMailIdentity(row: any) {
+  const { source, account, uid, message_id } = row
+  if (source !== 'imap' || (account !== null && (typeof account !== 'string' || !account.trim()))) return null
+  if (uid === undefined || message_id === undefined || (!uid && !message_id)) return null
+  return { source, account, uid, message_id }
+}
+
 export default function OrdersPage() {
   const { message } = App.useApp()
   const router = useRouter()
@@ -867,12 +878,16 @@ export default function OrdersPage() {
   }
   async function manualInsertFromEmail(rec: any) {
     try {
-      const uid = Number(rec?.uid || 0)
-      const message_id = String(rec?.message_id || rec?.id || '')
-      if (!uid && !message_id) { message.warning('缺少UID或message_id'); return }
+      const identity = rawMailIdentity(rec)
+      if (!identity) {
+        message.warning('邮件来源信息不完整，请在失败订单邮件列表核对')
+        setPreviewOpen(false)
+        openFailures()
+        return
+      }
       const pid = (rec as any).__pid || ''
       if (!pid) { message.warning('请选择房号'); return }
-      const res = await fetch(`${API_BASE}/jobs/email-orders-raw/resolve`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ uid, message_id, property_id: pid }) })
+      const res = await fetch(`${API_BASE}/jobs/email-orders-raw/resolve`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ ...identity, property_id: pid }) })
       const j = await res.json().catch(()=>null)
       if (res.ok) { message.success('已手动插入订单'); openFailures(); load() } else {
         const msg = (j?.detail ? String(j.detail) : '') || (j?.message === 'duplicate' ? '确认码重复' : '') || (j?.message === 'property_not_found' ? '房号不存在' : '') || (j?.message ? String(j.message) : '')
@@ -2049,19 +2064,35 @@ export default function OrdersPage() {
         <Button size="small" onClick={openFailures} disabled={failLoading}>刷新</Button>
         <Button size="small" type="primary" onClick={async ()=>{
           try {
-            const items = (failRows || []).map((r:any)=> ({ uid: Number(r?.uid||0)||undefined, message_id: String(r?.message_id||'')||undefined, property_id: String((r as any).__pid||'') })).filter(x=> !!x.property_id)
+            const items = []
+            for (const row of failRows) {
+              if (!row.__pid) continue
+              const identity = rawMailIdentity(row)
+              if (!identity) { message.warning('邮件来源信息不完整，请刷新失败列表核对'); return }
+              items.push({ ...identity, property_id: row.__pid })
+            }
             if (!items.length) { message.warning('请选择房号'); return }
             const res = await fetch(`${API_BASE}/jobs/email-orders-raw/resolve-bulk`, { method: 'POST', headers: { 'Content-Type':'application/json', ...authHeaders() }, body: JSON.stringify({ items }) })
             const j = await res.json().catch(()=>null)
             if (res.ok) {
-              const s = j || {}
-              message.success(`已插入 ${Number(s.inserted||0)}，重复 ${Number(s.duplicate||0)}，失败 ${Number(s.failed||0)}`)
+              const results = Array.isArray(j?.results) ? j.results : []
+              const inserted = results.filter((r: any) => r?.ok === true).length
+              const duplicate = results.filter((r: any) => r?.ok === false && r.error === 'duplicate').length
+              const failed = results.length - inserted - duplicate
+              if (results.length !== items.length || inserted !== j?.inserted || duplicate !== j?.duplicate ||
+                  failed !== j?.failed + j?.missing) {
+                message.warning('批量结果不完整，请核对失败列表')
+              } else {
+                const summary = `已插入 ${inserted}，重复 ${duplicate}，失败 ${failed}`
+                if (failed || duplicate) message.warning(summary)
+                else message.success(summary)
+              }
               openFailures(); load()
             } else { message.error(j?.message || '批量插入失败') }
           } catch { message.error('批量插入失败') }
         }}>全部插入</Button>
       </Space>
-      <Table size="small" loading={failLoading} rowKey={(r:any)=> String(r.id||r.uid||'')} dataSource={failRows} pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100] }} scroll={{ x: 'max-content' }}
+      <Table size="small" loading={failLoading} rowKey={rawMailKey} dataSource={failRows} pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100] }} scroll={{ x: 'max-content' }}
         columns={[
           { title: 'UID', dataIndex: 'uid' },
           { title: '主题', dataIndex: 'subject', render: (v:any)=> <span style={{ wordBreak:'break-word' }}>{v||''}</span> },
@@ -2078,7 +2109,8 @@ export default function OrdersPage() {
           { title: '房号', render: (_:any, r:any)=> (
             <Select showSearch optionFilterProp="label" placeholder="选择房号" style={{ width: 220 }}
               options={sortActivePropertiesByRegionThenCode(properties).map(p=>({value:p.id,label:p.code||p.address||p.id}))}
-              onChange={(pid, opt)=>{ (r as any).__pid = pid; (r as any).__pcode = (opt as any)?.label }} />
+              value={r.__pid ?? null}
+              onChange={(pid)=> setFailRows(rows => rows.map(row => row === r ? { ...row, __pid: pid } : row))} />
           ) },
           { title: '操作', render: (_:any, r:any)=> (
             <Space>
@@ -2128,7 +2160,7 @@ export default function OrdersPage() {
             key: 'current',
             label: `本次导入失败（${previewFailures.filter((x:any)=> String(x?.status||'') !== 'resolved').length}）`,
             children: (
-              <Table rowKey={(r:any)=> String(r.uid||'') + String(r.subject||'')} dataSource={previewFailures.filter((x:any)=> String(x?.status||'') !== 'resolved')} pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100] }} size="small" scroll={{ x: 'max-content' }}
+              <Table rowKey={(r:any)=> rawMailIdentity(r) ? rawMailKey(r) : JSON.stringify([r.uid, r.subject, r.date])} dataSource={previewFailures.filter((x:any)=> String(x?.status||'') !== 'resolved')} pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100] }} size="small" scroll={{ x: 'max-content' }}
                 columns={[
                   { title: 'UID', dataIndex: 'uid' },
                   { title: '主题', dataIndex: 'subject', render: (v:any)=> <span style={{ wordBreak:'break-word' }}>{v||''}</span> },

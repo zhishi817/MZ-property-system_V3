@@ -1,5 +1,122 @@
 # Change Release Ledger
 
+## CRL-20270102-001 — MZ-202 多邮箱同步隔离与失败订单邮件手动入库
+
+- **Repository:** `root`
+- **Status:** blocked，隔离空库真实失败列表返回 500，待后端与固定 QA 复核。未提交、未发布。
+- **Request:** 保留腾讯邮箱，隔离新增 Gmail 与既有邮箱的同步、日期定位和同 UID 失败邮件，避免选房串行及重复建单。
+- **Outcome:** Gmail 默认关闭。启用后按账号选择服务。失败邮件单条、批量处理保留行归属，不能唯一确定时拒绝操作。
+
+### Implementation
+
+- 原实现使用同一 IMAP 主机和跨账号 UID 唯一键，旧网页单条请求缺账号。候选按账号路由，迁移改为来源、账号和 UID 组合唯一，旧空账号另保留约束。保留 Message-ID 与确认码去重。刷新后清除选房，避免沿用旧选择。
+
+### Files / Areas
+
+- `backend/src/modules/jobs.ts`、`frontend/src/app/orders/page.tsx` — 账号、同步、补录与选房。
+- `backend/scripts/migrations/20270101_mz202_raw_account_uid.sql` — 新增迁移，生产尚未执行。
+- `backend/scripts/tests/test_mz202_imap_routing.cjs`、`backend/scripts/tests/test_mz202_raw_account_pg.cjs`、`frontend/scripts/order-email-recovery-browser-qa.cjs` — 新增三个独立专项。
+- `docs/business/11-MZ 功能地图.md`、`docs/feature-regression-registry.md`、`docs/change-release-ledger.md` — 功能边界、FR-014 与当前登记。
+
+### Impact / Dependencies
+
+- Root Dev `5dfdfe0a4edf598873a1e758728efb22393126f0`。沿用 FR-014，无 App、权限、依赖、旧测试、CI 变更。新增 Gmail 独立配置与显式开关。迁移前备份及核查冲突，首次对账、启用、回放均另行审批。无凭据或实际邮件入库到代码和证据。
+- 回退先关闭新增账号并暂停相关导入。若已存在同 UID 跨账号行，不能直接恢复旧唯一键，先核对数据和备份，再单独审批回退。
+
+### Validation
+
+- MZ-202/qa-joint-2352 与 frontend-pg-regression：旧网页 0/1，缺账号触发 409，新网页 1/1。合成环境单条及批量共三行归属正确，重复确认码未增单。
+- 2027-01-02 本地分项：Root 18/18、65/65，后端 60/60 含独立空库 1/1，PDF 跳过。Web lint、416/416、构建 96/96，App Dev edf7a01f 配对 167/167、1197/1197。未跑一键或 Hosted CI。首次台账检查混入构建输出和临时监听设置，恢复后再次核准范围。
+- 另用真实本机登录及身份回读均 200。标准空库加本次迁移两次、按 jobs.ts 现有补列准备后，GET /jobs/email-orders-raw/failures 返回 500。查询要求的 email_orders_raw.cleaning_fee 缺失，旧 Dev 查询也引用此列，网页专项的最小表显式含该列。仅确认本机初始化缺口，不推断生产结构。证据 MZ-202/ops-jan02/http.log。
+- MZ-202/ops-jan02：模拟 IMAP 路由 1/1、私有 PG 迁移及重复处理 1/1、网页 1/1。保留网络守卫误拒本地 socket 的首次环境失败，精确限定本轮套接字后通过。三项独立执行，不计入 CI。网页使用合成会话与真实路由末端，未覆盖登录中间件和下游调度。未连真实 Gmail、生产或共享 Dev。正式分项以同目录 results 为准。
+
+### Release Attempts
+
+#### RA-20270102-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20270102-001`
+- Selected CRL identities: `root/CRL-20270102-001`
+- Intended action: `push` feature branch only
+- Branch: `codex/mz202-email-recovery-jan02`
+- Base: `origin/Dev@5dfdfe0a4edf598873a1e758728efb22393126f0` fetched at 2027-01-02 00:33:13 AEDT.
+- Candidate patch SHA-256: `0f63734c0b5ebe3e77862e23889012ab3aea77e737c8837879dbc91c62acdd8a` (repository content_patch_sha256).
+- Commit SHA: `3035b8795a44d74c1da08fcb3d9040122530e6a8`
+- Dependencies: none
+- Required validation: `PASS` MZ-202/ops-jan02 local component gates and three standalone checks as recorded above. Follow-up backend-0022 confirms both versions lack cleaning_fee on bare initialization. With the existing numeric column represented in the synthetic fixture, login/me and list returned 200 for two accounts. No production verification or Hosted CI claimed.
+- Shared-hunk review: `PASS` FR-014 retained. Nine paths and 60 non-ledger hunks match the approved freeze eac89679ca4a8803545f5d5f52b133768958a991ae400019da1c40670f5e6ba5.
+- Generated-file review: `PASS` no generated outputs, credentials, private data or unrelated files staged.
+- Technical state: `committed` locally. Feature push pending. No PR, merge, deployment, migration, Gmail activation or replay.
+- User authorization: `approved-for-push` Miranda 2027-01-02 00:30 AEDT via DQM, only this frozen MZ-202 scope to an independent feature branch.
+- Independent review: `GO` fixed QA final review reported by DQM for the frozen content and fixture clarification.
+- Action conclusion: `GO`, blockers: none for this feature branch push subject to exact range audit. Bare database initialization remains a separate limitation.
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** 已核新增一份迁移、三份独立测试，仅临时索引纳入上述范围。无其他新增文件。
+- `backend/scripts/migrations/20270101_mz202_raw_account_uid.sql` — SHA-256: `9526b47e5317c3a07313f594e305aafca626f2d4f1fd0334a2ea091e7ad4c4ba`
+- `backend/scripts/tests/test_mz202_imap_routing.cjs` — SHA-256: `c1cff28ba60986f76fb4e21c7804a809b7494fa8a9766cb8ef5614bf4f2fa157`
+- `backend/scripts/tests/test_mz202_raw_account_pg.cjs` — SHA-256: `22d383bb7e12f7fe7bc609479fb916e03d5ec1d9c991c5ae26c883844fa604b1`
+- `backend/src/modules/jobs.ts` — SHA-256: `005b4e1a95320eb04fb23de09106b453fd861eb015f6debea8b0390f6124d2cf`
+- `backend/src/modules/jobs.ts` — SHA-256: `034cfdd9c285fe16fa224848defdf0919d6d6b4e87d93fde8933de24575fd7a4`
+- `backend/src/modules/jobs.ts` — SHA-256: `03f797057ef9803550f18263a942fee588b79bf3593f57d41cf25f26a29f3edb`
+- `backend/src/modules/jobs.ts` — SHA-256: `0a5d344a83f50998db5261d4e4efad18bd6b466e9bbdbdcc9176c2d4006b45ca`
+- `backend/src/modules/jobs.ts` — SHA-256: `0ae4748b13f34c84d844aa0b2228ebad62227435fa738b30a7321d9113c65bf1`
+- `backend/src/modules/jobs.ts` — SHA-256: `19dcd616170b7370b6c8a66ffd0cb4eee1ab38320e1fc69598d4565071d436ad`
+- `backend/src/modules/jobs.ts` — SHA-256: `1a4df2d2946ad1ea9026c4d1b6f811468ac3e79184b8eb36e82d9fafaecfccc9`
+- `backend/src/modules/jobs.ts` — SHA-256: `2124d9d737d79150f3ceecc933ec06f2d6b8ad6ba09155b08ee24640af906a72`
+- `backend/src/modules/jobs.ts` — SHA-256: `21e4713b6fec6a0c3a49c7788405465d56e22ae77015987fe7848126ff22f84e`
+- `backend/src/modules/jobs.ts` — SHA-256: `3b7f8ad576013e7cab6f8432cb65502f394426f01feb08cc4311708512c54b0f`
+- `backend/src/modules/jobs.ts` — SHA-256: `3d83f520ae46451f3ecb663596c29b767d4eba2c9a49e10eeca7739479616262`
+- `backend/src/modules/jobs.ts` — SHA-256: `3eaedcc6f194a7ee655578af91a18ff4824812c993ac17b30e937b86ffa8aed8`
+- `backend/src/modules/jobs.ts` — SHA-256: `42e7ec0e0fd4ca16ae8390cc5b2cd6618de67203464edf8760ea24ef965bca79`
+- `backend/src/modules/jobs.ts` — SHA-256: `48b1c71fa597650b442079667397ba2c8a89d5e8d9faa871bfffee442c93fe08`
+- `backend/src/modules/jobs.ts` — SHA-256: `5358990767d6a161a762d62a686429bb2b22f804f5a184c8fc252a9c96ffedb0`
+- `backend/src/modules/jobs.ts` — SHA-256: `586bc0342656a8267146ea1ebde8214068be98c710c2c06ca1944965155dd407`
+- `backend/src/modules/jobs.ts` — SHA-256: `5aeef2e6037a6c9bbf9b88dd2ae2d1fdc9a5bd67a1abdd6438c104c28ecda863`
+- `backend/src/modules/jobs.ts` — SHA-256: `5b0021b0b560849a9c6bcde6471cf6eb5b6530e1f8a8e1c8d656421678fa4268`
+- `backend/src/modules/jobs.ts` — SHA-256: `6afc9c0d920e5b47235b05290670c403777087acad05446add5b8431a41bcab4`
+- `backend/src/modules/jobs.ts` — SHA-256: `73c605b51fc1bbdc5a40b7c33ff1fb33c551c6f62038a7ffa8397d5156b0603a`
+- `backend/src/modules/jobs.ts` — SHA-256: `7847948a23812fdd518b21efaa7d4b2887770b060cad1231cfe4fdb9aa47bff3`
+- `backend/src/modules/jobs.ts` — SHA-256: `7876a7fdd4674e76deb6aeb2fef8a41bdf1f7669ba315d838c9a9449f99964b2`
+- `backend/src/modules/jobs.ts` — SHA-256: `80619919a95bad95fddddfb8e95901f8b88de7c6abbfc6c55371a2ebef3b0173`
+- `backend/src/modules/jobs.ts` — SHA-256: `8e2dc276c0346e2853ddd5af5068d453d5382ec3daac737c61ca71ea224d4174`
+- `backend/src/modules/jobs.ts` — SHA-256: `91a250621829aff977c6f3f3cde2da103eb483c279d7097efd2ff79c18489ac0`
+- `backend/src/modules/jobs.ts` — SHA-256: `ac0f3e5ffd18c601968bd65a28b4997d9ea4bfbce72573020e0dc8e5a091f345`
+- `backend/src/modules/jobs.ts` — SHA-256: `b28e2651827fe9764b08c48f660672670f561834fd1d7f862f773e2b2650afc5`
+- `backend/src/modules/jobs.ts` — SHA-256: `c1f9f2a6be32fca6d85444a851379e6460607b3aa2ee8526a82a433f4375143c`
+- `backend/src/modules/jobs.ts` — SHA-256: `c3ae27e0b77379848103905c336b2bed42d8e7bc3a0bc8acb1fb55a0ed95c706`
+- `backend/src/modules/jobs.ts` — SHA-256: `c42b8baca0e8fed357e3fa15803673ebf86acb420576306d85d44adc293f3ece`
+- `backend/src/modules/jobs.ts` — SHA-256: `c5955a0156957158c89ebee8a959451e1b9516fd7508c6cbc424258218590c23`
+- `backend/src/modules/jobs.ts` — SHA-256: `c6fa4033b08bd43024dadc003419f266ea3df0df3846991c5a9d34fd2afc368e`
+- `backend/src/modules/jobs.ts` — SHA-256: `c9209b3731a7b902733dbcb09c4cb7e7ff8ae80c092cb7df7b9201218862c09a`
+- `backend/src/modules/jobs.ts` — SHA-256: `c98757fd5175d2b8fc69a7e03581f63b6e7bf752d4e6b7c5e9731d03ef81e463`
+- `backend/src/modules/jobs.ts` — SHA-256: `cc4453ccf101f7dede447f11e8ee43fa8fb96524bf09a86051108ec8167cf57e`
+- `backend/src/modules/jobs.ts` — SHA-256: `d7300dd1b878cd68e8db55a528b27cf37055ff14c92ac913354ed30b2105b7db`
+- `backend/src/modules/jobs.ts` — SHA-256: `db4a48c40653daf642a5d6dce64d5ed878da700f674c0fded5c20e027a5efc72`
+- `backend/src/modules/jobs.ts` — SHA-256: `dd6b0f230c6605ec69d1e5eee896c3035355e4c1c5cc1a324146937e6a67dbbe`
+- `backend/src/modules/jobs.ts` — SHA-256: `e8f5efea8a73704d37f04fbde980a98fe692a568bc377f1d13750f2788111edd`
+- `backend/src/modules/jobs.ts` — SHA-256: `ed78df6b635e8e37d7545ae397017bad8cda6ef8b9dd88d9c91701c0656e8f64`
+- `backend/src/modules/jobs.ts` — SHA-256: `f233360f8b662a20763435168ed9ea058e8180b48ac7f68cd01fd0fc3b27c7f3`
+- `backend/src/modules/jobs.ts` — SHA-256: `f978680842c0bc490994d281955c5b7365b9db75560daca44a37ba9fb30a9ede`
+- `backend/src/modules/jobs.ts` — SHA-256: `fbcfab0e1961a7092ac156cf48f3008441b3c53b4ae82981c5209c6864bda285`
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `9c69a00dd29ba0bfb63812bc8bba114372f274751194890b6412987027b3f57f`
+- `docs/feature-regression-registry.md` — SHA-256: `802c4867d4509d444adc59c5c6c9b6144fe45bfb16e88d52ef6b4e6571bc6f9c`
+- `docs/feature-regression-registry.md` — SHA-256: `95431ab018a2c6f4df9cfeec7e378cb2eca18a556be72559d54f492e82a41c31`
+- `docs/feature-regression-registry.md` — SHA-256: `c6aa0d7a11c880694805a6ccc1ffa93b9b4d541205596bc2105544d9f0bdaa5d`
+- `docs/feature-regression-registry.md` — SHA-256: `dc5606f131a3b285d69cd7751b08011522dc36409e869702b3f1e4978e63225a`
+- `frontend/scripts/order-email-recovery-browser-qa.cjs` — SHA-256: `6a055cbbe0ad90aa64bc635746ea0de93b53c92d2f1f9ce7f7d7ab6588a83e38`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `06e95ec28cd1d3fd8b4cf3f99801538e7b50312149affd59efa9c3cefdb6ee7e`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `167b0c3f57f8a174a1743f60a9dbcdc26ffdc66329e73130bafeefcfbb437378`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `2e118639b925c620a01ca0c1e2c3a1ff8e3e99f93464ccefd9c270bacc7d0fdf`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `37c0567b1c3ef1fccd870c7679a247d3a60eeef26da5f70fcc4562d2dc9f30a4`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `3e84db5438aa5cfdac63e4890f040ebd7e2de35effae7557a8914eb40a7f6eb8`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `4043e8c8e394ea871f2af36afd0cab890d645bba248a640ce17274fd92a9917c`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `8bb957c36309dd24584842f910f9a62d101d03f382b20b5230f79e4bc2e5f2b2`
+- `frontend/src/app/orders/page.tsx` — SHA-256: `d526000f13e70b94db01356d6d4dad5f3a3412718734beb523b5cb7ffc3b6209`
+
 ## CRL-20270101-003 — MZ-169 官网公开房源查询合同测试跟进（PR #499）
 
 - **Repository:** `root`
