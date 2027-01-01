@@ -1,5 +1,40 @@
 # Change Release Ledger
 
+## CRL-20270101-003 — MZ-169 官网公开房源查询合同测试跟进（PR #499）
+
+- **Repository:** `root`
+- **Status:** in-progress，等待独立复核，尚未提交或推送本次修正，未合并、未发布。
+- **Request:** Miranda 2027-01-01 17:15:31 AEDT 批准只修这条断言，复验通过后推送至现有 #499 分支。
+- **Outcome:** 对官网查询同时要求明确未归档且已发布。原业务 SQL 和既有三态回归不变。
+
+### Implementation
+
+- #499 原 head `df45b6ac492352061db050c781edc580a62c6a41` 的旧断言只匹配 COALESCE 表达式。现仅替换第 334 行，检查 WHERE 中的 archived = false 与 is_published = true，紧接 ORDER BY。保留其余断言和业务代码。
+
+### Files / Areas
+
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — 一处断言，文件 SHA-256 `a95903e700ceb8b144f5210a5117aebb972ab4966aaf7950e8599d9caa63a7f7`。
+- `docs/change-release-ledger.md` — 仅本条。
+
+### Impact / Dependencies
+
+- 关联 root/CRL-20261223-002 和 FR-073，保留原 RA-20270101-001。按现有 PR head 增量审查。无功能地图、用户操作、权限、依赖、数据结构或 CI 变更。
+- 风险为 SQL 文本变化需再次核对测试。回退仅撤销本次测试及对应登记，原断言将再次失败。
+
+### Validation
+
+- 原版官网专项 exit 1，定位到第 334 行。后端 Node 26 修正后完整专项 exit 0，MZ-169 独立回归 1/1（6 种状态），隔离 PostgreSQL 九种组合仅明确未归档且已发布一组可见。
+- 本机独立 Node 22.18.0 运行 `bash scripts/ci/run_guest_site.sh` exit 0，官网 21+13+26 共 60/60，管理端 16/16，后端三个合同、迁移源检查和 PostgreSQL 16 私有套接字测试通过。证据见 batch10-20270101/guest499-diag 与 guest499-gate。新 head 的 Hosted CI 尚未运行。
+
+### Release Attempts
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none. Only the existing test and this ledger entry are selected.
+- `backend/scripts/tests/test_guest_site_contact_messages.ts` — SHA-256: `9ced591358a4893192b27c275153e3c43d71f645c78c882aebcfe4711f56aea0`
+
 ## CRL-20270101-002 — MZ-189 任务安排回归跨月选择原样本日
 
 - **Repository:** `root`
