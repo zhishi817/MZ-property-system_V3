@@ -10,7 +10,7 @@ import TableRowActions from '../../components/TableRowActions'
 import { PROPERTY_REGION_ORDER, cmpPropertyCode } from '../../lib/properties'
 import { PROPERTY_PAYABLE_SETTLEMENT_DUE_LABEL, hydratePropertyPayableTemplatesForForm, normalizePropertyPayableTemplates, propertyPayableCategoryLabel, propertyPayablePaymentTypeLabel } from '../../lib/propertyPayables'
 
-type Property = { id: string; code?: string; address: string; type: string; capacity: number; region?: string; area_sqm?: number; landlord_id?: string; wifi_ssid?: string; wifi_password?: string; created_at?: string }
+type Property = { id: string; archived?: boolean | null; code?: string; address: string; type: string; capacity: number; region?: string; area_sqm?: number; landlord_id?: string; wifi_ssid?: string; wifi_password?: string; created_at?: string }
 const REGION_FILTER_OPTIONS = [
   ...PROPERTY_REGION_ORDER.map((value) => ({ value, label: value })),
   { value: '未分区', label: '未分区' },
@@ -68,7 +68,7 @@ export default function PropertiesPage() {
   async function load() {
     const requestId = ++latestPropertiesRequest.current
     const includeArchived = showArchived
-    const rows = await getJson(`${API_BASE}/properties?include_archived=${includeArchived ? 'true' : 'false'}`)
+    const rows = await getJson(`${API_BASE}/properties?include_archived=${includeArchived ? 'true' : 'false'}&include_pending_review=true`)
     if (requestId !== latestPropertiesRequest.current) return
     const arr = Array.isArray(rows) ? rows : []
     setData(includeArchived ? arr : arr.filter((p: any) => !p.archived))
@@ -210,7 +210,13 @@ export default function PropertiesPage() {
     setCreatedAtSortOrder(activeSorter?.field === 'created_at' ? activeSorter.order : undefined)
   }
   const columns = [
-    { title: '房号', dataIndex: 'code' },
+    {
+      title: '房号',
+      dataIndex: 'code',
+      render: (code: string | undefined, record: Property) => record.archived === null
+        ? <Space>{code}<Tag color="warning">待核查</Tag></Space>
+        : code,
+    },
     { title: '地址', dataIndex: 'address' },
     { title: '房型', dataIndex: 'type' },
     { title: '分类', dataIndex: 'biz_category', render: (v: string) => v === 'leased' ? '包租房源' : (v === 'management_fee' ? '管理费房源' : '-') },

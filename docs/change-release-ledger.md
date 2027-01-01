@@ -1,5 +1,110 @@
 # Change Release Ledger
 
+## CRL-20270101-002 — MZ-189 任务安排回归跨月选择原样本日
+
+- **Repository:** `root`
+- **Status:** in-progress，独立本地候选待固定 QA 复核，未暂存、提交、推送或发布。
+- **Request:** Miranda 2027-01-01 14:44:44 AEDT 批准仅修正既有 MZ-189 浏览器测试的跨月选日操作并复验。
+- **Outcome:** 从可见日历月份翻到原样本月份，再点击原日期 2026-12-22。原三次冲突、站内通知和页面提示等断言均保留。
+
+### Implementation
+
+- 旧用例直接寻找目标日期。2027 年 1 月面板没有该日，点击超时。现读取面板当月日期格的年月，按与 BOARD_DATE 的月差点击上月或下月，当前月匹配则不翻页。保留页面时钟、样本、超时、原日期点击和全部断言。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/taskCenterInspectionConflictDisplay.test.ts` — 仅在原第 280 行前插入 8 行。SHA-256 `d7a5d5315acf03b008b5be2aacbe1a39d66b0eae9baf58f321bf17520d2ed881`。
+- `docs/change-release-ledger.md` — 仅本条。
+
+### Impact / Dependencies
+
+- 关联 FR-059、root/CRL-20261221-002、root/CRL-20261222-005。MZ-070 共用 Web 检查受阻，本候选不含其代码。
+- 功能地图无影响。仅测试准备步骤变化，M05 入口、业务、权限、API、数据库、配置、CI 与依赖不变。合成数据和回环服务，无真实凭据或客户数据。
+- 风险为日期控件 DOM 变化导致定位失败。回退只撤销本条及上述八行，跨月时将恢复原超时。
+
+### Validation
+
+- 运维独立副本，Dev `4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc` 文件清单 1254/1254 相符，无 Git 元数据。去掉新增行后与原文件逐字节相同。
+- Vitest 1.6.1 定向运行同一文件。原版 1 条失败 exit 1，原第 280 行点击等待 30 秒超时，未到业务断言。候选 1/1 exit 0。
+- `tsc --noEmit --incremental false` exit 0。独立运行副本执行 `npm test -- --api.host 127.0.0.1 --api.port 45089 --api.strictPort`，仅副本关闭 Vite WebSocket，原 workspace 与覆盖率阈值不变。81 文件 414/414，exit 0。
+- 前两次全量尝试保留。仓外配置未找到串行分组且临时路径含空格，411/414。显式指定工作区后发现 Vite 监听 *:24678，主动停止，退出 0 不计通过。最终以 complete.log 为准。
+- 证据目录 `MZ-189/frontend-crossmonth-20270101T144913+1100/`，非台账统一差异 SHA-256 `ed040658cdb7da120f2d6d212e80652288cd1702d4534b7d36e8899512d5cb95`。未验证联合候选、Hosted CI 或发布。
+
+### Release Attempts
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** none after isolated index review of the test and this ledger only. Original candidate has no Git index.
+- `frontend/src/app/task-center/taskCenterInspectionConflictDisplay.test.ts` — SHA-256: `e9c05759b56dcae32ab0d57ea0c3556123645beaeb63093893af06fde34b7fea`
+
+## CRL-20261222-006 — MZ-143 区域检查行按卡面清洁员相邻显示
+
+- **Repository:** `root`
+- **Status:** in-progress；固定 QA 已完成区域行显示与拖放保存专项，并独立绑定补强后的唯一新增区域回归，确认坏页 1/1 红、返工页 1/1 绿；隔离临时 index 的正式 pre-commit 已 GO（6 路径／7 个非台账 hunk），独立 release review、commit 授权、Hosted CI、推送、合并及部署均未完成，真实 Git index 未暂存
+- **Updated:** 2026-12-22 23:50 AEDT
+- **Request:** 后台 `/task-center` 的普通 `region` 检查行内，同一位卡面清洁员的任务应相邻显示，不得因源顺序交错而在同一检查员行内分散；不得跨检查员行归拢，也不得改变原拖放保存语义、派工、任务身份或业务顺序。
+- **Outcome:** 候选把普通 `region` 行纳入既有的卡面清洁员显示投影；只在同一检查员行内让同一位卡面清洁员的卡相邻，保留急单、清洁顺序、筛选、刷新与窄屏显示。显示投影不迁移真实任务、不跨检查员行，拖放保存仍使用原任务身份与原业务顺序语义。
+
+### Implementation
+
+- Previous behavior: 普通 `region` 行按源卡顺序直接排版；当同一清洁员的卡被其他清洁员卡隔开时，页面仍会交错显示。既有 `final_group` 的相邻显示投影没有覆盖该行型。
+- New behavior: 对有检查员身份且不是完成行的 `region` 行，按卡面实际显示清洁员在本行内形成显示投影；投影只改变视觉邻接，不跨行、不改任务来源、卡面身份、状态、急单标记、清洁顺序、筛选或刷新结果。
+- Key decision: 区域行的视觉分行位置与“内容是否发生显示投影”绑定；拖放时继续按原任务集合和既有保存合同还原顺序。固定 QA 已核对四卡首行两个落点和七卡第二视觉行落点，实际保存顺序与旧版相同。
+
+### Files / Areas
+
+- `frontend/src/app/task-center/page.tsx` — 普通 `region` 检查行启用同一行内的卡面清洁员显示投影，并保持区域行拖放保存位置语义；SHA-256 `d1fb544b6f5aa342bc23a08bdad7353d6e17fa4dab2be552ffa4426d9067db10`。
+- `frontend/src/app/task-center/taskCenterRegionInspectorCleanerDisplay.test.ts` — 本单唯一新增区域行实际页面回归；覆盖同一检查员行内相邻显示、不同检查员不串行、急单／清洁顺序、筛选、刷新、窄屏，以及第二视觉行拖放后一次 loopback 保存的完整顺序；SHA-256 `a8014dbe763a061665350481e92eb8a83d975fb2798ef747acc0609974b309c6`。
+- `frontend/vitest.workspace.ts` — 把唯一新增区域行回归登记到既有任务中心浏览器串行组；SHA-256 `4598719580458f740f7763a104d7c3e6ee3bd0e98fa003eca3dcedd002ac38ce`。
+- `docs/business/11-MZ 功能地图.md` — M05 补记普通区域检查行的显示投影及不改变原保存语义的边界。
+- `docs/feature-regression-registry.md` — FR-063 登记显示、不跨检查员、原保存语义和 tracked 覆盖缺口。
+- `docs/change-release-ledger.md` — 本单范围、固定 QA 证据、未验项和发布边界。
+
+### Impact / Dependencies
+
+- Function map: 更新 M05「清洁日历、每日清洁、派工」的既有任务安排显示边界；不新增入口、角色、权限、数据源、状态、操作或闭环。
+- API、后端、数据库、迁移、权限、配置、package、lockfile 与依赖：无变化。
+- Related units: `root/CRL-20261218-001` 继续记录已进入当前基线的既有 MZ-143 生产卡型相邻显示跟进；本单是普通 `region` 行的新候选，不覆盖或改写该历史单元。
+- Base: Root Dev `4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc`；本地 `HEAD` 与 `origin/Dev` 一致。真实 index 为空，原工作区只有本单三条非台账路径。
+
+### Validation
+
+- 固定 QA 对补强前的三路径完成区域行显示 6/6、拖放保存 3/3，以及新增区域行回归与既有 `final_group` 回归 2/2，均 exit 0、0 跳过；旧版新增区域行回归 1/1 因交错顺序断言失败。证据：`mz143-七卡第二视觉行固定QA返工复验.md`，SHA-256 `0c991364d2831e1bbc9f7a89f76e65f791347051a51f92b434877af1969d9f26`。该回执绑定的是补强前测试，不能替代新测试指纹的独立复核。
+- 经 Miranda 23:40 授权，前端只在同一新增测试内补入第二视觉行拖放保存断言，业务页和 `vitest.workspace.ts` 未变，仍只有 1 个 `it`。首轮错误业务页对同一新测试 1/1 在完整保存顺序断言处失败、exit 1；当前候选 1/1、exit 0，与逐字节未改的 `final_group` 回归合跑 2/2、exit 0，TypeScript exit 0。证据：`mz143-唯一区域用例第二行保存断言交接.md`，SHA-256 `5384fb159abf11b848b9d42d11d79a66644223d22a5bd2b484c8969d0aaf98e8`。
+- Tracked 区域行回归现在实际等待目标行形成 3/3/1 三个视觉行，把独立合成 X 卡拖到第二视觉行空白处，只允许一次 loopback `save-board`，并把合并卡来源折叠后核对 `A1 A2 B1 A3 C1 X B2 B3` 与 `item_order` 1–8；0 非预期写入、0 外部请求、0 pageerror。
+- 已核实的第二组样本只覆盖前五张；其余四张缺原始逐卡角色／状态字段，未纳入结论，不宣称全部同类样本通过。
+- Miranda 于 2026-12-22 23:40 AEDT 已批准只在同一新增区域行测试内增加拖放保存检查；前端完成该唯一测试补强，运维没有改业务或测试。固定 QA 随后独立绑定新测试 SHA-256 `a8014dbe763a061665350481e92eb8a83d975fb2798ef747acc0609974b309c6`：首轮坏页 1/1 在 Fake 200 和成功提示后的完整顺序断言失败、exit 1；返工页 1/1 通过、0 跳过、exit 0，0 非预期写请求、0 外部尝试、0 pageerror，Next 与租约均正常释放。证据：`mz143-唯一区域用例第二行保存固定QA复验.md`，SHA-256 `8a1a232ace4f69a5f8ca880bf3a6f79a0a2b53cd5000fb12458bc0d274db0b34`。
+- `python3 scripts/audit_change_release_ledger.py --pre-commit --repo root --crl CRL-20261222-006`（`GIT_INDEX_FILE` 指向本单隔离临时 index）— exit 0，6 个精确路径、7 个非台账 hunk，仓库边界、CRL 身份、路径覆盖、无未跟踪遗漏及 hunk 指纹均 PASS；真实 index 保持为空。
+- `python3 scripts/audit_feature_regression_registry.py` — exit 0，57 个 FR、383 条测试映射；`python3 scripts/audit_change_release_ledger.py` — exit 0，6/6 当前变更路径已记录；`git diff --check` — exit 0。
+- 临时候选排除本 ledger 的补丁 SHA-256：`6fa8d52b43d74eeaf898675ce1d6feccc595ba8c5a7a6b0b134fd13e4ec4f699`。正式 Fast／Full、production build 与 Hosted CI 本轮未运行；按 DQM 指示不重复启动已由固定 QA 释放的浏览器资源，也不把开发／QA 定向结果扩大为全量门禁。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared` in an isolated temporary Git index only；真实 Git index 保持为空，未实际暂存。
+- **Untracked review:** `none` in the temporary index；唯一新增测试已作为本单精确路径纳入临时候选，真实工作区仍保持未跟踪以便不改变原 index。
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `a0618a6cf12ea0b2ca67170ce1d336ff5380f418a5f6705e8b56b52ee3f6ac0c`
+- `docs/feature-regression-registry.md` — SHA-256: `c5616c94960b61dcbe82f9615d45fff7b254d8523a5273f629acc5c49c3d94d0`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `859f3b447558fdd01a28ea3d212bc3460ee43ab4c011f6ccbcacb4438957402b`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `8da13e0b2d65e8b6a2f22d791ab025f5215a8851ba5895739fe4a251a70eebd3`
+- `frontend/src/app/task-center/page.tsx` — SHA-256: `c5043f7c1bd892261255a71884e458e1e0c567f5cd142f593b747d5405553453`
+- `frontend/src/app/task-center/taskCenterRegionInspectorCleanerDisplay.test.ts` — SHA-256: `93b05c90a37adccad2c1c9a8e3d7d10105c3f464a5bfd6d924bfdd165958094c`
+- `frontend/vitest.workspace.ts` — SHA-256: `be1cae3a21379658fdff0c59907b803d767f437bae071d236e1dfe53592a38a7`
+
+### Release Attempts
+
+- None yet. 本轮未选择 commit、未建立精确 staged candidate，也未取得 commit／push／merge／deploy 授权。
+
+### Risks / Release Notes
+
+- Tracked 区域行回归现已保护显示、不跨检查员、急单／顺序标签、筛选、刷新、窄屏，以及第二视觉行拖放后一次 loopback 保存的完整顺序；固定 QA 已独立绑定该新测试指纹。它不证明真实后端持久化或生产数据，正式提交门禁及独立 release review 仍是提交前硬条件。
+- 真实账号、生产数据、正式后端、Hosted Fast／Full、提交、推送、合并和部署均未验证；真机对本后台网页专项不适用。
+- Rollback: 仅整体撤销本单三条非台账路径及 CRL-006／FR-063／M05 对应记录；不改 `root/CRL-20261218-001` 或其他历史记录。回退显示候选不会自动恢复任何外部数据，本单也没有写入正式数据。
+- Sensitive-information review: 公开候选只含合成 `TEST-` 数据、相对仓库路径、文件指纹和脱敏回执名；不记录人员姓名、本机绝对路径、客人内容、凭据、令牌、密钥或正式数据。
+- Git state: uncommitted; real index unstaged.
+
 ## CRL-20261222-002 — MZ-191 维修待办卡响应式控件收缩
 
 - **Repository:** `root`
@@ -243,8 +348,8 @@
 ## CRL-20261222-001 — MZ-190 已挂钥匙目标身份与跨日防误点
 
 - **Repository:** `root`
-- **Status:** fixed QA independently verified the exact eight-path paired browser／PostgreSQL candidate; temporary-index pre-commit and isolated Root Fast／Full passed; final document-adjusted independent release review pending; not committed, pushed, merged or deployed
-- **Updated:** 2026-12-22 11:16 AEDT
+- **Status:** fixed QA independently verified the paired candidate and the exact 2026-12-24 test-date follow-up; the two-path temporary-index pre-commit and approved itemized local checks passed; the one-click Fast／Full commands were not run for this follow-up; technically GO for local commit only, but not committed, pushed, merged or deployed
+- **Updated:** 2026-12-24 15:48 AEDT
 - **Request:** 后台 `/task-center` 的纯入住卡在「已挂钥匙」附近显示本次房源短码和卡自身入住日；同房还有另一张未挂钥匙入住卡时二次确认，取消零写入，确认后只保存当前卡任务 ID。已成功挂钥匙后只允许用该次响应的精确回执安全撤销同一卡；缺回执、身份／日期不明、冲突或结果未知必须关闭写入或刷新服务器状态，不自动重试、猜日期或覆盖他人操作。不得改变提前挂钥匙、权限、排班、状态、日期或其他卡，也不得把防误点候选当作历史事故根因。
 - **Outcome:** 任务详情从当前卡的 `property_code`／同页已授权房源目录和 `task_date` 形成可读目标；勾选时复用现有同权限 `GET /cleaning/tasks` 读取有效活动任务。同房另一张活动入住卡即使日期不可读也会提示「日期未读取」并要求确认；当前目标任务、房源或日期不明确，以及读取失败／载荷无效，均保持未勾选。统一保存只接收本次成功 `set_keys_hung` 响应返回的同任务回执；同一卡撤销携回该回执，缺回执的服务器已挂钥匙状态只读。409 会废弃失效回执并刷新，未知结果保留原回执但仍刷新，两者均不自动重试。
 
@@ -285,7 +390,7 @@
 - 环境：Node 20.19.4 arm64、Vitest 1.6.1、Playwright 1.58.2；全部业务样本为 `TEST-` 合成数据、API 仅 loopback；没有连接生产、数据库或真实任务。
 - 固定 QA 已在精确八路径候选上独立完成真实 Chromium 保存到隔离 PostgreSQL：页面 5/5、PG 1 个场景／3 个守卫结果均 exit 0；端口已释放。未验证：真实账号／真实后端全量任务规模、窄屏、Hosted Fast／Full、production build、最终提交前独立发布审查、提交／推送／合并／部署。不得把本地防误点测试记为历史 21／22 日状态变化根因或整体事故结论。
 
-### Staged Commit Scope
+### Historical Staged Commit Scope — 2026-12-22 paired candidate
 
 - **Repository:** `root`
 - **Status:** `prepared`
@@ -330,7 +435,7 @@
 - `frontend/src/app/task-center/page.tsx` — SHA-256: `1c483e2037fb2560c9bbb1ad60afa66cfacbd4da60766e442a4d08d8d4f19c23`
 - `frontend/src/app/task-center/taskCenterInspectionUndoConflict.test.ts` — SHA-256: `f5ba89c074edb4983f5778920964035ea09ee9f3b3771644cd4683650d297a2b`
 - `frontend/src/app/task-center/taskCenterKeysHungGuard.test.ts` — SHA-256: `5fea817fd19ede65ffa7061ed9dcf3585a1a8f9cda5722321e6e56c3901403e0`
-### Release Attempts
+### Historical Release Attempts — 2026-12-22 paired candidate
 
 - Paired attempt `RA-20261222-001` is recorded under `root/CRL-20261222-003`; it selects both MZ-190 CRLs. No staging in the real index, commit, push, PR, merge, deployment or production write is authorized or performed.
 
@@ -352,6 +457,39 @@
 - User authorization: `approved-for-push`; Miranda explicitly selected the six-ticket combined local commit, one new branch push and one PR to Dev at 2026-12-22 12:24:08 AEDT（`Sentinel_2233dcf50d7c81918d02ec782b8a5f62`），并在最终接力中确认按相同范围完成门禁后提交、推送并创建 Dev PR（`Sentinel_72559b4f90a48191b9022d97109e344c`）. Miranda then explicitly approved the mandatory ledger-only receipt commit before the same branch push and Dev PR at 2026-12-22 14:05:43 AEDT. This does not authorize merge or deployment.
 - Independent review: `GO`; fixed QA bound the exact source/test identity. Fresh standards review found no P0/P1 and retained only non-blocking design-smell notes（unused external export, duplicated state-transition helpers, and the broad `page.tsx` responsibility）; fresh spec review found no scope creep and requires the two unverified limits above to remain explicit.
 - Action conclusion: `GO`; blockers: none for the exact content commit `afbc03dde3e67790b9018d6ec4503284f1960d78`, its mandatory ledger-only receipt, one non-force branch push and one PR to `Dev`. Merge, deployment, OTA and production access remain unauthorized; none has occurred.
+
+### 2026-12-24 test-date selection follow-up
+
+- 本次只修正既有 MZ-190 浏览器回归的测试准备：页面首次加载后通过真实日期控件选择固定合成样本日，再沿用原日期身份、跨日确认、取消零写入和当前卡保存断言；不改产品代码、业务规则、断言、超时、CI 或正式配置。
+- 沿用 `root/CRL-20261222-001` 和 `FR-061`，不新建或顺延 CRL／FR／RA。精确 Root Dev 为 `4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc`；Dev 原测试 SHA-256 为 `4513369cc3d92df5e542275b2eb9a28956c0fb3a41b1f5639dc584d497028135`，本地候选 SHA-256 为 `bff3efa64b024e612847dce153cd46b818443fde0c1f23ad276c52a2757c991e`，单文件补丁 SHA-256 为 `5ac8549f6bba914a35b7da488e125b41a62e1992d378d71b12fa764acae02f26`。
+- 固定 QA 已独立运行既有 `browser-lease-serial` 目标用例 1/1、exit 0；真实 Next 页面选择 2026-12-22 后，原断言仍核对当前任务入住日 2026-12-24、同房另一卡 2026-12-25、两次确认、取消零写入及最终仅当前卡一次保存。回执：`mz190-选日测试修正独立复验回执.md`。该结果只覆盖合成页面与内存响应，不覆盖持久化、生产或历史事故根因。
+- 本次属于防护性测试修正，原历史事故根因未确认；不得据此宣称事故已修复。提交、推送、PR、合并、部署和生产验证均未获本次授权，也未执行。
+- 本地两路径临时索引 pre-commit 为 `GO`：2 个路径、4 个非台账 hunk 均与本节范围一致，真实 Git index 前后保持未暂存。
+- 首轮环境首错完整保留：隔离 PATH 首次误取系统旧 Python，`test:root-quality-workflow-contract` 在收集前 exit 1；改用仓库要求且已存在的 Python 3.11.1 后同项 18/18、exit 0。ledger-range 首次因候选临时 index／隔离 Git 身份环境不适配而 65 项中 59 个 fixture setup error、exit 1，尚未到台账断言。
+- 经授权核实所有 Git 写入只发生于 Python `tempfile.TemporaryDirectory()` 测试仓后，仅对 ledger-range 重试进程注入固定 `.invalid` 合成 author／committer，且不再传候选 `GIT_INDEX_FILE`；未写用户、global 或项目 Git 配置。单次重试 65/65、exit 0，并明确输出 `Changed files: 0`。随后 `test:dev-preview-guard` exit 0；`test:dev-preview-idle` 首次仅后端 activity 子项因验证副本未带依赖而 `ts-node-dev: command not found`、exit 127，补齐同锁物理依赖后原项 exit 0。`check:ledger`、`check:feature-registry` 均 exit 0；Backend 前 64 项完成，正式 Phase 5 在补齐精确 App 源布局后 exit 0；frontend lint exit 0（仅既有 warning）。
+- Frontend 全量首轮在普通沙箱中因 Chromium Mach `Permission denied (1100)` 停在浏览器启动前，保留首败。随后仅在一次性验证副本加入 `server.ws: false`，并用官方 API 参数严格绑定独有回环端口；平台标准窄 Chromium 启动正控 exit 0，frontend 全量 81/81 files、414/414 tests、exit 0，覆盖率 statements／lines 97.29%、branches 93.61%、functions 100%，MZ-190 用例实际执行；frontend build exit 0、96/96 static pages。该临时配置未带回源候选，24678 和 API 端口均已释放。
+- App Full 首次 archive-only 布局因向上读取 Root `origin/Dev` 而在 ledger 阶段 exit 1，尚未进入 App 类型检查或用例；改用相同 App Dev `407999163bd148030eff51bb1837e08fb773ef60` 的独立物理 Git 副本后，ledger 57/57、Fast 8/8 suites／167/167 tests、Full 101/101 suites／1192/1192 tests，均 exit 0。候选、断言和 App 源码未改。
+- 独立证据：固定 QA 回执 `mz190-选日测试修正独立复验回执.md` SHA-256 `c2fe2108b29e03677f2bba6b876c006f55012bc0239a9f4953e95810979af538`；最终窄权限逐项检查回执 `mz190-标准窄权限剩余检查简表.md` SHA-256 `c6d63030115022e66a274740c0bae1c302e6d2272059047755f6e8f9b7e8a8e2`。固定 QA 已确认该精确单票的逐项检查齐全；首次环境失败全部保留，不改写为产品失败。
+- 本次没有运行一键 `npm run check:ci`／`npm run check:release`，也没有 Hosted CI、生产、真实账号或真实数据验证；不得把上述逐项证据写成一键命令通过。按 Miranda 已批准的同条件逐项完整检查口径，精确两路径候选的本地提交技术结论为 `GO`；实际 commit、push、PR、merge、deploy 均未获本次授权且未执行。
+
+### 2027-01-01 MZ-190 跨月选日补验
+
+- Miranda 16:24:28 AEDT 仅批准补翻月操作。保留 2026-12-22、原 13 处及前次 2 处断言与超时。该测试 SHA-256 `2c890898d7e596f89097cd947534ca4b64c8d41577344b466d9471c96b577bea`。无产品、地图、FR-061、CI 或权限变化，历史事故根因仍未确认。
+- 原联合 Web 415/416，原定向 1 条选日超时 exit 1。合成回环 Chromium 定向 1/1、联合 npm test 416/416 均 exit 0，仅运行副本关闭 Vite WebSocket。证据 batch10-20270101/root-190-crossmonth。下列范围指纹对应新测试；固定 QA 与运维正式联合门禁待复核，未暂存、提交或推送。
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared`
+- **Untracked review:** `none`; source worktree contains only the exact MZ-190 test candidate and this ledger update; the real Git index remains unchanged.
+- `frontend/src/app/task-center/taskCenterKeysHungGuard.test.ts` — SHA-256: `52b19fea694cf361f157f62f5f0641248178253af8d186ee945aa01108a952ab`
+- `frontend/src/app/task-center/taskCenterKeysHungGuard.test.ts` — SHA-256: `89560dc40a14d9b679de7519ab80055697259e32077c62925b43756f344c66ec`
+- `frontend/src/app/task-center/taskCenterKeysHungGuard.test.ts` — SHA-256: `fa0216a3f8be7c7809690b70463668f2d9334fc3380a2a3366ec06cd2a829b48`
+- `frontend/src/app/task-center/taskCenterKeysHungGuard.test.ts` — SHA-256: `ffefefc832c7ca384520ed414593664ba0becb0f515935e2c90bb916edba115f`
+
+### Release Attempts
+
+- 既有 `RA-20261222-001` 保留为 2026-12-22 配对候选的历史本地核对记录。本次不创建新的 Release Attempt；当前仅准备两路径临时索引并执行本地检查，真实 index 保持未暂存，不提交、不推送、不部署。
 
 ## CRL-20261221-003 — MZ-188 房源待办按派工状态分区并显示当日排班
 
@@ -47443,3 +47581,180 @@ Shared cross-thread record of repository changes and selectable release units. D
 - Rollback: revert this test preparation hunk and this CRL entry; no product or data rollback is required.
 - Sensitive-information review: only fixed `TEST-` synthetic data and public test structure; no credential, token, production data, local absolute path or raw log is selected.
 - Git state: exact test and CRL prepared locally; not committed, not pushed, no PR, not merged, not deployed; production verification not applicable.
+## CRL-20261223-002 — MZ-169 官网房源公开资格统一与后台归档待核查
+
+- **Status:** local candidate; targeted non-service regression passed; public browser checks passed, admin UI wired and self-tested, joint QA and local component checks passed, independent final review pending; not committed, pushed, merged or deployed
+- **Repository:** `root`
+- **Updated:** 2026-12-30 21:50 AEDT
+- **Base:** `4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc` (`1c0334a621a61a1b2a6f508e4ba648a16e0940cf` tree)
+- **Request (2026-12-23):** 官网列表、详情、首页精选、查空房和询单统一只允许 `archived=false` 且 `is_published=true` 的房源；后台管理态、发布开关、现有数据、权限和 App 不变。仅新增一条六组合成样本回归，不修改旧测试或 CI。
+
+- **2026-12-30 21:29 AEDT 同单补充** 后台房源管理列表默认显示未归档和归档状态为空的房源，空值标「待核查」。显示归档时包括明确归档项。
+
+### Implementation
+
+- PostgreSQL 公开查询改为显式 `p.archived = false AND d.is_published = true`；管理态继续使用原 `COALESCE(p.archived, false) = false` 口径。
+- 内存回退公开路径使用同一显式资格函数；管理态继续保留原未归档兼容读取。
+- 公开列表与首页精选共用严格列表；详情、availability 和询单资格共用严格详情读取。询单回归仅核资格函数，不提交数据或触发通知。
+- 无数据库、迁移、持久数据、写接口、权限、发布开关或 App 改动。
+
+- 后台列表显式请求 include_pending_review=true 时用 archived IS NOT TRUE；原无参数、原 false 和显示归档查询不变，保留 NULL。仅后台房源列表追加参数，房号旁仅对 archived === null 标「待核查」。沿用最新请求序号保护、筛选、分组、计数与原有权限。
+
+### Files / Areas
+
+- `docs/feature-regression-registry.md` — FR-073 后台房源三态及待核查标签。
+
+- `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` — 保留原 MZ-182 用例全部字节，追加一条后台三态显示用例。SHA-256 `79864e5e8534515bd681cc1ba05e334de9568b053d6aef2621c78664d3228196`。
+
+- `frontend/src/app/properties/page.tsx` — 管理页查询与房号标签，SHA-256 `d628fd642eee0309b27f7f29cbc76825a211224554aeb8124d4760bef66ea57b`。
+
+- `backend/src/modules/properties.ts` — modified，SHA-256 `d930c6aba74162c5d3be2f1b6186cc5c53d2306555ea5d7768b4f5cd1bb55918`。
+
+- `backend/src/modules/guest_site.ts` — modified；SHA-256 `3122c92f3c2a0a54991c47fa8461f4e1d1b528e1110b584cd10fa7aaca0d07bd`。
+- `backend/scripts/tests/test_mz169_public_property_visibility.cjs` — new；SHA-256 `bc03e6078d2da0ff85b1bf76066c004381546fb89a746d8beac4c95decfd1f0f`。
+- `docs/business/11-MZ 功能地图.md` — modified；SHA-256 `dc8037006b850d965f3872d7b86c18bde33e592b1870f34b1b6d63c44005e5cb`。
+- `docs/change-release-ledger.md` — modified；本条 CRL，不新增发布尝试。
+
+### Validation (2026-12-23 initial candidate)
+
+- Existing independent browser evidence — RED：六组合成房源中 `archived=NULL, is_published=true` 错误出现在官网列表；详情页面、后台页面当时未完成实跑，不能据此宣称已验证。
+- New targeted regression before source change — RED，exit 1；缺少统一公开资格函数。
+- New targeted regression after source change — PASS，exit 0，1/1 case、6/6 synthetic rows；仅 `false/true` 可见，`false/false`、`true/true`、`true/false`、`NULL/true`、`NULL/false` 均不可见，并静态绑定 PostgreSQL、内存、五个公开消费者及管理态保留分支。
+- `git diff --check` — PASS。
+- Change-release ledger audit — PASS；4/4 changed paths recorded。
+- Ledger range audit — PASS；65/65 tests。
+- Feature-regression registry audit — PASS；本单不接入或修改 CI／回归清单。
+- Backend build、既有 guest-site tests、Fast/Full、真实 PostgreSQL、真实官网列表／详情／精选／availability／询单、生产和部署 — not run / not verified；本轮没有依赖、服务或数据库启动授权。
+- Independent fixed QA — pending；须在合规依赖和隔离环境中绑定以上源码及测试指纹，运行新增回归并实际核五个官网入口。询单只做正常资格拒绝，不提交或外发。
+
+### 2026-12-30 后续证据
+
+- 官网五项独立浏览器核查通过。后台 qa-admin-20261230T110625+1100 正常登录后显示 2→6→2，待核查标签 0/2。原 PG 等值查询排除 NULL。
+- MZ-169/backend-review-20261230T213001+1100 中 before.log 和 after.log 为同六条合成房源的隔离 PG 接口实测。管理页拟用请求从 2→6→2 改为 4→6→4，旧默认仍 2。仅登录和读取，未重跑官网，未改测试。后续联验和本机检查见下。
+- MZ-169/frontend-review-20261230T213450+1100 仓外临时浏览器用例，真实 /properties 页面配六组合成响应。old3.log 旧页默认 2 条，期望 4 条，exit 1。new.log 候选默认、展开、关闭为 4→6→4，三次均仅两条空值标待核查。含原 MZ-182 竞态合计 2/2 exit 0。原官网回归不执行管理页，固定 QA 于 21:39:32–21:40:11 独立确认同一草案旧红新绿和追加资格。未联合真实登录和 PG。
+- MZ-169/frontend-accept-20261230T214107+1100/pair.log 记录纳入后的本地回归。沿用 Vitest browser-lease-serial 入口，MZ-182 与 MZ-169 共 2/2 exit 0。合成响应下 4→6→4，两个待核查，无外连尝试、拦截写入或页面错误。FR-055 仅保护原响应顺序，新三态规则登记 FR-073，见 docs/feature-regression-registry.md。
+- 2026-12-30 固定 QA 联验 qa-joint-20261230T214208+1100，真实合成登录后台 1/1、官网 5/5，均 exit 0。管理页 4→6→4，快速切换和刷新后均为 4，两条空值始终待核查。无参数读取 2。询单仅核资格，未提交，外部地图请求被拦截。
+- 单独回退后台变更时撤回管理页接线和 properties.ts 过滤分支，无数据恢复操作。
+
+### 2026-12-30 本机分项检查
+
+- Root Dev 与上述基线一致。七个非台账路径含 FR-073，二进制补丁 SHA-256 为 `494ce48ddc6eb3fa1a87536c3d1ea705633ab6f6ec9e4da9dc291b4f40dd56e2`。首次临时索引审计漏列登记文件，补入本条清单后 8 个路径、14 个改动块核对通过。真实索引未暂存。
+- Root 台账范围 65/65，预览守卫与空闲检查通过，台账覆盖 8/8，功能登记 57 条、382 项测试映射。正式后端 59/59 个直接阶段，含工作流合同 18/18、构建及 Phase 5。临时运行层限制监听回环，禁止外连。照片包的 PDF 子项跳过。
+- 前端 lint、全量 81 文件 415/415 和构建 96/96 通过，含 FR-073 和原版 MZ-190。仅隔离副本关闭额外 WebSocket，Vitest API 绑定回环，构建前恢复。未叠其他候选。
+- 配对 App Dev `407999163bd148030eff51bb1837e08fb773ef60` 实际运行台账范围 57/57、类型、lint、按钮检查、快速 167/167 和全量 1192/1192。保留既有 lint 警告与按钮例外。
+- 上述分项命令均 exit 0，见 ops-gates-dec30。未执行 Root 一键 Fast / Full、Hosted CI 或生产核验。
+
+### Risks / Rollback
+
+- Risk: 公开资格由历史 `NULL` 兼容公开收紧为明确 `false`；这是本次已确认业务规则。后台管理态仍可见待核查记录，便于后续处理。
+- Rollback: revert `guest_site.ts` 的公开过滤、撤回本单新增的官网与后台用例并保留 MZ-182、还原功能地图和本 CRL；无数据回填、迁移或外部副作用需要回滚。
+- Sensitive-information review: only fictional `TEST-MZ169-*` identifiers and source contracts；无凭据、个人资料、生产数据、媒体或本地运行秘密。
+- Git state: detached clean base plus eight local candidate paths；not staged, committed, pushed, merged or deployed。
+
+### Release Attempts
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** prepared
+- **Untracked review:** backend 新增官网回归已按路径纳入一次性临时索引。真实索引未暂存，未授权提交。
+- `backend/scripts/tests/test_mz169_public_property_visibility.cjs` — SHA-256: `a01a12c0eb0492e49cb0a4bd9117e76c4de5db275cc15027b0d7d53f8e44873d`
+- `backend/src/modules/guest_site.ts` — SHA-256: `1a7470c0dc6d134932e754886267150af11f8807e2e8fa087daa8a94ee625c4b`
+- `backend/src/modules/guest_site.ts` — SHA-256: `64f0803e59883fdae627026868ae37a0b93c30dbe13ed0e5668b4a1ddfe93108`
+- `backend/src/modules/guest_site.ts` — SHA-256: `6b688f2761f18a98a336b6ea3ab604ec3e1d49c791f8272b441ef01ec7b0c768`
+- `backend/src/modules/guest_site.ts` — SHA-256: `710c86dfb5234b6310532dc66e219c2387f48323513943ae5e5d1555363a0284`
+- `backend/src/modules/guest_site.ts` — SHA-256: `c8b5685a005a5d9ebf6b1eb3ed996232136dc4177884ada45e67d912d7989a36`
+- `backend/src/modules/properties.ts` — SHA-256: `11d6588af9c6a2b8c7168f9304a83081d4638efecd2ddfd125f295f044f23a30`
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `df9349030a5e2e6358ab379b051e11c85da72e313c64c219fdaf8eb67a2b3608`
+- `docs/business/11-MZ 功能地图.md` — SHA-256: `ea444b798dd4667114fe77f205d526e95a234bb88af973bfb2762438939c79fa`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `35d8d8933f0cfe808cd78d2150d498360bb0cf83d143d2876a6ac8739e8b1e99`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `931cd38fb4c4b2681f493f6fe76fbc661fa5b8e4d5dd8e2c837ec95539dd500c`
+- `frontend/src/app/properties/page.tsx` — SHA-256: `c74d493cca8f606fb696e65e26f31409f462da781a7c6f1ec4bb73476b8c5582`
+- `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` — SHA-256: `9b77882d23845debcc6b932341361b0b5c211c19243ec1388a8a406d1ee60d0c`
+- `docs/feature-regression-registry.md` — SHA-256: `c5616c94960b61dcbe82f9615d45fff7b254d8523a5273f629acc5c49c3d94d0`
+## CRL-20261223-004 — MZ-172 共用本机空库初始化入口
+
+- **Status:** 本机 Fast / Full 适用分项已逐项通过，待独立复核，未提交、推送、合并或部署。
+- **Repository:** `root`
+- **Updated:** 2026-12-30 AEDT
+- **Request:** 仅新增共用的本机隔离空库初始化入口、登录会话与维修基础表两份编号迁移，以及一条普通功能 PostgreSQL 回归；把该回归登记进正式后端检查。后来经 Miranda 明确批准，只把既有行李图片测试的监听地址单行收窄到 `127.0.0.1` 后从头重跑；不得修改其它旧初始化入口、旧迁移、旧测试、CI、产品业务、鉴权或既有数据库。
+- **Outcome:** 第四轮正式后端 60/60，真实隔离 PostgreSQL 空库 1/1，内外层均 exit 0。PDF 子项跳过。此前各轮失败保留如下。
+
+### Implementation
+
+- `backend/scripts/local_isolated_empty_db_bootstrap.ts` 只接受当前系统临时根直属、本轮新建且有精确 marker 的租约；连接前后均验证回环、空库、实际 `data_directory` 和归属，按现有正式 SQL 顺序初始化。
+- `backend/scripts/migrations/20261223_auth_sessions.sql` 与 `backend/scripts/migrations/20261223_property_maintenance_base.sql` 只补空库闭合所需的 `sessions` 和 `property_maintenance` 正式结构及既有合同所需索引；不修改历史迁移或运行时业务规则。
+- `backend/scripts/tests/test_local_isolated_empty_db_bootstrap_pg.ts` 是唯一普通功能回归；负责独占临时根/marker、全新回环 PostgreSQL、合成登录与只读列表、各资源独立有界收尾及清理证据。
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` 仅把该既有测试的临时 HTTP listener 显式绑定 `127.0.0.1`；原断言、路由、样本和产品代码不变。
+- `backend/package.json` 登记唯一回归命令；根 `check:backend` 在既有检查链尾部调用该命令，因此 `check:targeted:backend` 会实际启动专属临时 PostgreSQL。未经新的独立运行安排，本轮不重复执行该正式检查。
+
+### Files / Areas
+
+- `backend/scripts/local_isolated_empty_db_bootstrap.ts` — new; SHA-256 `cd51769e36390ce168050f378c9ac6570dfbf8ebc56f0412d9a850d63a003837`。
+- `backend/scripts/migrations/20261223_auth_sessions.sql` — new; SHA-256 `75254eb70a2bcaa04cee54ade658e622a6f76807934063d593fd96e0bc76637b`。
+- `backend/scripts/migrations/20261223_property_maintenance_base.sql` — new; SHA-256 `0e69fe957800d86b55f1e1ddfabe406ae953006b374b3e34292ae4ad44284485`。
+- `backend/scripts/tests/test_local_isolated_empty_db_bootstrap_pg.ts` — new; SHA-256 `10d3ffbb35bdd7922a5625ccd082279962b59662208e9fbc2361f419361592a2`。
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` — modified; 既有临时 listener 显式绑定回环地址，SHA-256 `5fe8fe9b41a833d520d72bd2285f81076a331e5cdb8bbb0a066e8313de8a6b4a`。
+- `backend/package.json` — modified; 登记唯一 PostgreSQL 回归命令，不改变依赖；SHA-256 `e576b83318573c0f99e161c2fb38ae84bac2364a0a39eddba98edafeb6055594`。
+- `package.json` — modified; 将该命令登记到正式 `check:backend` 链尾，不修改 CI workflow；SHA-256 `7d2863716ab85d1d8c2ee8cc216d5a1716a4c4e4b3600d77fd538578bb731a61`。
+- `docs/change-release-ledger.md` — modified; 登记 `root/CRL-20261223-004`。
+
+### Impact / Dependencies
+
+- 产品 API、页面、App、角色权限、业务规则、现有数据库内容、生产/Dev/共享数据库和外部服务：无变化。
+- Function map impact: 无；本候选只提供本机隔离空库初始化和回归入口，不新增或改变产品功能、角色入口、业务状态、数据源或业务闭环，因此不修改功能地图。
+- Feature regression registry: 不新增 FR；本候选验证测试基础设施而非业务功能不变量，且没有获配新 FR 编号。
+- Dependencies: 不新增或升级 package/lockfile；独立回归使用与候选 lockfile 匹配的专属物理依赖副本。不得借用另一工单的库、租约、入口或依赖授权。
+- Compatibility: 现有旧初始化入口、迁移入口、CI、已升级数据库均不调用本入口；MZ-169、MZ-180 仍须各自在获批隔离环境独立实测，不能以本回归代替。
+
+### Validation
+
+- Exact base: `root` Dev `4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc`; tree `1c0334a621a61a1b2a6f508e4ba648a16e0940cf`。
+- 第四轮固定 QA 七文件组合 SHA-256 为 `4c1c4748c568132b429ff449d4eccdf6a0c9adf509c3c520db69df23cc98bdd3`，排除台账的 Git 二进制补丁 SHA-256 为 `ccdf569bf0b4f15f9318f660e27e8138c3b5123ab0fa73667c8ade58c366fc74`。
+- 第四轮于 2026-12-24 04:02:41 AEDT 完成 `npm run check:targeted:backend`。正式后端、日志和外层清理均 exit 0，60/60 阶段通过，空库专项 1/1。登录、会话、空房源及维修列表读取通过，客户端、服务和库停止，两端口释放，临时根删除。Phase 5 使用 App Dev `407999163bd148030eff51bb1837e08fb773ef60` 的四份源码，未覆盖 App 全量。见第四轮固定 QA 回执和 RUN-STATUS.txt。
+
+#### 2026-12-30 本机补验
+
+- 精确基线不变，使用 Node 20.19.4、Python 3.11.1。复用第四轮相同七文件、平台与场景的正式后端实跑记录（含工作流合同 18/18、后端构建和 Phase 5）。历史 PDF 子项仍未验。
+- Root 台账范围 65/65，预览保护、空闲控制和后端活动跟踪通过。台账覆盖 8/8，功能登记 56 条、381 项测试映射。临时索引 pre-commit 核对 8 条路径及 7 个非台账 hunk，真实索引为空。
+- 前端 lint、原全量覆盖率测试（81 个文件，414/414）及构建均 exit 0。仅在一次性验证副本关闭额外 WebSocket，Vitest API 严格绑定本机回环。原版 MZ-190 选日用例本轮通过，未叠加其他候选。
+- 配对 App Dev 同上，实际执行 check:mobile，exit 0。台账范围 57/57、台账、类型、lint 和按钮检查通过，快速 8 套 167/167，全量 101 套 1192/1192。保留 lint 警告和既有按钮例外。
+- 本次按等价分项记录，未执行 Root 一键 Fast / Full 或 Hosted CI。未验证其他平台，也未进行发布操作。
+
+#### 历史记录（前三轮及当时的提交范围）
+
+- Four-file combined SHA-256: `81404f27b15f2277054bbe6e56569ce847318b46361eaee179e4c0936b24fd4f`（顺序：登录迁移、维修迁移、入口、唯一回归）。
+- Fixed-QA non-ledger seven-file combination: `3f5b61f44998b1d223a9727a970a3412fa726d830da30e3f3c64e9c9f780a09d`；按 Git `4113719d...` 到本地临时 index 的二进制 diff 重新计算，非台账 patch SHA-256 为 `f4ff4f2efecc160521b092a0bf71895ca29f4bde308a4c00b8f8a6b6290d39d3`。
+- 首轮行李测试监听被拒，49/60，exit 1。第二轮缺 App 源码且 socket 路径超长，58/60，内层 exit 1、外层 exit 74。第三轮先因 realpath 不可用停在预检，0/60、exit 2。
+- Fixed QA normal regression — PASS，exit 0，1/1，failures 0，skips 0；真实 PostgreSQL 16.15、合成管理员登录/会话、空房源及维修列表均通过，后端与 PostgreSQL 停止、测试端口无监听、专属临时根已删除。证据：`qa-shared-bootstrap-20261223T184334+1100/mz172-共用空库固定QA独立回执.md`。
+- `npm run check:backend:build` — PASS，exit 0；在 `/tmp` 一次性独立源码副本中使用 lockfile 相同、dependency map 相同的批准物理依赖与 Node 20.19.4，执行 TypeScript build；未启动服务或数据库，候选目录无构建产物。
+- Root workflow contract — PASS，exit 0，18/18；确认正式检查脚本结构。首次误写为不存在的 `backend/scripts/tests/...` 路径，exit 2、未执行测试；随即以实际 `scripts/tests/test_root_quality_workflow_contract.py` 重跑并通过。
+- Fixed QA `npm run check:targeted:backend` repository command — PASS，exit 0，60/60 direct stages，failures 0；既有行李图片测试、Phase 5 和新增空库回归均实际执行。新增空库回归为 1/1，failures 0；后端、客户端和 PostgreSQL 停止，两个专项端口释放，专项临时库目录已删除。既有月报照片包阶段通过，但其 PDF 子项明确 skipped；该子项不得记为已验证。证据：`mz172-第三轮正式后端检查兼容入口执行回执.md` SHA-256 `80c78175e8396090ed35315c708b9e4b64423b50355166f5f8d8ebc732e76962`。
+- Outer fixed-QA runner — FAIL，exit 75；repository command exit 0 后，专属短临时根仍有 157 个 Node 测试工具产物，`temp_residue_exit=1`。`RUN-STATUS.txt` SHA-256 `b797a42c155a889d56bf6ebd4d2a755e08db70110d20dd839562fcdc941ce10b`；首份 exit 75 保留，未改写为通过。
+- Independent cleanup — completed at `2026-12-24 00:35:15 AEDT`；确认本轮进程、句柄、测试库和端口均已释放，157 项仅为本轮工具产物后删除专属临时根。回执 `mz172-第三轮正式后端检查独立清场回执.md` SHA-256 `6f1a5d6f59d43cd117287ec625646bc486296216a3a57dc75ec19f72c10d6eed`；该尾部证据不替代、覆盖或升级 runner exit 75。
+- Current-worktree ledger coverage — PASS，exit 0；8 个变更路径均由 `root/CRL-20261223-004` 覆盖，且 `origin/Dev` 仍为精确基线。First temporary-index `--pre-commit` — BLOCKED，exit 1；审计器实际读取临时 index，8/8 路径、无 untracked、7/7 非台账 hunk 指纹均通过，唯一失败是新增 CRL 前的独立空白行落在审计器计算的 CRL 行范围之外；该首份失败证据保留。格式复核确认仓库模板未要求该前置空白，且已提交的新增 `CRL-20261222-005`（`2ef18fe3947b8fb3f77f1228272993473cadb4f4`）与 `CRL-20261222-004`（`4ccf10bd429f9a2b476cb21bcdad2fe2b7c6d61b`）均直接从 `## CRL-…` 起行；因此只移除本 CRL 自己新增的该空白，不改旧 CRL 行、审计器、参数或放行逻辑。真实 Git index 保持为空。
+- Second temporary-index `--pre-commit` after the supported separator normalization — GO，exit 0，`2026-12-24 00:50:17 AEDT`；repository boundary、canonical identity、prepared scope、8/8 staged paths、0 untracked、0 unselected、selected-CRL ledger hunk scope 和 7/7 非台账 hunk fingerprints 全部 PASS，unexpected/missing hunks 均为 0。真实 Git index 前后均为空，临时 index 随后删除；该 GO 只证明精确本地提交前范围，不覆盖外层 runner exit 75，也不证明 Fast、Full、Hosted CI 或提交授权。
+- Hosted CI、Root Fast `check:ci`、Root Full `check:release`、生产/Dev/共享数据库、MZ-169、MZ-180、commit、push、merge 和 deployment — not run / not verified。
+
+### Release Attempts
+
+### Staged Commit Scope
+
+- **Repository:** `root`
+- **Status:** `prepared` in an isolated temporary-index representation; the real Git index remains empty.
+- **Untracked review:** `none` in the temporary indexed candidate; all eight listed paths are represented in that index and no ninth path is selected.
+- `backend/package.json` — SHA-256: `14831a611c1115c7591b89ef25098e6dcc8a235a24ef02078d79c5fec3b07d26`
+- `backend/scripts/local_isolated_empty_db_bootstrap.ts` — SHA-256: `880d6589da75f8307112d11bfba0262ea2388290e0a2d1d648c8d8b33bfdc84f`
+- `backend/scripts/migrations/20261223_auth_sessions.sql` — SHA-256: `9d1dd340252d0fef356d87472a923da7e055b8f2b86ec96dbe49bc74bfb3ca45`
+- `backend/scripts/migrations/20261223_property_maintenance_base.sql` — SHA-256: `f75848ec755c639219bfce7cf23ac40b7556f6806a34aa36d2e6fba6a8a7428c`
+- `backend/scripts/tests/test_guest_luggage_media_contract.ts` — SHA-256: `5e6ab3102c52a2dd225eec481393d277edfc37ef3c9ae42586dd5d8e94606b29`
+- `backend/scripts/tests/test_local_isolated_empty_db_bootstrap_pg.ts` — SHA-256: `22ecac2feb6eaa738eab84bba0b8ebeb4eee5b1b7ba06d9050d6818e19a03376`
+- `package.json` — SHA-256: `398bd81d09c53a1e03165adafdd67b25bdf7601e8929e25748c3c6169331bd51`
+
+### Risks / Release Notes
+
+- Formal backend checks now include a PostgreSQL integration regression; runners without the approved local PostgreSQL prerequisites must fail closed rather than silently skip or connect elsewhere.
+- 第三轮外层 exit 75 的独立清场只证明移除残留。第四轮已在修正后的专属运行层独立复跑，进程和端口释放、工具产物清理均成功。
+- A source rollback removes the two package-script entries, the approved loopback-listener test hunk, this CRL section and the four new files. It cannot restore or alter any business data; the candidate is not authorized to run against existing databases.
+- Sensitive-information review: source, migrations, synthetic test and ledger contain no credential, token, personal data, production record or live database address.
+- Git state: local uncommitted candidate only; the real index is empty. The user authorized this ledger/evidence update and formal local-check scope only; no commit, push, PR, merge or deployment is authorized.
