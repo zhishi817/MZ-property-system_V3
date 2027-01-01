@@ -47,6 +47,25 @@
 - Independent review: `GO` fixed QA 2027-01-01 17:25 AEDT verified 18/18 evidence files, full patch cc8e5906d4a8b37d88fbe9bbb222f30327d0683770d42aff949b0e09bdae6962 and full-index non-ledger patch bf683d2a9959f5597228af147c87d45121eb62de36b884dfaa39fb26d1515f08.
 - Action conclusion: `GO`, blockers: none for this non-force push subject to exact committed-range audit. No new PR, merge or release authorized.
 
+#### RA-20270101-004
+
+- Repository: `root`
+- Selected CRLs: CRL-20261222-006, CRL-20261223-002, CRL-20261223-004, CRL-20270101-002, CRL-20261222-001, CRL-20270101-003
+- Selected CRL identities: root/CRL-20261222-006, root/CRL-20261223-002, root/CRL-20261223-004, root/CRL-20270101-002, root/CRL-20261222-001, root/CRL-20270101-003
+- Intended action: `push` to the existing PR #499 feature branch only
+- Branch: `codex/integrate-root-143-169-172-189-190-jan01`
+- Base: `origin/Dev@4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc` fetched at 2027-01-01 17:29:03 AEDT via ls-remote
+- Candidate patch SHA-256: `98f53f9e898b70deff1ed0697c08c8ca5b83bcdff7f68e8bb4798f594e0068e8`
+- Commit SHA: `9fc93e81f96e1a098a53dc4d247afebdbcdb5182`
+- Dependencies: none
+- Required validation: `PASS` evidence: batch10-20270101/root-final/receipt.md, mapping.tsv, reuse.tsv and guest499-gate. Original local Root 18/18 and 65/65, backend 60/60 including empty DB 1/1, PDF skipped, web 416/416, build 96/96, paired App 167/167 and 1197/1197. After the hosted assertion failure, local Node 22.18.0 Guest Site exit 0 with 60/60, admin 16/16, three backend contracts and isolated PostgreSQL. Root 18/18 and 65/65 verified.
+- Shared-hunk review: `PASS` 21 paths against Dev. Original five units retain their reviewed content. Only one MZ-169 test assertion changed since df45b6ac492352061db050c781edc580a62c6a41 outside the ledger. Full-index incremental non-ledger SHA-256 bf683d2a9959f5597228af147c87d45121eb62de36b884dfaa39fb26d1515f08.
+- Generated-file review: `PASS` no generated assets, credentials or environment files.
+- Technical state: `committed` locally with follow-up receipt ea51d63d5563b1bfa1f32ed0906ea2ca57fcf664. PR #499 open. Feature push and new hosted checks pending. No merge, release or OTA.
+- User authorization: `approved-for-push` Miranda 2027-01-01 16:09 AEDT for the five units, 16:24:28 for MZ-190 navigation and 17:15:31 for the single MZ-169 assertion on PR #499.
+- Independent review: `GO` fixed QA 16:36:30 AEDT for the original five units and 17:25 AEDT for the assertion follow-up, 18/18 evidence files. Prior receipts RA-20270101-001 and RA-20270101-003 preserved.
+- Action conclusion: `GO`, blockers: none for a non-force feature push subject to the six-unit range audit. No new PR, merge or deployment.
+
 ### Staged Commit Scope
 
 - **Repository:** `root`
