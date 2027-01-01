@@ -95,7 +95,24 @@
 
 ### Release Attempts
 
-- None yet. 本轮未选择 commit、未建立精确 staged candidate，也未取得 commit／push／merge／deploy 授权。
+#### RA-20270101-001
+
+- Repository: `root`
+- Selected CRLs: CRL-20261222-006, CRL-20261223-002, CRL-20261223-004, CRL-20270101-002, CRL-20261222-001
+- Selected CRL identities: root/CRL-20261222-006, root/CRL-20261223-002, root/CRL-20261223-004, root/CRL-20270101-002, root/CRL-20261222-001
+- Intended action: `push` only to the selected feature branch
+- Branch: `codex/integrate-root-143-169-172-189-190-jan01`
+- Base: `origin/Dev@4113719d0c7e87d49bbcf2cbe2ebb4bb23fa82fc` fetched at 2027-01-01 16:44:22 AEDT via ls-remote
+- Candidate patch SHA-256: `b4828dd771a8905d46a6c7612412e4c9fb3a26c75618b24d49d548a413e197fc`
+- Commit SHA: `8306dcc54223b4393774530c031cd7aeb71d3c06`
+- Dependencies: none
+- Required validation: `PASS` evidence: batch10-20270101/root-final/receipt.md, mapping.tsv and reuse.tsv. Local itemized checks only. Root 18/18 and 65/65, backend 60/60 including empty DB 1/1, PDF skipped, web 416/416, build 96/96, paired App 167/167 and 1197/1197. MZ-189 and MZ-190 are test navigation changes. MZ-190 防护性改动，原事故根因未确认。
+- Shared-hunk review: `PASS` fixed QA confirmed 20 paths and 32 non-ledger hunks across MZ-143/169/172/189/190, including shared map, registry and ledger. Full-index non-ledger SHA-256 ce74b0d512d8645ed5f54a37c4bab8f6d6c4873cd5f7386c9008b773b40f36a3.
+- Generated-file review: `PASS` no generated files in selected paths.
+- Technical state: `committed` locally. Feature branch push pending. No hosted checks, PR, Dev merge, deployment or OTA.
+- User authorization: `approved-for-push` Miranda 2027-01-01 16:09 AEDT, MZ-190 navigation confirmed 16:24:28 AEDT. Only the selected feature branch.
+- Independent review: `GO` fixed QA technical review 2027-01-01 16:36:30 AEDT on the reviewed original patch 07520cd7f832e25aa96160e51f1098c2919cad2010fad5aeedea7872f8e5af63. Only three empty Release Attempts headings were added to the content commit for the ledger receipt. All 19 non-ledger paths remain byte-identical to the reviewed patch.
+- Action conclusion: `GO`, blockers: none for the selected branch push subject to the exact range audit. No PR, merge, deployment or OTA authorized.
 
 ### Risks / Release Notes
 
