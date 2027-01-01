@@ -17,6 +17,7 @@ const browserLeaseTests = [
   'src/app/task-center/taskCenterInspectionUndoConflict.test.ts',
   'src/app/task-center/taskCenterKeysHungGuard.test.ts',
   'src/app/task-center/taskCenterPropertyFollowupCardLayout.test.ts',
+  'src/app/task-center/taskCenterRegionInspectorCleanerDisplay.test.ts',
   'src/app/task-center/taskCenterSelfCompleteDisplay.test.ts',
 ] as const
 

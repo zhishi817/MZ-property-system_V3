@@ -20,6 +20,13 @@ router.get('/', (req, res) => {
   }
   // Supabase branch removed
   if (hasPg) {
+    // The management list opts in to unresolved archive states. Keep legacy reads unchanged.
+    if (!includeArchived && q.include_pending_review === 'true' && pgPool) {
+      pgPool.query('SELECT * FROM properties WHERE archived IS NOT TRUE')
+        .then(({ rows }) => res.json(rows))
+        .catch((err) => res.status(500).json({ message: err.message }))
+      return
+    }
     const filter = includeArchived ? {} : { archived: false }
     pgSelect('properties', '*', filter as any)
       .then((data) => res.json(includeArchived ? data : (data || []).filter((x: any) => !x.archived)))

@@ -704,10 +704,16 @@ async function saveSiteConfigRecord(data: GuestSiteConfig, userId: string | null
   return normalizeSiteConfig(rs?.rows?.[0]?.data)
 }
 
+export function isPublicGuestSiteProperty(row: any): boolean {
+  return row?.archived === false && row?.is_published === true
+}
+
 async function listPropertiesWithDisplay(includeUnpublished: boolean) {
   if (hasPg && pgPool) {
     assertGuestSiteSchemaReady()
-    const visibilityWhere = includeUnpublished ? '' : 'AND COALESCE(d.is_published, false)=true'
+    const visibilityWhere = includeUnpublished
+      ? 'WHERE COALESCE(p.archived, false) = false'
+      : 'WHERE p.archived = false AND d.is_published = true'
     const amenitySelectionsColumn = isGuestSiteAmenitySelectionsSchemaReady()
       ? 'd.amenity_selections'
       : "'[]'::jsonb AS amenity_selections"
@@ -754,7 +760,6 @@ async function listPropertiesWithDisplay(includeUnpublished: boolean) {
          d.updated_at
        FROM properties p
        LEFT JOIN guest_site_property_displays d ON d.property_id = p.id
-       WHERE COALESCE(p.archived, false) = false
        ${visibilityWhere}
        ORDER BY COALESCE(d.sort_order, 99999) ASC, COALESCE(NULLIF(d.public_region_label, ''), NULLIF(p.region, ''), '未分区') ASC, p.code ASC, p.address ASC`,
     )
@@ -777,9 +782,9 @@ async function listPropertiesWithDisplay(includeUnpublished: boolean) {
   const { db } = require('../store')
   const props = Array.isArray(db?.properties) ? db.properties : []
   return props
-    .filter((p: any) => !p?.archived)
+    .filter((p: any) => includeUnpublished ? !p?.archived : p?.archived === false)
     .map((p: any) => ({ ...p, ...(fallbackStore.displays[String(p.id)] || { property_id: String(p.id), is_published: false }) }))
-    .filter((row: any) => includeUnpublished || !!row.is_published)
+    .filter((row: any) => includeUnpublished || isPublicGuestSiteProperty(row))
     .sort((a: any, b: any) => {
       const sortGap = Number(a.sort_order ?? 99999) - Number(b.sort_order ?? 99999)
       if (sortGap) return sortGap

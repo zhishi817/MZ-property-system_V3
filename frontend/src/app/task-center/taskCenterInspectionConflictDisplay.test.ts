@@ -277,6 +277,14 @@ describe('MZ-189 task-center inspection conflict display', () => {
       const boardDateInput = page.locator('.ant-picker input').first()
       await boardDateInput.waitFor({ state: 'visible', timeout: 90000 })
       await boardDateInput.click()
+      const calendar = page.locator('.ant-picker-dropdown:visible')
+      const visibleDay = await calendar.locator('td.ant-picker-cell-in-view[title]').first().getAttribute('title')
+      if (!visibleDay || !/^\d{4}-\d{2}-\d{2}$/.test(visibleDay)) throw new Error('Cannot identify the displayed calendar month')
+      const [year, month] = visibleDay.split('-').map(Number)
+      const [targetYear, targetMonth] = BOARD_DATE.split('-').map(Number)
+      const offset = (targetYear - year) * 12 + targetMonth - month
+      const navigate = calendar.locator(offset < 0 ? '.ant-picker-header-prev-btn' : '.ant-picker-header-next-btn')
+      for (let step = 0; step < Math.abs(offset); step++) await navigate.click()
       await page.locator(`.ant-picker-dropdown:visible td[title="${BOARD_DATE}"] .ant-picker-cell-inner`).click()
 
       const card = page.locator(`[data-task-center-item-key="cleaning:${TASK_ID}"]`)

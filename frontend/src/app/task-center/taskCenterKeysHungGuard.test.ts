@@ -10,6 +10,7 @@ const currentTaskId = 'TEST-checkin-20261224'
 const peerTaskId = 'TEST-checkin-20261225'
 const propertyId = 'TEST-property-mz190'
 const propertyCode = 'TEST-MZ190'
+const boardDate = '2026-12-22'
 
 function taskCenterDay(status = 'assigned') {
   const task = {
@@ -65,7 +66,7 @@ function taskCenterDay(status = 'assigned') {
     subrows: [{ subrow_key: 'subrow:default', tasks: [task] }],
   }
   return {
-    date: '2026-12-22',
+    date: boardDate,
     rows: [row],
     property_followups: [],
     region_rows: [row],
@@ -215,6 +216,29 @@ describe('MZ-190 task-center keys-hung target guard', () => {
 
       const card = page.locator(`[data-task-center-item-key="cleaning:${currentTaskId}"]`)
       await card.waitFor({ state: 'visible', timeout: 90_000 })
+      const boardDateInput = page.locator('.ant-picker input').first()
+      await boardDateInput.waitFor({ state: 'visible', timeout: 90_000 })
+      await boardDateInput.click()
+      const calendar = page.locator('.ant-picker-dropdown:visible')
+      const visibleDay = await calendar.locator('td.ant-picker-cell-in-view[title]').first().getAttribute('title')
+      if (!visibleDay || !/^\d{4}-\d{2}-\d{2}$/.test(visibleDay)) throw new Error('Cannot identify the displayed calendar month')
+      const [year, month] = visibleDay.split('-').map(Number)
+      const [targetYear, targetMonth] = boardDate.split('-').map(Number)
+      const offset = (targetYear - year) * 12 + targetMonth - month
+      const navigate = calendar.locator(offset < 0 ? '.ant-picker-header-prev-btn' : '.ant-picker-header-next-btn')
+      for (let step = 0; step < Math.abs(offset); step++) await navigate.click()
+      await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url())
+          return response.request().method() === 'GET'
+            && url.pathname === '/api/task-center/day'
+            && url.searchParams.get('date') === boardDate
+        }),
+        page.locator(`.ant-picker-dropdown:visible td[title="${boardDate}"] .ant-picker-cell-inner`).click(),
+      ])
+      expect(await boardDateInput.inputValue()).toBe(boardDate)
+
+      await card.waitFor({ state: 'visible', timeout: 90_000 })
       await card.click()
       const detail = page.getByRole('dialog').filter({ hasText: '任务详情' })
       await detail.waitFor({ state: 'visible', timeout: 30_000 })
@@ -248,6 +272,7 @@ describe('MZ-190 task-center keys-hung target guard', () => {
 
       expect(peerChecks).toBe(2)
       expect(saveRequests).toHaveLength(1)
+      expect(saveRequests[0].date).toBe(boardDate)
       expect(saveRequests[0].date).not.toBe('2026-12-24')
       expect(saveRequests[0].cleaning_assignments).toEqual([
         expect.objectContaining({ task_id: currentTaskId, status_action: 'set_keys_hung' }),

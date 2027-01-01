@@ -331,7 +331,7 @@ async function main() {
     assert.equal(sensitive in properties.body[0], false, `public property leaked ${sensitive}`)
   }
   const publishedQuery = poolCalls.find((call) => /FROM properties p/.test(call.sql))
-  assert.match(publishedQuery?.sql || '', /COALESCE\(d\.is_published, false\)=true/)
+  assert.match(publishedQuery?.sql || '', /WHERE p\.archived = false AND d\.is_published = true(?=\s+ORDER BY)/)
   assert.match(publishedQuery?.sql || '', /COALESCE\(d\.sort_order, 99999\) ASC/)
   assert.equal(poolCalls.some((call) => /\b(?:CREATE|ALTER|INSERT|UPDATE|DELETE)\b/i.test(call.sql)), false, 'public property read must be read-only')
 

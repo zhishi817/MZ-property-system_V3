@@ -2759,7 +2759,7 @@ export default function TaskCenterPage() {
       const fullRow = allRows.find((item) => item.row_key === row.row_key) || row
       const tasks = row.subrows.flatMap((subrow) => subrow.tasks)
       const fullTasks = fullRow.subrows.flatMap((subrow) => subrow.tasks)
-      const hasInspectorGroup = fullRow.row_type === 'final_group'
+      const hasInspectorGroup = (fullRow.row_type === 'final_group' || fullRow.row_type === 'region')
         && fullRow.row_key !== COMPLETED_ROW_KEY
         && !!String(fullRow.assignments?.inspector_id || '').trim()
       const groupedTasks = hasInspectorGroup
@@ -2778,6 +2778,7 @@ export default function TaskCenterPage() {
         })),
       })
       const rowLines: TaskCenterLine[] = []
+      const contentProjected = displayTasks.length !== orderedDisplayTasks.length
       const pushBucket = (bucketTasks: TaskCenterTask[], target: TaskCenterLine[], kind: 'mixed' | 'deferred') => {
         if (!bucketTasks.length) return
         const lineCount = Math.max(1, Math.ceil(bucketTasks.length / taskBoardColumns))
@@ -2790,8 +2791,10 @@ export default function TaskCenterPage() {
             row_type: row.row_type,
             assignments: row.assignments || {},
             tasks: lineTasks,
-            start_index: Math.max(0, tasks.findIndex((task) => task.item_key === lineTasks[0]?.item_key)),
-            projected_cleaner_order: sourceProjected,
+            start_index: row.row_type === 'region' && projected
+              ? index * taskBoardColumns
+              : Math.max(0, tasks.findIndex((task) => task.item_key === lineTasks[0]?.item_key)),
+            projected_cleaner_order: row.row_type === 'region' ? contentProjected : sourceProjected,
             line_index: globalLineIndex,
             inspectionIds: kind === 'mixed' ? collections.inspectionIds : [],
             workIds: kind === 'mixed' ? collections.workIds : [],

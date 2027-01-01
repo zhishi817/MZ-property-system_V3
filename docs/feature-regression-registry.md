@@ -2,6 +2,94 @@
 
 本文件只保存当前有效的业务不变量、责任范围、测试映射和最近一次完整验证索引。
 
+## FR-073：后台房源归档三态与待核查标签（MZ-169）
+
+- **维护责任范围：** web / backend
+- **最后审查日期：** 2026-12-30
+- **状态：** active
+
+### 业务保护规则
+
+- 房源管理默认列出未归档和归档状态为空的房源。打开「显示归档」后再列出明确归档的房源，关闭后恢复默认。只有归档状态为空的房源在房号旁显示「待核查」，切换和刷新后仍须保留。
+- 仅管理页显式请求待核查项。其他无参数读取维持原结果。官网不公开归档状态为空的房源。
+
+### 跨层适用范围
+
+- **客户端：** 后台房源列表、显示归档开关和标签。
+- **后端：** 房源列表的 include_pending_review 参数。原有权限不变。
+- **一致性：** 空值须保留到页面，不能转成已归档或未归档。
+
+### 测试映射
+
+| 保护点 | 测试文件 | 测试场景 | 覆盖状态 | 执行命令 |
+|---|---|---|---|---|
+| 管理页三态和标签 | `frontend/src/app/properties/propertiesArchivedDisplay.test.ts` | shows both null rows with labels independently of the archive toggle，合成响应下验证 4→6→4 和两个待核查标签 | partial | `npm run test --prefix frontend -- --run src/app/properties/propertiesArchivedDisplay.test.ts --coverage.enabled=false` |
+
+### 验证策略
+
+- 浏览器回归与真实隔离 PostgreSQL 登录联验分开记录。旧响应顺序仍由 FR-055 保护。
+
+### 最后验证
+
+- **CRL：** root/CRL-20261223-002
+- **Commit：** not committed
+- **日期：** 2026-12-30，浏览器回归 2/2 含原用例，独立合成联验后台 1/1、官网 5/5。未提交询单，未验生产。
+
+### 相关 CRL
+
+- root/CRL-20261223-002。
+
+### 非保护范围
+
+- 不涉及归档写入、历史数据回填或角色权限调整。
+
+## FR-063：区域检查行按卡面清洁员相邻且保存语义不变（MZ-143）
+
+- **维护责任范围：** web
+- **最后审查日期：** 2026-12-22
+- **状态：** active
+
+### 业务保护规则
+
+- 后台 `/task-center` 的普通 `region` 检查行在同一检查员行内，按卡面实际显示清洁员让同一清洁员的任务相邻；不得跨检查员行归拢，也不得把一行的卡移入另一行。
+- 显示投影继续保留急单醒目标记、清洁顺序、筛选、刷新和窄屏顺序；卡面清洁员缺失时不得猜人或把检查员改当清洁员。
+- 显示归拢只改变本行的视觉邻接。拖放保存继续绑定原任务身份、源序位和既有保存合同，不因视觉分行把卡插到错误业务位置，不新增派工、状态、顺序号、合并关系或保存字段。
+
+### 跨层适用范围
+
+- **客户端：** 任务安排普通 `region` 检查行的显示投影及其既有拖放位置换算。
+- **后端：** 无变化；继续使用既有 task-center day 读取和 save-board 保存合同。
+- **一致性：** 显示只在同一检查员行内按卡面清洁员投影；保存仍以原任务集合和原业务顺序为准，显示顺序不成为新的持久化事实。
+
+### 测试映射
+
+| 保护点 | 测试文件 | 测试场景 | 覆盖状态 | 执行命令 |
+|---|---|---|---|---|
+| 区域行同清洁员相邻、不同检查员不串行、急单／清洁顺序、筛选、刷新、窄屏和第二视觉行保存位置 | `frontend/src/app/task-center/taskCenterRegionInspectorCleanerDisplay.test.ts` | 实际 Next `/task-center` 使用三条 `TEST-` 合成检查员行；核对同一行卡面清洁员相邻、另一行不受影响、筛选、刷新与 720px，再在 1440px 的 3/3/1 布局把独立 X 卡拖到第二视觉行空白处，只允许一次 loopback 保存并核对八张卡的完整 `item_order`；外部请求和页面错误为 0 | sufficient | `npm run test --prefix frontend -- --run src/app/task-center/taskCenterRegionInspectorCleanerDisplay.test.ts --coverage.enabled=false` |
+| 既有 `final_group` 拖放保存语义不回退 | `frontend/src/app/task-center/taskCenterCleanerMixedAssigneeDisplay.test.ts` | 既有实际页面回归继续验证最终分组的拖放保存；该文件逐字节未改，只作相邻旧行为守卫，不覆盖普通 `region` 行的第二视觉行拖放 | partial | `npm run test --prefix frontend -- --run src/app/task-center/taskCenterCleanerMixedAssigneeDisplay.test.ts --coverage.enabled=false` |
+
+### 验证策略
+
+- Tracked 区域行用例在精确旧 Dev 上必须因交错顺序失败，在候选上验证同一检查员行内的显示投影、不跨检查员、显示标签，并通过真实页面拖放触发一次隔离 save-board 请求，核对完整来源折叠顺序及 `item_order`。
+- 第二视觉行拖放保存另由固定 QA 的独立实际 Chromium 合成页面 3/3 证明，检查 save-board `item_order` 与旧版一致。Miranda 于 2026-12-22 23:40 AEDT 已批准只在同一个新增区域回归内增加该检查；前端开发正控为旧错误业务页 1/1 红、当前候选 1/1 绿和相邻旧回归合跑 2/2。固定 QA 随后对新测试指纹独立重跑，坏页 1/1 在成功 Fake 保存后的完整顺序断言失败、返工页 1/1 通过，证明该 tracked 检查实际命中第二视觉行保存错误。
+- 正常样本使用 loopback 合成身份和数据，外部请求、正式数据库写入及页面错误为 0；不得连接生产或用未核实样本扩张结论。
+
+### 最后验证
+
+- **CRL：** root/CRL-20261222-006
+- **Commit：** not committed
+- **日期：** 2026-12-22；固定 QA 已对补强前候选完成区域行显示 6/6、拖放保存 3/3和两条浏览器回归 2/2。23:40 获批后，唯一新增测试补入第二视觉行保存断言；开发侧首轮错误业务页 1/1 在完整顺序断言处失败，当前候选 1/1、与既有 `final_group` 回归合跑 2/2、TypeScript 均 exit 0。固定 QA 又独立绑定新测试 SHA-256 `a8014dbe763a061665350481e92eb8a83d975fb2798ef747acc0609974b309c6`：坏页 1/1 在 Fake 200 后仍因 X 位于 C1 前失败，返工页 1/1 因 X 位于 C1 后通过，0 跳过，租约和 Next 均释放。第二组实际样本只核实前五张，其余四张未纳入结论；正式 Fast／Full、Hosted CI、生产和部署均未验证，真实 index 未暂存。
+
+### 相关 CRL
+
+- root/CRL-20261222-006。
+- root/CRL-20261218-001（既有 MZ-143 生产卡型相邻显示跟进；历史单元不改）。
+
+### 非保护范围
+
+- 不改变检查员或清洁员派工、权限、任务来源、业务状态、合并关系、后端接口、数据库、App、官网或正式数据；不宣称未核实的全部样本已通过。
+- 当前 tracked 区域回归使用 Fake HTTP 200 和 loopback 合成载荷保护第二视觉行保存位置，不证明真实后端持久化、生产数据或全部未核实样本；开发绿灯不能替代固定 QA 独立绑定、正式提交门禁或 Hosted CI。
+
 ## FR-062：任务安排维修待办卡控件不越界（MZ-191）
 
 - **维护责任范围：** web
