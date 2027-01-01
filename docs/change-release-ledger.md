@@ -32,6 +32,25 @@
 
 ### Release Attempts
 
+#### RA-20270102-001
+
+- Repository: `root`
+- Selected CRLs: `CRL-20270102-001`
+- Selected CRL identities: `root/CRL-20270102-001`
+- Intended action: `push` feature branch only
+- Branch: `codex/mz202-email-recovery-jan02`
+- Base: `origin/Dev@5dfdfe0a4edf598873a1e758728efb22393126f0` fetched 2027-01-02 00:31 AEDT.
+- Candidate patch SHA-256: `0f63734c0b5ebe3e77862e23889012ab3aea77e737c8837879dbc91c62acdd8a` (repository content_patch_sha256).
+- Commit SHA: `3035b8795a44d74c1da08fcb3d9040122530e6a8`
+- Dependencies: none
+- Required validation: `PASS` MZ-202/ops-jan02 local component gates and three standalone checks as recorded above. Follow-up backend-0022 confirms both versions lack cleaning_fee on bare initialization. With the existing numeric column represented in the synthetic fixture, login/me and list returned 200 for two accounts. No production verification or Hosted CI claimed.
+- Shared-hunk review: `PASS` FR-014 retained. Nine paths and 60 non-ledger hunks match the approved freeze eac89679ca4a8803545f5d5f52b133768958a991ae400019da1c40670f5e6ba5.
+- Generated-file review: `PASS` no generated outputs, credentials, private data or unrelated files staged.
+- Technical state: `committed` locally. Feature push pending. No PR, merge, deployment, migration, Gmail activation or replay.
+- User authorization: `approved-for-push` Miranda 2027-01-02 00:30 AEDT via DQM, only this frozen MZ-202 scope to an independent feature branch.
+- Independent review: `GO` fixed QA final review reported by DQM for the frozen content and fixture clarification.
+- Action conclusion: `GO` feature branch delivery only, subject to exact range audit.
+
 ### Staged Commit Scope
 
 - **Repository:** `root`
